@@ -550,7 +550,7 @@ class AiFlow
         $steps = EventCapture::steps();
         Assert::assertNotEmpty($steps, ($message !== '' ? $message . "\n" : '') . EventCapture::timeline());
 
-        $last = $steps[array_key_last($steps)];
+        $last = array_last($steps);
         Assert::assertSame(
             $finishReason,
             $last->finishReason,

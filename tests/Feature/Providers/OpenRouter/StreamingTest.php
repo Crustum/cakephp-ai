@@ -213,7 +213,7 @@ test('streaming finish reason maps correctly', function (string $apiReason, $exp
         $events[] = $event;
     }
 
-    $streamEnd = array_values(array_filter($events, fn($e): bool => $e instanceof StreamEnd))[0];
+    $streamEnd = array_first(array_filter($events, fn($e): bool => $e instanceof StreamEnd));
 
     expect($streamEnd->reason)->toBe($expected->value);
 })->with([

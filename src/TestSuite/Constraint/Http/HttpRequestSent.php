@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Crustum\Ai\TestSuite\Constraint\Http;
 
 use Crustum\Ai\TestSuite\Capture\HttpCapture;
+use Crustum\Ai\TestSuite\Http\RecordedHttp;
 use PHPUnit\Framework\Constraint\Constraint;
 
 /**
@@ -23,13 +24,7 @@ class HttpRequestSent extends Constraint
             return false;
         }
 
-        foreach (HttpCapture::recordedRequests() as $request) {
-            if ($other($request)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(HttpCapture::recordedRequests(), fn(RecordedHttp $request) => $other($request));
     }
 
     /**

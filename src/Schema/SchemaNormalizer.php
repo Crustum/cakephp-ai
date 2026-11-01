@@ -18,7 +18,7 @@ class SchemaNormalizer
      *
      * @var array<int, string>
      */
-    private const TYPE_KEYWORDS = [
+    private const array TYPE_KEYWORDS = [
         'minLength', 'maxLength', 'pattern', 'format',
         'minimum', 'maximum', 'multipleOf',
         'items', 'minItems', 'maxItems', 'uniqueItems',
@@ -30,7 +30,7 @@ class SchemaNormalizer
      *
      * @var array<int, string>
      */
-    private const UNSUPPORTED = [
+    private const array UNSUPPORTED = [
         '$schema', '$id', '$anchor', '$comment', 'not', 'if', 'then', 'else',
         'patternProperties', 'dependentSchemas', 'dependentRequired', 'unevaluatedProperties',
         'contains', 'minContains', 'maxContains', 'prefixItems', 'examples', 'deprecated',
@@ -42,19 +42,19 @@ class SchemaNormalizer
      *
      * @var array<int, string>
      */
-    private const SCALAR_TYPES = ['string', 'integer', 'number', 'boolean'];
+    private const array SCALAR_TYPES = ['string', 'integer', 'number', 'boolean'];
 
     /**
      * The JSON Schema type strings the deserializer understands.
      *
      * @var array<int, string>
      */
-    private const TYPES = ['string', 'integer', 'number', 'boolean', 'object', 'array', 'null'];
+    private const array TYPES = ['string', 'integer', 'number', 'boolean', 'object', 'array', 'null'];
 
     /**
      * The most nodes a single schema may expand to once every "$ref" is inlined.
      */
-    private const MAX_NODES = 10_000;
+    private const int MAX_NODES = 10_000;
 
     /**
      * The number of nodes normalized so far.

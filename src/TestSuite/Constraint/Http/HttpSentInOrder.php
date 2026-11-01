@@ -32,13 +32,7 @@ class HttpSentInOrder extends Constraint
             return false;
         }
 
-        foreach ($this->callbacks as $index => $callback) {
-            if (!isset($requests[$index]) || !$callback($requests[$index])) {
-                return false;
-            }
-        }
-
-        return true;
+        return array_all($this->callbacks, fn(callable $callback, $index): bool => isset($requests[$index]) && $callback($requests[$index]));
     }
 
     /**

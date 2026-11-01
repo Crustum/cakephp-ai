@@ -18,6 +18,7 @@ class BakeAgentMiddlewareCommand extends BakeAiCommand
     /**
      * @var string
      */
+    #[Override]
     public string $pathFragment = 'Ai/Middleware/';
 
     /**

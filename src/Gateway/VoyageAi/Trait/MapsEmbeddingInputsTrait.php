@@ -31,13 +31,7 @@ trait MapsEmbeddingInputsTrait
             return true;
         }
 
-        foreach ($inputs as $input) {
-            if (!is_string($input)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($inputs, fn($input): bool => !is_string($input));
     }
 
     /**

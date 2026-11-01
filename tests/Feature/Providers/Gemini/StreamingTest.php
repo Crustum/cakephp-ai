@@ -79,7 +79,7 @@ describe('text streaming', function (): void {
 
         $events = $this->collectStreamEvents(agent(tools: [new FixedNumberGenerator()]));
 
-        $providerEvent = array_values(array_filter($events, fn($e): bool => $e instanceof ProviderToolEvent))[0];
+        $providerEvent = array_first(array_filter($events, fn($e): bool => $e instanceof ProviderToolEvent));
 
         [$request] = aiHttpRecorded()[1];
 
@@ -219,7 +219,7 @@ describe('tool calls', function (): void {
 
         $events = $this->collectStreamEvents(agent: new ProviderOptionsWithToolsAgent());
 
-        $toolCall = array_values(array_filter($events, fn($e): bool => $e instanceof ToolCallEvent))[0];
+        $toolCall = array_first(array_filter($events, fn($e): bool => $e instanceof ToolCallEvent));
 
         expect($toolCall->toolCall->arguments)->toBe(['seed' => 7]);
     });
@@ -354,7 +354,7 @@ describe('thinking blocks', function (): void {
             ReasoningEnd::class,
         ]);
 
-        $reasoningDelta = array_values(array_filter($events, fn($e): bool => $e instanceof ReasoningDelta))[0];
+        $reasoningDelta = array_first(array_filter($events, fn($e): bool => $e instanceof ReasoningDelta));
 
         expect($reasoningDelta->delta)->toBe('Let me think...');
     });
@@ -395,7 +395,7 @@ describe('usage tracking', function (): void {
 
         $events = $this->collectStreamEvents();
 
-        $streamEnd = array_values(array_filter($events, fn($e): bool => $e instanceof StreamEnd))[0];
+        $streamEnd = array_first(array_filter($events, fn($e): bool => $e instanceof StreamEnd));
 
         expect($streamEnd->usage)
             ->inputTokens->toBe(42)
@@ -413,7 +413,7 @@ describe('usage tracking', function (): void {
 
         $events = $this->collectStreamEvents();
 
-        $streamEnd = array_values(array_filter($events, fn($e): bool => $e instanceof StreamEnd))[0];
+        $streamEnd = array_first(array_filter($events, fn($e): bool => $e instanceof StreamEnd));
 
         expect($streamEnd->reason)->toBe($expected->value);
     })->with([

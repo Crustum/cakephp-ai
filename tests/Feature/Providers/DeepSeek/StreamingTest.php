@@ -153,7 +153,7 @@ test('streaming captures usage from final chunk', function (): void {
 
     $events = $this->collectStreamEvents();
 
-    $streamEnd = array_values(array_filter($events, fn($e): bool => $e instanceof StreamEnd))[0];
+    $streamEnd = array_first(array_filter($events, fn($e): bool => $e instanceof StreamEnd));
 
     expect($streamEnd->usage->inputTokens)->toBe(42)
         ->and($streamEnd->usage->outputTokens)->toBe(10);
@@ -183,7 +183,7 @@ test('streaming captures cache hit and reasoning tokens', function (): void {
 
     $events = $this->collectStreamEvents();
 
-    $streamEnd = array_values(array_filter($events, fn($e): bool => $e instanceof StreamEnd))[0];
+    $streamEnd = array_first(array_filter($events, fn($e): bool => $e instanceof StreamEnd));
 
     expect($streamEnd->usage->inputTokens)->toBe(100)
         ->and($streamEnd->usage->outputTokens)->toBe(50)
@@ -207,7 +207,7 @@ test('streaming finish reason maps correctly', function (string $apiReason, $exp
 
     $events = $this->collectStreamEvents();
 
-    $streamEnd = array_values(array_filter($events, fn($e): bool => $e instanceof StreamEnd))[0];
+    $streamEnd = array_first(array_filter($events, fn($e): bool => $e instanceof StreamEnd));
 
     expect($streamEnd->reason)->toBe($expected->value);
 })->with([

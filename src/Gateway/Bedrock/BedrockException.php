@@ -83,12 +83,6 @@ class BedrockException
     {
         $message = strtolower($e->getMessage());
 
-        foreach (static::$insufficientCreditPatterns as $pattern) {
-            if (str_contains($message, $pattern)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(static::$insufficientCreditPatterns, fn(string $pattern): bool => str_contains($message, $pattern));
     }
 }

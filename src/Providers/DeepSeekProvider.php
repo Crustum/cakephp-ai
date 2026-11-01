@@ -27,11 +27,13 @@ class DeepSeekProvider extends Provider implements TextProvider
      *
      * @var array<string, mixed>
      */
+    #[Override]
     protected array $config;
 
     /**
      * Event manager instance.
      */
+    #[Override]
     protected EventManagerInterface $events;
 
     /**

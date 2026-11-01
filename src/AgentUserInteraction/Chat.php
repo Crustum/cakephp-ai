@@ -120,7 +120,7 @@ class Chat implements AgentInput
     {
         $messages = $this->messages();
 
-        $message = $messages === [] ? null : $messages[array_key_last($messages)];
+        $message = $messages === [] ? null : array_last($messages);
 
         return is_array($message) && ($message['role'] ?? null) === 'user' ? $message : null;
     }

@@ -14,6 +14,7 @@ use Crustum\Ai\Providers\Trait\GeneratesAudioTrait;
 use Crustum\Ai\Providers\Trait\GeneratesTranscriptionsTrait;
 use Crustum\Ai\Providers\Trait\HasAudioGatewayTrait;
 use Crustum\Ai\Providers\Trait\HasTranscriptionGatewayTrait;
+use Override;
 
 /**
  * ElevenLabs AI provider.
@@ -30,11 +31,13 @@ class ElevenLabsProvider extends Provider implements AudioProvider, Transcriptio
      *
      * @var array<string, mixed>
      */
+    #[Override]
     protected array $config;
 
     /**
      * Event manager instance.
      */
+    #[Override]
     protected EventManagerInterface $events;
 
     /**

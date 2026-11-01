@@ -29,26 +29,31 @@ class AiPlugin extends BasePlugin
     /**
      * Plugin name
      */
+    #[Override]
     protected ?string $name = 'Ai';
 
     /**
      * Do bootstrapping or not
      */
+    #[Override]
     protected bool $bootstrapEnabled = true;
 
     /**
      * Load routes or not
      */
+    #[Override]
     protected bool $routesEnabled = false;
 
     /**
      * Console middleware enabled
      */
+    #[Override]
     protected bool $consoleEnabled = true;
 
     /**
      * HTTP middleware enabled
      */
+    #[Override]
     protected bool $middlewareEnabled = false;
 
     /**

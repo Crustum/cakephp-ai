@@ -150,7 +150,7 @@ test('streaming handles tool calls', function (): void {
     $events = $this->collectStreamEvents(agent: new ProviderOptionsWithToolsAgent());
 
     $toolCallEvents = array_values(array_filter($events, fn($e): bool => $e instanceof ToolCallEvent));
-    $streamEnd = array_values(array_filter($events, fn($e): bool => $e instanceof StreamEnd))[0];
+    $streamEnd = array_first(array_filter($events, fn($e): bool => $e instanceof StreamEnd));
 
     expect($toolCallEvents)->not->toBeEmpty()
         ->and($toolCallEvents[0]->toolCall->name)->toBe('FixedNumberGenerator')
@@ -187,7 +187,7 @@ test('streaming handles reasoning events', function (string $eventType): void {
         ->toContain(ReasoningDelta::class)
         ->toContain(ReasoningEnd::class);
 
-    $reasoningDelta = array_values(array_filter($events, fn($e): bool => $e instanceof ReasoningDelta))[0];
+    $reasoningDelta = array_first(array_filter($events, fn($e): bool => $e instanceof ReasoningDelta));
     expect($reasoningDelta->delta)->toBe('Let me think...');
 })->with([
     'reasoning summary' => 'response.reasoning_summary_text.delta',
@@ -250,7 +250,7 @@ test('streaming incomplete response keeps usage and skips tool calls', function 
 
     $events = $this->collectStreamEvents(new ProviderOptionsWithToolsAgent());
 
-    $streamEnd = array_values(array_filter($events, fn($e): bool => $e instanceof StreamEnd))[0];
+    $streamEnd = array_first(array_filter($events, fn($e): bool => $e instanceof StreamEnd));
 
     expect($streamEnd->reason)->toBe($expected->value)
         ->and($streamEnd->usage->inputTokens)->toBe(42)
@@ -279,7 +279,7 @@ test('streaming captures usage from response completed', function (): void {
 
     $events = $this->collectStreamEvents();
 
-    $streamEnd = array_values(array_filter($events, fn($e): bool => $e instanceof StreamEnd))[0];
+    $streamEnd = array_first(array_filter($events, fn($e): bool => $e instanceof StreamEnd));
 
     expect($streamEnd->usage->inputTokens)->toBe(42)
         ->and($streamEnd->usage->outputTokens)->toBe(10)
@@ -304,7 +304,7 @@ test('streaming finish reason maps correctly', function (string $status, string 
 
     $events = $this->collectStreamEvents();
 
-    $streamEnd = array_values(array_filter($events, fn($e): bool => $e instanceof StreamEnd))[0];
+    $streamEnd = array_first(array_filter($events, fn($e): bool => $e instanceof StreamEnd));
 
     expect($streamEnd->reason)->toBe($expected->value);
 })->with([
@@ -332,7 +332,7 @@ test('streaming captures cache write tokens from response completed', function (
 
     $events = $this->collectStreamEvents();
 
-    $streamEnd = array_values(array_filter($events, fn($e): bool => $e instanceof StreamEnd))[0];
+    $streamEnd = array_first(array_filter($events, fn($e): bool => $e instanceof StreamEnd));
 
     expect($streamEnd->usage->cacheWriteInputTokens)->toBe(8814)
         ->and($streamEnd->usage->cacheReadInputTokens)->toBe(0)

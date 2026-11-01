@@ -10,6 +10,7 @@ use Cake\ORM\Query\SelectQuery;
 use Crustum\Ai\Embeddings;
 use InvalidArgumentException;
 use JsonException;
+use Override;
 use RuntimeException;
 
 /**
@@ -49,6 +50,7 @@ class VectorSearchBehavior extends Behavior
     /**
      * @var array<string, mixed>
      */
+    #[Override]
     protected array $defaultConfig = [
         'implementedFinders' => [
             'similarTo' => 'findSimilarTo',

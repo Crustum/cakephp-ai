@@ -316,7 +316,7 @@ class EventCapture
             return null;
         }
 
-        return self::$responses[array_key_last(self::$responses)];
+        return array_last(self::$responses);
     }
 
     /**

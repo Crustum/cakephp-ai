@@ -84,7 +84,7 @@ class TextGenerationLoop
     /**
      * The characters a tool must add before its unfinished output is reported again.
      */
-    private const PRELIMINARY_OUTPUT_BYTES = 240;
+    private const int PRELIMINARY_OUTPUT_BYTES = 240;
 
     /**
      * Whether unknown local tool calls should be repaired instead of failing the run.

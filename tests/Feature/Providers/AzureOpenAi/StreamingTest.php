@@ -78,7 +78,7 @@ test('streaming handles reasoning text events', function (): void {
         ->toContain(ReasoningDelta::class)
         ->toContain(ReasoningEnd::class);
 
-    $reasoningDelta = array_values(array_filter($events, fn($event): bool => $event instanceof ReasoningDelta))[0];
+    $reasoningDelta = array_first(array_filter($events, fn($event): bool => $event instanceof ReasoningDelta));
 
     expect($reasoningDelta->delta)->toBe('Let me think...');
 });
@@ -115,7 +115,7 @@ test('streaming handles tool calls', function (): void {
     $events = $this->collectStreamEvents(agent: new ProviderOptionsWithToolsAgent());
 
     $toolCallEvents = array_values(array_filter($events, fn($e): bool => $e instanceof ToolCallEvent));
-    $streamEnd = array_values(array_filter($events, fn($e): bool => $e instanceof StreamEnd))[0];
+    $streamEnd = array_first(array_filter($events, fn($e): bool => $e instanceof StreamEnd));
 
     expect($toolCallEvents)->not->toBeEmpty()
         ->and($toolCallEvents[0]->toolCall->name)->toBe('FixedNumberGenerator')
@@ -165,7 +165,7 @@ test('streaming captures usage from completed event', function (): void {
 
     $events = $this->collectStreamEvents();
 
-    $streamEnd = array_values(array_filter($events, fn($e): bool => $e instanceof StreamEnd))[0];
+    $streamEnd = array_first(array_filter($events, fn($e): bool => $e instanceof StreamEnd));
 
     expect($streamEnd->usage->inputTokens)->toBe(42)
         ->and($streamEnd->usage->outputTokens)->toBe(10);
@@ -185,7 +185,7 @@ test('streaming finish reason maps correctly', function (array $output, $expecte
 
     $events = $this->collectStreamEvents();
 
-    $streamEnd = array_values(array_filter($events, fn($e): bool => $e instanceof StreamEnd))[0];
+    $streamEnd = array_first(array_filter($events, fn($e): bool => $e instanceof StreamEnd));
 
     expect($streamEnd->reason)->toBe($expected->value);
 })->with([

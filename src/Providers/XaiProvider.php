@@ -42,11 +42,13 @@ class XaiProvider extends Provider implements ImageProvider, SupportsCodeExecuti
      *
      * @var array<string, mixed>
      */
+    #[Override]
     protected array $config;
 
     /**
      * Event manager instance.
      */
+    #[Override]
     protected EventManagerInterface $events;
 
     /**

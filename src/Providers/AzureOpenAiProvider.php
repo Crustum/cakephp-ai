@@ -63,11 +63,13 @@ class AzureOpenAiProvider extends Provider implements EmbeddingProvider, FilePro
      *
      * @var array<string, mixed>
      */
+    #[Override]
     protected array $config;
 
     /**
      * Event manager instance.
      */
+    #[Override]
     protected EventManagerInterface $events;
 
     /**

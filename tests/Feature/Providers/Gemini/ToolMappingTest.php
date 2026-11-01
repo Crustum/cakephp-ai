@@ -70,13 +70,7 @@ test('nested object parameters recursively exclude additional properties', funct
             return true;
         }
 
-        foreach ($node as $value) {
-            if ($hasAdditionalProperties($value)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($node, fn($value): bool => $hasAdditionalProperties($value));
     };
 
     $params = sentRequest()->data()['tools'][0]['parameters'];

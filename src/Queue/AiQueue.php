@@ -41,12 +41,12 @@ final class AiQueue
     /**
      * Fallback connection name when `Ai.queue.connection` is not configured.
      */
-    public const DEFAULT_CONNECTION = 'ai';
+    public const string DEFAULT_CONNECTION = 'ai';
 
     /**
      * Fallback broker queue name when `Ai.queue.queue` is not configured.
      */
-    public const DEFAULT_QUEUE = 'ai';
+    public const string DEFAULT_QUEUE = 'ai';
 
     /**
      * Queue connection name Ai jobs dispatch to.

@@ -46,6 +46,7 @@ use Crustum\Ai\Providers\Trait\HasTranscriptionGatewayTrait;
 use Crustum\Ai\Providers\Trait\ManagesFilesTrait;
 use Crustum\Ai\Providers\Trait\ReranksTrait;
 use Crustum\Ai\Providers\Trait\StreamsTextTrait;
+use Override;
 
 /**
  * OpenRouter AI provider.
@@ -75,11 +76,13 @@ class OpenRouterProvider extends Provider implements AudioProvider, Classificati
      *
      * @var array<string, mixed>
      */
+    #[Override]
     protected array $config;
 
     /**
      * Event manager instance.
      */
+    #[Override]
     protected EventManagerInterface $events;
 
     /**

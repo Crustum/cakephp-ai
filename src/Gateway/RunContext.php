@@ -79,7 +79,7 @@ class RunContext
      */
     public function recordedResponse(): AgentResponse
     {
-        $last = $this->steps === [] ? null : $this->steps[array_key_last($this->steps)];
+        $last = $this->steps === [] ? null : array_last($this->steps);
 
         $usage = new TextUsage();
 

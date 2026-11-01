@@ -108,7 +108,7 @@ class Chat implements AgentInput
      */
     protected static function latestOfRole(array $messages, string $role): ?array
     {
-        $message = $messages === [] ? null : $messages[array_key_last($messages)];
+        $message = $messages === [] ? null : array_last($messages);
 
         return ($message['role'] ?? null) === $role ? $message : null;
     }

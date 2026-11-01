@@ -75,7 +75,7 @@ test('streaming emits reasoning events', function (string $eventType): void {
     expect($reasoningStarts)->not->toBeEmpty()
         ->and($reasoningEnds)->not->toBeEmpty();
 
-    $reasoningDelta = array_values(array_filter($events, fn($event): bool => $event instanceof ReasoningDelta))[0];
+    $reasoningDelta = array_first(array_filter($events, fn($event): bool => $event instanceof ReasoningDelta));
 
     expect($reasoningDelta->delta)->toBe('Let me think...');
 })->with([
@@ -206,7 +206,7 @@ test('streaming captures usage', function (): void {
 
     $events = $this->collectStreamEvents();
 
-    $streamEnd = array_values(array_filter($events, fn($e): bool => $e instanceof StreamEnd))[0];
+    $streamEnd = array_first(array_filter($events, fn($e): bool => $e instanceof StreamEnd));
 
     expect($streamEnd->usage->inputTokens)->toBe(10)
         ->and($streamEnd->usage->outputTokens)->toBe(8)
@@ -254,7 +254,7 @@ test('streaming finish reason maps correctly', function (string $status, string 
 
     $events = $this->collectStreamEvents();
 
-    $streamEnd = array_values(array_filter($events, fn($e): bool => $e instanceof StreamEnd))[0];
+    $streamEnd = array_first(array_filter($events, fn($e): bool => $e instanceof StreamEnd));
 
     expect($streamEnd->reason)->toBe($expected->value);
 })->with([

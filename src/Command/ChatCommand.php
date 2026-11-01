@@ -70,6 +70,7 @@ class ChatCommand extends Command
         if (is_string($single) && $single !== '') {
             return $this->runPrompt($agent, $single);
         }
+
         $this->io->out('Type a prompt, or "exit" / "quit" to stop.');
         while (true) {
             $prompt = $this->io->ask('Prompt');

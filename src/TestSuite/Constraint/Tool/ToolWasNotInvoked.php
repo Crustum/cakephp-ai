@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Crustum\Ai\TestSuite\Constraint\Tool;
 
 use Crustum\Ai\TestSuite\Capture\EventCapture;
+use Crustum\Ai\TestSuite\Tool\RecordedToolInvocation;
 use PHPUnit\Framework\Constraint\Constraint;
 
 /**
@@ -26,13 +27,7 @@ class ToolWasNotInvoked extends Constraint
      */
     protected function matches(mixed $other): bool
     {
-        foreach (EventCapture::tools() as $tool) {
-            if ($tool->name === $this->name) {
-                return false;
-            }
-        }
-
-        return true;
+        return array_all(EventCapture::tools(), fn(RecordedToolInvocation $tool): bool => $tool->name !== $this->name);
     }
 
     /**

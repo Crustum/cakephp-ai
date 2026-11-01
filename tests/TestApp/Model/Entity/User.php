@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace TestApp\Model\Entity;
 
 use Cake\ORM\Entity;
+use Override;
 
 /**
  * User entity for conversation relationship tests.
@@ -19,6 +20,7 @@ class User extends Entity
     /**
      * @var array<string, bool>
      */
+    #[Override]
     protected array $patchable = [
         'name' => true,
         'created' => true,

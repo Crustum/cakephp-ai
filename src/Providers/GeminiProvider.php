@@ -76,11 +76,13 @@ class GeminiProvider extends Provider implements AudioProvider, EmbeddingProvide
      *
      * @var array<string, mixed>
      */
+    #[Override]
     protected array $config;
 
     /**
      * Event manager instance.
      */
+    #[Override]
     protected EventManagerInterface $events;
 
     /**

@@ -51,6 +51,7 @@ use Crustum\Ai\Providers\Trait\ManagesFilesTrait;
 use Crustum\Ai\Providers\Trait\ManagesStoresTrait;
 use Crustum\Ai\Providers\Trait\StreamsTextTrait;
 use Crustum\Ai\Utility\Value;
+use Override;
 
 /**
  * OpenAI provider.
@@ -80,11 +81,13 @@ class OpenAiProvider extends Provider implements AudioProvider, ClassificationPr
      *
      * @var array<string, mixed>
      */
+    #[Override]
     protected array $config;
 
     /**
      * Event manager instance.
      */
+    #[Override]
     protected EventManagerInterface $events;
 
     /**

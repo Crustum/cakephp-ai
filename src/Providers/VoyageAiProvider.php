@@ -35,11 +35,13 @@ class VoyageAiProvider extends Provider implements EmbeddingProvider, RerankingP
      *
      * @var array<string, mixed>
      */
+    #[Override]
     protected array $config;
 
     /**
      * Event manager instance.
      */
+    #[Override]
     protected EventManagerInterface $events;
 
     /**

@@ -51,11 +51,13 @@ abstract class BakeAiCommand extends BakeCommand
 
             return static::CODE_ERROR;
         }
+
         $name = $this->getNameWithoutPrefix($name);
         $suffix = $this->classSuffix();
         if ($suffix !== '' && !str_ends_with($name, $suffix)) {
             $name .= $suffix;
         }
+
         $content = $this->getContent($name);
         if ($content === false || $content === '') {
             $this->io->err(sprintf(
@@ -65,6 +67,7 @@ abstract class BakeAiCommand extends BakeCommand
 
             return static::CODE_ERROR;
         }
+
         $this->bake($name, $content);
 
         return static::CODE_SUCCESS;
@@ -136,6 +139,7 @@ abstract class BakeAiCommand extends BakeCommand
         if ($this->plugin) {
             $path = $this->pluginPath($this->plugin) . 'src/' . $this->pathFragment;
         }
+
         $prefix = $this->getPrefix();
         if ($prefix !== '' && $prefix !== '0') {
             $path .= $prefix . DIRECTORY_SEPARATOR;

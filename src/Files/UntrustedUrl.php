@@ -227,12 +227,6 @@ class UntrustedUrl
      */
     protected static function endsWithAny(string $haystack, array $suffixes): bool
     {
-        foreach ($suffixes as $suffix) {
-            if (str_ends_with($haystack, $suffix)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($suffixes, fn(string $suffix): bool => str_ends_with($haystack, $suffix));
     }
 }

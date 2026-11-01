@@ -42,11 +42,13 @@ class AnthropicProvider extends Provider implements FileProvider, SupportsCodeEx
      *
      * @var array<string, mixed>
      */
+    #[Override]
     protected array $config;
 
     /**
      * Event manager instance.
      */
+    #[Override]
     protected EventManagerInterface $events;
 
     /**

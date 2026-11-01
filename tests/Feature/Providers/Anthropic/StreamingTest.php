@@ -361,7 +361,7 @@ describe('thinking blocks', function (): void {
             ReasoningEnd::class,
         ]);
 
-        $reasoningDelta = array_values(array_filter($events, fn($e): bool => $e instanceof ReasoningDelta))[0];
+        $reasoningDelta = array_first(array_filter($events, fn($e): bool => $e instanceof ReasoningDelta));
         expect($reasoningDelta->delta)->toBe('Let me think...');
     });
 
@@ -588,7 +588,7 @@ describe('usage tracking', function (): void {
 
         $events = $this->collectStreamEvents();
 
-        $streamEnd = array_values(array_filter($events, fn($e): bool => $e instanceof StreamEnd))[0];
+        $streamEnd = array_first(array_filter($events, fn($e): bool => $e instanceof StreamEnd));
 
         expect($streamEnd->usage)
             ->inputTokens->toBe(192)
@@ -638,7 +638,7 @@ describe('usage tracking', function (): void {
 
         $events = $this->collectStreamEvents();
 
-        $streamEnd = array_values(array_filter($events, fn($e): bool => $e instanceof StreamEnd))[0];
+        $streamEnd = array_first(array_filter($events, fn($e): bool => $e instanceof StreamEnd));
 
         expect($streamEnd->usage)
             ->inputTokens->toBe(10782)
@@ -664,7 +664,7 @@ describe('usage tracking', function (): void {
 
         $events = $this->collectStreamEvents();
 
-        $streamEnd = array_values(array_filter($events, fn($e): bool => $e instanceof StreamEnd))[0];
+        $streamEnd = array_first(array_filter($events, fn($e): bool => $e instanceof StreamEnd));
 
         expect($streamEnd->reason)->toBe($expected->value);
     })->with([

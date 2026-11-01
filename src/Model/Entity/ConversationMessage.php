@@ -5,6 +5,7 @@ namespace Crustum\Ai\Model\Entity;
 
 use Cake\ORM\Entity;
 use Crustum\Ai\Approvals\PendingApproval;
+use Override;
 
 /**
  * Conversation message entity.
@@ -33,6 +34,7 @@ class ConversationMessage extends Entity
     /**
      * @var array<string, bool>
      */
+    #[Override]
     protected array $patchable = [
         'id' => true,
         'conversation_id' => true,
@@ -54,6 +56,7 @@ class ConversationMessage extends Entity
     /**
      * @var list<string>
      */
+    #[Override]
     protected array $virtual = ['tool_calls', 'tool_results', 'provider_tool_calls'];
 
     /**

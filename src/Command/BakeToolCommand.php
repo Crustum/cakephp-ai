@@ -18,6 +18,7 @@ class BakeToolCommand extends BakeAiCommand
     /**
      * @var string
      */
+    #[Override]
     public string $pathFragment = 'Ai/Tools/';
 
     /**

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\TestSuite\Constraint\Stream;
 
+use Crustum\Ai\Streaming\Event\StreamEvent;
 use Crustum\Ai\TestSuite\Capture\StreamCapture;
 use PHPUnit\Framework\Constraint\Constraint;
 
@@ -29,13 +30,7 @@ class StreamEventEmitted extends Constraint
      */
     protected function matches(mixed $other): bool
     {
-        foreach (StreamCapture::eventsOf($this->eventClass) as $event) {
-            if ($this->callback === null || ($this->callback)($event)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(StreamCapture::eventsOf($this->eventClass), fn(StreamEvent $event): bool => $this->callback === null || ($this->callback)($event));
     }
 
     /**

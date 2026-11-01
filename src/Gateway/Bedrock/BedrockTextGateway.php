@@ -938,13 +938,7 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
      */
     protected function rejectsForcedToolChoice(string $model): bool
     {
-        foreach (self::MODELS_REJECTING_FORCED_TOOL_CHOICE as $marker) {
-            if (str_contains($model, $marker)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(self::MODELS_REJECTING_FORCED_TOOL_CHOICE, fn(string $marker): bool => str_contains($model, $marker));
     }
 
     /**

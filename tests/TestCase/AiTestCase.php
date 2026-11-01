@@ -6,6 +6,7 @@ namespace Crustum\Ai\Test\TestCase;
 use Cake\Http\TestSuite\HttpClientTrait;
 use Cake\TestSuite\TestCase;
 use Crustum\Ai\Files\UntrustedUrl;
+use Override;
 
 /**
  * Base test case for all Ai plugin tests
@@ -20,6 +21,7 @@ abstract class AiTestCase extends TestCase
      *
      * @var array<int, string>
      */
+    #[Override]
     protected array $fixtures = [
         'plugin.Crustum/Ai.Users',
         'plugin.Crustum/Ai.AgentConversations',

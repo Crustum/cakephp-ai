@@ -9,6 +9,7 @@ use Cake\ORM\Table;
 use Cake\ORM\TableRegistry;
 use Cake\Utility\Inflector;
 use InvalidArgumentException;
+use Override;
 use Throwable;
 
 /**
@@ -29,6 +30,7 @@ class Conversation extends Entity
     /**
      * @var array<string, bool>
      */
+    #[Override]
     protected array $patchable = [
         'id' => true,
         'participant_id' => true,

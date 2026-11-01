@@ -225,16 +225,7 @@ class AnthropicSchemaSanitizer
         $description = trim((string)($schema['description'] ?? ''));
 
         if (Value::filled($description)) {
-            $hasEnding = false;
-
-            foreach (['.', '!', '?', ':', ';'] as $ending) {
-                if (str_ends_with($description, $ending)) {
-                    $hasEnding = true;
-
-                    break;
-                }
-            }
-
+            $hasEnding = array_any(['.', '!', '?', ':', ';'], fn(string $ending): bool => str_ends_with($description, $ending));
             if (!$hasEnding) {
                 $description .= '.';
             }
@@ -300,12 +291,6 @@ class AnthropicSchemaSanitizer
             return false;
         }
 
-        foreach ($enum as $member) {
-            if (!is_scalar($member) && $member !== null) {
-                return false;
-            }
-        }
-
-        return true;
+        return array_all($enum, fn($member): bool => is_scalar($member) || $member === null);
     }
 }

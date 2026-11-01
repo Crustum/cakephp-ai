@@ -2013,7 +2013,7 @@ function insertAssistantTurn(
     array $meta = [],
     ?string $participantType = 'user',
 ): void {
-    if ($steps !== [] && ($steps[array_key_last($steps)]['content'] ?? '') === '') {
+    if ($steps !== [] && (array_last($steps)['content'] ?? '') === '') {
         $steps[array_key_last($steps)]['content'] = $content;
     }
 

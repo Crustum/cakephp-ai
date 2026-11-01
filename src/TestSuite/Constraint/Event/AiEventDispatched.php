@@ -34,13 +34,7 @@ class AiEventDispatched extends Constraint
      */
     protected function matches(mixed $other): bool
     {
-        foreach (EventCapture::eventsOf($this->eventClass) as $event) {
-            if ($this->callback === null || ($this->callback)($event)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(EventCapture::eventsOf($this->eventClass), fn(object $event): bool => $this->callback === null || ($this->callback)($event));
     }
 
     /**
