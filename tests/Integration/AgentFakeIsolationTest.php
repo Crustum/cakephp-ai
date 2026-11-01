@@ -16,13 +16,13 @@ beforeEach(function (): void {
 test('faking one agent doesnt affect another agent', function (): void {
     AssistantAgent::fake(fn(): string => 'Fake response');
 
-    $fakeResponse = (new AssistantAgent())->prompt(
+    $fakeResponse = new AssistantAgent()->prompt(
         IntegrationPrompts::question('knowledge'),
         provider: $this->provider,
         model: $this->model,
     );
 
-    $realResponse = (new SecondaryAssistantAgent())->prompt(
+    $realResponse = new SecondaryAssistantAgent()->prompt(
         IntegrationPrompts::question('knowledge'),
         provider: $this->provider,
         model: $this->model,

@@ -59,7 +59,7 @@ test('text generation options have null provider options when agent does not imp
 test('provider options are passed through when prompting', function (): void {
     ProviderOptionsAgent::fake();
 
-    (new ProviderOptionsAgent())->prompt('Hello');
+    new ProviderOptionsAgent()->prompt('Hello');
 
     ProviderOptionsAgent::assertPrompted(function (AgentPrompt $prompt): bool {
         $options = TextGenerationOptions::forAgent($prompt->agent);
@@ -77,7 +77,7 @@ test('provider options are passed through when prompting', function (): void {
 test('provider options default to null when not provided', function (): void {
     AssistantAgent::fake();
 
-    (new AssistantAgent())->prompt('Hello');
+    new AssistantAgent()->prompt('Hello');
 
     AssistantAgent::assertPrompted(function (AgentPrompt $prompt): bool {
         $options = TextGenerationOptions::forAgent($prompt->agent);

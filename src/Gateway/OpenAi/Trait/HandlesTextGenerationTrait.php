@@ -62,13 +62,13 @@ trait HandlesTextGenerationTrait
             if ($type === 'error' || $type === 'response.failed') {
                 $error = $data['response']['error'] ?? $data['error'] ?? $data;
 
-                yield (new Error(
+                yield new Error(
                     $this->generateEventId(),
                     $error['code'] ?? 'unknown_error',
                     $error['message'] ?? 'Unknown error',
                     false,
                     time(),
-                ))->withInvocationId($invocationId);
+                )->withInvocationId($invocationId);
 
                 return null;
             }
@@ -77,12 +77,12 @@ trait HandlesTextGenerationTrait
                 $streamStartEmitted = true;
                 $responseId = $data['response']['id'] ?? '';
 
-                yield (new StreamStart(
+                yield new StreamStart(
                     $this->generateEventId(),
                     $provider->name(),
                     $data['response']['model'] ?? $model,
                     time(),
-                ))->withInvocationId($invocationId);
+                )->withInvocationId($invocationId);
 
                 continue;
             }
@@ -95,19 +95,19 @@ trait HandlesTextGenerationTrait
                     if (!$textStartEmitted) {
                         $textStartEmitted = true;
 
-                        yield (new TextStart(
+                        yield new TextStart(
                             $this->generateEventId(),
                             $messageId,
                             time(),
-                        ))->withInvocationId($invocationId);
+                        )->withInvocationId($invocationId);
                     }
 
-                    yield (new TextDelta(
+                    yield new TextDelta(
                         $this->generateEventId(),
                         $messageId,
                         $textDelta,
                         time(),
-                    ))->withInvocationId($invocationId);
+                    )->withInvocationId($invocationId);
                 }
 
                 continue;
@@ -117,7 +117,7 @@ trait HandlesTextGenerationTrait
                 $annotation = $data['annotation'] ?? [];
 
                 if (($annotation['type'] ?? '') === 'url_citation') {
-                    yield (new CitationEvent(
+                    yield new CitationEvent(
                         $this->generateEventId(),
                         $messageId,
                         new UrlCitation(
@@ -127,18 +127,18 @@ trait HandlesTextGenerationTrait
                             isset($annotation['end_index']) ? (int)$annotation['end_index'] : null,
                         ),
                         time(),
-                    ))->withInvocationId($invocationId);
+                    )->withInvocationId($invocationId);
                 }
 
                 continue;
             }
 
             if ($type === 'response.output_text.done' && $textStartEmitted) {
-                yield (new TextEnd(
+                yield new TextEnd(
                     $this->generateEventId(),
                     $messageId,
                     time(),
-                ))->withInvocationId($invocationId);
+                )->withInvocationId($invocationId);
 
                 $textStartEmitted = false;
                 $messageId = $this->generateEventId();
@@ -153,19 +153,19 @@ trait HandlesTextGenerationTrait
                     if ($reasoningId === '') {
                         $reasoningId = $this->generateEventId();
 
-                        yield (new ReasoningStart(
+                        yield new ReasoningStart(
                             $this->generateEventId(),
                             $reasoningId,
                             time(),
-                        ))->withInvocationId($invocationId);
+                        )->withInvocationId($invocationId);
                     }
 
-                    yield (new ReasoningDelta(
+                    yield new ReasoningDelta(
                         $this->generateEventId(),
                         $reasoningId,
                         $delta,
                         time(),
-                    ))->withInvocationId($invocationId);
+                    )->withInvocationId($invocationId);
                 }
 
                 continue;
@@ -179,11 +179,11 @@ trait HandlesTextGenerationTrait
                 ];
 
                 if ($reasoningId !== '') {
-                    yield (new ReasoningEnd(
+                    yield new ReasoningEnd(
                         $this->generateEventId(),
                         $reasoningId,
                         time(),
-                    ))->withInvocationId($invocationId);
+                    )->withInvocationId($invocationId);
 
                     $reasoningId = '';
                 }
@@ -195,7 +195,7 @@ trait HandlesTextGenerationTrait
                 $itemType = $data['item']['type'] ?? '';
 
                 if ($itemType !== 'function_call' && str_ends_with((string)$itemType, '_call')) {
-                    yield (new ProviderToolEvent(
+                    yield new ProviderToolEvent(
                         $this->generateEventId(),
                         $data['item']['id'] ?? '',
                         $itemType,
@@ -203,14 +203,14 @@ trait HandlesTextGenerationTrait
                         'completed',
                         time(),
                         provider: $provider->name(),
-                    ))->withInvocationId($invocationId);
+                    )->withInvocationId($invocationId);
 
                     continue;
                 }
             }
 
             if (preg_match('/^response\.([a-z_]+_call)(_code)?\.(.+)$/', (string)$type, $matches) === 1) {
-                yield (new ProviderToolEvent(
+                yield new ProviderToolEvent(
                     $this->generateEventId(),
                     $data['item_id'] ?? '',
                     $matches[1],
@@ -218,7 +218,7 @@ trait HandlesTextGenerationTrait
                     $matches[2] === '' ? $matches[3] : 'code_' . $matches[3],
                     time(),
                     provider: $provider->name(),
-                ))->withInvocationId($invocationId);
+                )->withInvocationId($invocationId);
 
                 continue;
             }
@@ -283,11 +283,11 @@ trait HandlesTextGenerationTrait
 
                         $toolCalls[] = $toolCall;
 
-                        yield (new ToolCallEvent(
+                        yield new ToolCallEvent(
                             $this->generateEventId(),
                             $toolCall,
                             time(),
-                        ))->withInvocationId($invocationId);
+                        )->withInvocationId($invocationId);
 
                         break;
                     }

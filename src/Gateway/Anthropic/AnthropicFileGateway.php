@@ -51,10 +51,10 @@ class AnthropicFileGateway implements FileGateway
 
         $data = $response->getJson() ?? [];
 
-        return (new FileResponse(
+        return new FileResponse(
             id: $data['id'],
             mimeType: $data['mime_type'],
-        ))->withRawResponse($response);
+        )->withRawResponse($response);
     }
 
     /**
@@ -83,7 +83,7 @@ class AnthropicFileGateway implements FileGateway
 
         $data = $response->getJson() ?? [];
 
-        return (new StoredFileResponse($data['id']))->withRawResponse($response);
+        return new StoredFileResponse($data['id'])->withRawResponse($response);
     }
 
     /**

@@ -23,7 +23,7 @@ test('tool calls trigger follow up request', function (): void {
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt(
+    new ToolUsingAgent(fixed: true)->prompt(
         'Generate a random number',
         provider: 'gemini',
     );
@@ -47,7 +47,7 @@ test('max steps limits tool call depth', function (): void {
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt(
+    new ToolUsingAgent(fixed: true)->prompt(
         'Generate numbers',
         provider: 'gemini',
     );
@@ -64,7 +64,7 @@ test('multi step tool loop returns accumulated response shape', function (): voi
         ]),
     ]);
 
-    $response = (new MultiStepToolAgent())->prompt(
+    $response = new MultiStepToolAgent()->prompt(
         'Generate numbers',
         provider: 'gemini',
     );
@@ -86,7 +86,7 @@ test('unregistered tool call throws', function (): void {
         ]),
     ]);
 
-    expect(fn(): AgentResponse => (new ToolUsingAgent(fixed: true))->prompt('Generate', provider: 'gemini'))
+    expect(fn(): AgentResponse => new ToolUsingAgent(fixed: true)->prompt('Generate', provider: 'gemini'))
         ->toThrow(NoSuchToolException::class);
 });
 
@@ -98,7 +98,7 @@ test('function result carries the originating call id', function (): void {
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt('Generate', provider: 'gemini');
+    new ToolUsingAgent(fixed: true)->prompt('Generate', provider: 'gemini');
 
     $recorded = aiHttpRecorded();
 
@@ -123,7 +123,7 @@ test('parallel function calls preserve unique ids', function (): void {
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt('Generate two', provider: 'gemini');
+    new ToolUsingAgent(fixed: true)->prompt('Generate two', provider: 'gemini');
 
     $recorded = aiHttpRecorded();
 
@@ -144,7 +144,7 @@ test('tool declaring a name() method routes the function call back to itself', f
         ]),
     ]);
 
-    (new NamedToolAgent('aliased_tool'))->prompt('Search', provider: 'gemini');
+    new NamedToolAgent('aliased_tool')->prompt('Search', provider: 'gemini');
 
     $recorded = aiHttpRecorded();
 
@@ -173,7 +173,7 @@ test('thought steps are replayed verbatim across the tool call continuation', fu
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt('Generate', provider: 'gemini');
+    new ToolUsingAgent(fixed: true)->prompt('Generate', provider: 'gemini');
 
     $recorded = aiHttpRecorded();
 
@@ -195,7 +195,7 @@ test('the user input echoed by gemini is not replayed twice', function (): void 
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt('Generate', provider: 'gemini');
+    new ToolUsingAgent(fixed: true)->prompt('Generate', provider: 'gemini');
 
     expect(geminiFollowUpSteps(aiHttpRecorded(), 'user_input'))->toHaveCount(1);
 });

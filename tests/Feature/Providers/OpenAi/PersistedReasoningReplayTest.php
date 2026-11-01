@@ -43,7 +43,7 @@ test('a stored reasoning turn replays its tool call without the item id its reas
         openAiTextTurn('Still 72019'),
     ])]);
 
-    $agent = (new RememberingToolUsingAgent())->forUser((object)['id' => '00000000-0000-0000-0000-000000000001']);
+    $agent = new RememberingToolUsingAgent()->forUser((object)['id' => '00000000-0000-0000-0000-000000000001']);
 
     $agent->prompt('Generate a number', provider: 'openai');
 
@@ -69,7 +69,7 @@ test('a live reasoning turn still names its function call item within the same r
         openAiTextTurn('The number is 72019'),
     ])]);
 
-    (new RememberingToolUsingAgent())->forUser((object)['id' => '00000000-0000-0000-0000-000000000001'])->prompt('Generate a number', provider: 'openai');
+    new RememberingToolUsingAgent()->forUser((object)['id' => '00000000-0000-0000-0000-000000000001'])->prompt('Generate a number', provider: 'openai');
 
     $recorded = aiHttpRecorded();
     $followUp = json_decode($recorded[1][0]->body(), true);

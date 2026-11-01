@@ -342,11 +342,11 @@ test('recurses into tuple form items', function (): void {
 
 test('sanitizes the schema from the issue reproduction', function (): void {
     $sanitized = AnthropicSchemaSanitizer::sanitize(
-        (new ObjectSchema([
+        new ObjectSchema([
             'score' => JsonSchema::integer()->required()->min(1)->max(10),
             'summary' => JsonSchema::string()->required()->min(1)->max(280),
             'tags' => JsonSchema::array()->required()->items(JsonSchema::string())->min(1)->max(5),
-        ]))->toSchema(),
+        ])->toSchema(),
     );
 
     expect($sanitized['properties']['score'])->toBe([
@@ -366,9 +366,9 @@ test('sanitizes the schema from the issue reproduction', function (): void {
 
 test('sanitizes a nullable property built by the JsonSchema builder', function (): void {
     $sanitized = AnthropicSchemaSanitizer::sanitize(
-        (new ObjectSchema([
+        new ObjectSchema([
             'nickname' => JsonSchema::string()->max(20)->nullable(),
-        ]))->toSchema(),
+        ])->toSchema(),
     );
 
     expect($sanitized['properties']['nickname'])->not->toHaveKey('type')

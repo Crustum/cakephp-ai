@@ -30,7 +30,7 @@ beforeEach(function (): void {
 test('user message maps to chat format', function (): void {
     aiHttpFake(['*' => $this->fakeTextResponse()]);
 
-    (new AssistantAgent())->prompt(IntegrationPrompts::question('knowledge'), provider: 'mistral');
+    new AssistantAgent()->prompt(IntegrationPrompts::question('knowledge'), provider: 'mistral');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -48,7 +48,7 @@ test('assistant message with tool calls maps correctly', function (): void {
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt('Generate a number', provider: 'mistral');
+    new ToolUsingAgent(fixed: true)->prompt('Generate a number', provider: 'mistral');
 
     $recorded = aiHttpRecorded();
 
@@ -172,7 +172,7 @@ test('remote document maps to document url', function (): void {
 test('base64 document maps to an inline document url', function (): void {
     aiHttpFake(['*' => $this->fakeTextResponse('I see a document')]);
 
-    $document = (new Base64Document(base64_encode('fake-pdf-content'), 'application/pdf'))->as('report.pdf');
+    $document = new Base64Document(base64_encode('fake-pdf-content'), 'application/pdf')->as('report.pdf');
 
     agent('You are helpful.')->prompt(
         'What is in this document?',
@@ -350,7 +350,7 @@ test('unsupported attachment type throws', function (): void {
 test('system instructions are in messages array', function (): void {
     aiHttpFake(['*' => $this->fakeTextResponse()]);
 
-    (new AssistantAgent())->prompt('Hi', provider: 'mistral');
+    new AssistantAgent()->prompt('Hi', provider: 'mistral');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);

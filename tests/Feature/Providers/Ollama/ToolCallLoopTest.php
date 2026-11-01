@@ -20,7 +20,7 @@ test('tool calls trigger follow up request', function (): void {
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt(
+    new ToolUsingAgent(fixed: true)->prompt(
         'Generate a random number',
         provider: 'ollama',
     );
@@ -43,7 +43,7 @@ test('tool result message uses tool_name field', function (): void {
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt(
+    new ToolUsingAgent(fixed: true)->prompt(
         'Generate a random number',
         provider: 'ollama',
     );
@@ -69,7 +69,7 @@ test('max steps limits tool call depth', function (): void {
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt(
+    new ToolUsingAgent(fixed: true)->prompt(
         'Generate numbers',
         provider: 'ollama',
     );
@@ -103,7 +103,7 @@ test('tool calls without id are executed with a generated id', function (): void
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt(
+    new ToolUsingAgent(fixed: true)->prompt(
         'Generate a number',
         provider: 'ollama',
     );
@@ -145,7 +145,7 @@ test('tool calls are executed even when done_reason is stop', function (): void 
         ]),
     ]);
 
-    $response = (new ToolUsingAgent(fixed: true))->prompt(
+    $response = new ToolUsingAgent(fixed: true)->prompt(
         'Generate a number',
         provider: 'ollama',
     );
@@ -165,7 +165,7 @@ test('multi step tool loop returns accumulated response shape', function (): voi
         ]),
     ]);
 
-    $response = (new MultiStepToolAgent())->prompt(
+    $response = new MultiStepToolAgent()->prompt(
         'Generate numbers',
         provider: 'ollama',
     );
@@ -201,7 +201,7 @@ test('unregistered tool call throws NoSuchToolException', function (): void {
         ]),
     ]);
 
-    expect(fn(): AgentResponse => (new MultiStepToolAgent())->prompt(
+    expect(fn(): AgentResponse => new MultiStepToolAgent()->prompt(
         'Generate a number',
         provider: 'ollama',
     ))->toThrow(NoSuchToolException::class);

@@ -8,7 +8,7 @@ test('mime type falls back to the response content type', function (): void {
         'example.com/*' => aiHttpResponse('bytes', 200, ['Content-Type' => 'image/webp; charset=binary']),
     ]);
 
-    expect((new RemoteImage('https://example.com/photo'))->mimeType())->toBe('image/webp');
+    expect(new RemoteImage('https://example.com/photo')->mimeType())->toBe('image/webp');
 });
 
 test('mime type is null when the response declares none', function (): void {
@@ -16,13 +16,13 @@ test('mime type is null when the response declares none', function (): void {
         'example.com/*' => aiHttpResponse('bytes', 200, ['Content-Type' => '']),
     ]);
 
-    expect((new RemoteImage('https://example.com/photo'))->mimeType())->toBeNull();
+    expect(new RemoteImage('https://example.com/photo')->mimeType())->toBeNull();
 });
 
 test('declared mime type wins without fetching the url', function (): void {
     aiHttpFake();
 
-    expect((new RemoteImage('https://example.com/photo', 'image/png'))->mimeType())->toBe('image/png');
+    expect(new RemoteImage('https://example.com/photo', 'image/png')->mimeType())->toBe('image/png');
 
     aiAssertHttpNothingSent();
 });
@@ -32,7 +32,7 @@ test('a failed fetch throws instead of inlining the error body', function (): vo
         'example.com/*' => aiHttpResponse('Not Found', 404),
     ]);
 
-    (new RemoteImage('https://example.com/missing.png'))->content();
+    new RemoteImage('https://example.com/missing.png')->content();
 })->throws(RuntimeException::class);
 
 test('the remote url is only fetched once', function (): void {

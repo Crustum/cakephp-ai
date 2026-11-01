@@ -20,7 +20,7 @@ test('user message maps to anthropic format', function (): void {
         'api.anthropic.com/*' => $this->fakeTextResponse(),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         IntegrationPrompts::question('knowledge'),
         provider: 'anthropic',
     );
@@ -43,7 +43,7 @@ test('tool result follow up maps assistant and tool result messages', function (
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt(
+    new ToolUsingAgent(fixed: true)->prompt(
         'Generate a number',
         provider: 'anthropic',
     );
@@ -476,7 +476,7 @@ test('empty tool arguments serialize as object on assistant replay', function ()
     ]));
 
     $gateway = new AnthropicGateway(EventManager::instance());
-    $method = (new ReflectionClass($gateway))->getMethod('mapMessages');
+    $method = new ReflectionClass($gateway)->getMethod('mapMessages');
 
     $mapped = $method->invoke($gateway, [$assistant]);
     $toolUse = collect($mapped[0]['content'])->filter(fn($m): bool => ($m['type'] ?? null) === 'tool_use')->first();
@@ -495,7 +495,7 @@ test('non-empty tool arguments preserve shape on assistant replay', function ():
     ]));
 
     $gateway = new AnthropicGateway(EventManager::instance());
-    $method = (new ReflectionClass($gateway))->getMethod('mapMessages');
+    $method = new ReflectionClass($gateway)->getMethod('mapMessages');
 
     $mapped = $method->invoke($gateway, [$assistant]);
     $toolUse = collect($mapped[0]['content'])->filter(fn($m): bool => ($m['type'] ?? null) === 'tool_use')->first();
@@ -532,7 +532,7 @@ test('assistant message with replay blocks is replayed verbatim preserving order
     $assistant = new AssistantMessage("Here's the implementation.", null, $contentBlocks);
 
     $gateway = new AnthropicGateway(EventManager::instance());
-    $method = (new ReflectionClass($gateway))->getMethod('mapMessages');
+    $method = new ReflectionClass($gateway)->getMethod('mapMessages');
 
     $mapped = $method->invoke($gateway, [$assistant]);
 
@@ -577,7 +577,7 @@ test('parsed response populates replay blocks on the assistant message', functio
         ]),
     ]);
 
-    $response = (new AssistantAgent())->prompt('hi', provider: 'anthropic');
+    $response = new AssistantAgent()->prompt('hi', provider: 'anthropic');
 
     $assistant = $response->messages->filter(fn($m): bool => $m instanceof AssistantMessage)->first();
     $blocks = $assistant->replayBlocks;
@@ -625,11 +625,11 @@ test('assistant message produced by parser round-trips through mapping with serv
         ]),
     ]);
 
-    $response = (new AssistantAgent())->prompt('search cakephp', provider: 'anthropic');
+    $response = new AssistantAgent()->prompt('search cakephp', provider: 'anthropic');
     $assistant = $response->messages->filter(fn($m): bool => $m instanceof AssistantMessage)->first();
 
     $gateway = new AnthropicGateway(EventManager::instance());
-    $method = (new ReflectionClass($gateway))->getMethod('mapMessages');
+    $method = new ReflectionClass($gateway)->getMethod('mapMessages');
 
     $mapped = $method->invoke($gateway, [$assistant]);
     $content = $mapped[0]['content'];
@@ -655,7 +655,7 @@ test('assistant message without replay blocks falls back to text plus tool calls
     $assistant = new AssistantMessage('Hello');
 
     $gateway = new AnthropicGateway(EventManager::instance());
-    $method = (new ReflectionClass($gateway))->getMethod('mapMessages');
+    $method = new ReflectionClass($gateway)->getMethod('mapMessages');
 
     $mapped = $method->invoke($gateway, [$assistant]);
 
@@ -675,7 +675,7 @@ test('thinking and redacted_thinking blocks are preserved on replay', function (
     $assistant = new AssistantMessage('Answer.', null, $contentBlocks);
 
     $gateway = new AnthropicGateway(EventManager::instance());
-    $method = (new ReflectionClass($gateway))->getMethod('mapMessages');
+    $method = new ReflectionClass($gateway)->getMethod('mapMessages');
 
     $mapped = $method->invoke($gateway, [$assistant]);
 
@@ -687,7 +687,7 @@ test('system instructions are not in messages array', function (): void {
         'api.anthropic.com/*' => $this->fakeTextResponse(),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'anthropic',
     );
@@ -717,7 +717,7 @@ test('another provider reasoning on a replayed tool call is dropped rather than 
     ]));
 
     $gateway = new AnthropicGateway(EventManager::instance());
-    $method = (new ReflectionClass($gateway))->getMethod('mapMessages');
+    $method = new ReflectionClass($gateway)->getMethod('mapMessages');
 
     $mapped = $method->invoke($gateway, [$assistant]);
 

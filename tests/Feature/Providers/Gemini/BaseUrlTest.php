@@ -11,7 +11,7 @@ test('gemini requests use the configured base url', function (): void {
         'custom-proxy.example.com/*' => $this->fakeTextResponse(),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'gemini',
     );
@@ -24,7 +24,7 @@ test('gemini requests fall back to the default base url', function (): void {
         'generativelanguage.googleapis.com/*' => $this->fakeTextResponse(),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'gemini',
     );

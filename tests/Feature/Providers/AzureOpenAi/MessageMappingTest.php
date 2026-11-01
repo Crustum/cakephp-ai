@@ -25,7 +25,7 @@ test('user message maps to azure format', function (): void {
         'my-resource.cognitiveservices.azure.com/*' => fakeAzureResponse(),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         IntegrationPrompts::question('knowledge'),
         provider: 'azure',
     );
@@ -49,7 +49,7 @@ test('tool result follow up uses previous response id', function (): void {
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt(
+    new ToolUsingAgent(fixed: true)->prompt(
         'Generate a number',
         provider: 'azure',
     );
@@ -90,7 +90,7 @@ test('azure store false enables stateless inline conversation', function (): voi
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt('Generate a number', provider: 'azure');
+    new ToolUsingAgent(fixed: true)->prompt('Generate a number', provider: 'azure');
 
     $recorded = aiHttpRecorded();
     $initialBody = json_decode((string)$recorded[0][0]->body(), true);
@@ -132,7 +132,7 @@ test('attachment provider options closure receives the azure provider', function
         'my-resource.cognitiveservices.azure.com/*' => fakeAzureResponse('I see an image'),
     ]);
 
-    $image = (new Base64Image(base64_encode('fake-image-data'), 'image/png'))
+    $image = new Base64Image(base64_encode('fake-image-data'), 'image/png')
         ->withProviderOptions(fn(Lab $provider): array => match ($provider) {
             Lab::Azure => ['detail' => 'low'],
             default => ['detail' => 'high'],

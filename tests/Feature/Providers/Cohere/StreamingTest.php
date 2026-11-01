@@ -126,7 +126,7 @@ test('streaming exposes the combined reasoning on the response', function (): vo
         ['type' => 'message-end', 'delta' => ['finish_reason' => 'COMPLETE', 'usage' => ['tokens' => ['input_tokens' => 5, 'output_tokens' => 5]]]],
     ])]);
 
-    $stream = (new AssistantAgent())->stream('Hello', provider: 'cohere');
+    $stream = new AssistantAgent()->stream('Hello', provider: 'cohere');
 
     iterator_to_array($stream);
 

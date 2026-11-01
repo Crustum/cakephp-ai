@@ -40,7 +40,7 @@ test('stream surfaces rate limited error as an error event instead of crashing (
         '*' => $this->httpResponse(['error' => ['message' => 'Rate limited']], 429),
     ]);
 
-    $response = (new AssistantAgent())->stream('Hello', provider: 'primary');
+    $response = new AssistantAgent()->stream('Hello', provider: 'primary');
 
     expect($response)->toBeInstanceOf(StreamableAgentResponse::class);
 
@@ -74,7 +74,7 @@ test('stream surfaces last provider error after failover exhaustion as an error 
         ]),
     ]);
 
-    $response = (new AssistantAgent())->stream('Hello', provider: ['primary', 'backup']);
+    $response = new AssistantAgent()->stream('Hello', provider: ['primary', 'backup']);
 
     $output = emitStreamResponse($response->toResponse());
 
@@ -98,7 +98,7 @@ test('stream surfaces rate limited error as an error event for the Vercel protoc
         '*' => $this->httpResponse(['error' => ['message' => 'Rate limited']], 429),
     ]);
 
-    $response = (new AssistantAgent())
+    $response = new AssistantAgent()
         ->stream('Hello', provider: 'primary')
         ->usingVercelDataProtocol();
 

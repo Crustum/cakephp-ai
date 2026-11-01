@@ -234,7 +234,7 @@ trait BedrockHelpersTrait
             ]);
         }]));
 
-        (new TextGenerationLoop($this->gatewayWithClient($client)))->generate(
+        new TextGenerationLoop($this->gatewayWithClient($client))->generate(
             $this->bedrockProvider(),
             'anthropic.claude-opus-4-7-v1:0',
             $instructions,

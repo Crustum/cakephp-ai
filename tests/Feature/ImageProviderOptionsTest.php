@@ -84,7 +84,7 @@ test('closure provider options survive queue serialization round-trip', function
     $payload = GenerateImageJob::payload($pending, 'openai', 'gpt-image-1');
     $payload = json_decode(json_encode($payload), true);
 
-    (new GenerateImageJob())->run($payload);
+    new GenerateImageJob()->run($payload);
 
     aiAssertHttpSent(fn(AiHttpRequest $request): bool => json_decode($request->body(), true)['background'] === 'transparent');
 });

@@ -27,7 +27,7 @@ test('it exposes the tool name, description, and schema', function (): void {
     expect($tool->name())->toBe('fake-mcp-server-tool')
         ->and($tool->description())->toBe('Fetches the current weather for a city.');
 
-    $schema = (new ObjectSchema($tool->schema(new JsonSchemaTypeFactory())))->toSchema();
+    $schema = new ObjectSchema($tool->schema(new JsonSchemaTypeFactory()))->toSchema();
 
     expect($schema)->toMatchArray([
         'required' => ['city'],
@@ -129,7 +129,7 @@ test('it includes app resource uri when tool returns text and ui resource link',
         }
     };
 
-    $result = (new McpServerTool($serverTool))->handle(new Request());
+    $result = new McpServerTool($serverTool)->handle(new Request());
 
     expect($result)->toBeJson()
         ->and(json_decode($result, true))->toBe([
@@ -159,7 +159,7 @@ test('it resolves app resource uri regardless of content order', function (): vo
         }
     };
 
-    $result = (new McpServerTool($serverTool))->handle(new Request());
+    $result = new McpServerTool($serverTool)->handle(new Request());
 
     expect(json_decode($result, true))->toBe([
         'text' => 'dashboard loaded.',
@@ -184,7 +184,7 @@ test('it ignores notifications when resolving app resource uri', function (): vo
         }
     };
 
-    $result = (new McpServerTool($serverTool))->handle(new Request());
+    $result = new McpServerTool($serverTool)->handle(new Request());
 
     expect(json_decode($result, true))->toBe([
         'text' => 'dashboard loaded.',
@@ -212,7 +212,7 @@ test('it ignores non-ui resource links for app rendering', function (): void {
         }
     };
 
-    $result = (new McpServerTool($serverTool))->handle(new Request());
+    $result = new McpServerTool($serverTool)->handle(new Request());
 
     expect($result)->toBe('https://example.com/other');
 });
@@ -237,7 +237,7 @@ test('it preserves error prefix when app resource is present', function (): void
         }
     };
 
-    $result = (new McpServerTool($serverTool))->handle(new Request());
+    $result = new McpServerTool($serverTool)->handle(new Request());
 
     expect(json_decode($result, true))->toBe([
         'text' => 'MCP tool error: Something went wrong.',

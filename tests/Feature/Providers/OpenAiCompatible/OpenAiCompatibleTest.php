@@ -93,7 +93,7 @@ test('request works when the key is absent from the config entirely', function (
 test('structured output defaults to json schema response format', function (): void {
     aiHttpFake(['*' => fakeOpenAiCompatibleResponse('{"symbol": "Au"}')]);
 
-    (new StructuredAgent())->prompt('What is the symbol for Gold?', provider: 'openai-compatible');
+    new StructuredAgent()->prompt('What is the symbol for Gold?', provider: 'openai-compatible');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $format = Hash::get(json_decode($request->body(), true), 'response_format');
@@ -106,7 +106,7 @@ test('structured output defaults to json schema response format', function (): v
 test('structured output without Strict attribute sends strict false in response format', function (): void {
     aiHttpFake(['*' => fakeOpenAiCompatibleResponse('{"elements": []}')]);
 
-    (new NestedStructuredAgent())->prompt('List elements.', provider: 'openai-compatible');
+    new NestedStructuredAgent()->prompt('List elements.', provider: 'openai-compatible');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $format = Hash::get(json_decode($request->body(), true), 'response_format');
@@ -119,7 +119,7 @@ test('structured output without Strict attribute sends strict false in response 
 test('structured response is correctly parsed', function (): void {
     aiHttpFake(['*' => fakeOpenAiCompatibleResponse('{"symbol": "Au"}')]);
 
-    $response = (new StructuredAgent())->prompt('What is the symbol for Gold?', provider: 'openai-compatible');
+    $response = new StructuredAgent()->prompt('What is the symbol for Gold?', provider: 'openai-compatible');
 
     expect($response->structured['symbol'])->toBe('Au');
 });
@@ -127,7 +127,7 @@ test('structured response is correctly parsed', function (): void {
 test('structured response tolerates a markdown code fence', function (): void {
     aiHttpFake(['*' => fakeOpenAiCompatibleResponse("```json\n" . '{"symbol": "Au"}' . "\n```")]);
 
-    $response = (new StructuredAgent())->prompt('What is the symbol for Gold?', provider: 'openai-compatible');
+    $response = new StructuredAgent()->prompt('What is the symbol for Gold?', provider: 'openai-compatible');
 
     expect($response->structured['symbol'])->toBe('Au');
 });
@@ -135,7 +135,7 @@ test('structured response tolerates a markdown code fence', function (): void {
 test('required tool choice forces the model to call a tool', function (): void {
     aiHttpFake(['*' => fakeOpenAiCompatibleResponse('42')]);
 
-    (new ToolChoiceAgent('required'))->prompt('Give me a number', provider: 'openai-compatible');
+    new ToolChoiceAgent('required')->prompt('Give me a number', provider: 'openai-compatible');
 
     aiAssertHttpSent(fn(AiHttpRequest $request): bool => json_decode($request->body(), true)['tool_choice'] === 'required');
 });
@@ -143,7 +143,7 @@ test('required tool choice forces the model to call a tool', function (): void {
 test('required tool choice can be set via attribute', function (): void {
     aiHttpFake(['*' => fakeOpenAiCompatibleResponse('42')]);
 
-    (new AttributeToolChoiceAgent())->prompt('Give me a number', provider: 'openai-compatible');
+    new AttributeToolChoiceAgent()->prompt('Give me a number', provider: 'openai-compatible');
 
     aiAssertHttpSent(fn(AiHttpRequest $request): bool => json_decode($request->body(), true)['tool_choice'] === 'required');
 });
@@ -151,7 +151,7 @@ test('required tool choice can be set via attribute', function (): void {
 test('named tool choice forces a specific function', function (): void {
     aiHttpFake(['*' => fakeOpenAiCompatibleResponse('42')]);
 
-    (new ToolChoiceAgent(['tool' => 'custom_named_tool']))->prompt('Give me a number', provider: 'openai-compatible');
+    new ToolChoiceAgent(['tool' => 'custom_named_tool'])->prompt('Give me a number', provider: 'openai-compatible');
 
     aiAssertHttpSent(fn(AiHttpRequest $request): bool => json_decode($request->body(), true)['tool_choice'] === [
         'type' => 'function',
@@ -162,7 +162,7 @@ test('named tool choice forces a specific function', function (): void {
 test('none tool choice prevents tool calls', function (): void {
     aiHttpFake(['*' => fakeOpenAiCompatibleResponse('Sure')]);
 
-    (new ToolChoiceAgent('none'))->prompt('Just talk', provider: 'openai-compatible');
+    new ToolChoiceAgent('none')->prompt('Just talk', provider: 'openai-compatible');
 
     aiAssertHttpSent(fn(AiHttpRequest $request): bool => json_decode($request->body(), true)['tool_choice'] === 'none');
 });
@@ -170,7 +170,7 @@ test('none tool choice prevents tool calls', function (): void {
 test('max tokens uses the max_tokens field by default', function (): void {
     aiHttpFake(['*' => fakeOpenAiCompatibleResponse('Hello')]);
 
-    (new AttributeAgent())->prompt('Hello', provider: 'openai-compatible');
+    new AttributeAgent()->prompt('Hello', provider: 'openai-compatible');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);

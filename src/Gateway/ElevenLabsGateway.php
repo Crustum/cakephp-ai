@@ -143,7 +143,7 @@ class ElevenLabsGateway implements AudioGateway, TranscriptionGateway
             ? ($data['words'] ?? [])
             : [];
 
-        $mappedSegments = (new Collection($segments))
+        $mappedSegments = new Collection($segments)
             ->filter(fn(mixed $segment): bool => ($segment['type'] ?? '') === 'word')
             ->map(fn(array $segment): TranscriptionSegment => new TranscriptionSegment(
                 $segment['text'],
@@ -152,12 +152,12 @@ class ElevenLabsGateway implements AudioGateway, TranscriptionGateway
                 $segment['end'],
             ));
 
-        return (new TranscriptionResponse(
+        return new TranscriptionResponse(
             $data['text'] ?? '',
             $mappedSegments,
             new TranscriptionUsage(audioSeconds: $data['audio_duration_secs'] ?? null),
             new Meta($provider->name(), $model),
-        ))->withRawResponse($response);
+        )->withRawResponse($response);
     }
 
     /**

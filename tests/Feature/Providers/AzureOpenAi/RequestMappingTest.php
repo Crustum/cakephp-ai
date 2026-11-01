@@ -37,7 +37,7 @@ test('request includes model and input', function (): void {
 test('system instructions are sent as system message in input', function (): void {
     aiHttpFake(['*' => fakeAzureResponse('Hello')]);
 
-    (new AssistantAgent())->prompt('Hello', provider: 'azure');
+    new AssistantAgent()->prompt('Hello', provider: 'azure');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -51,7 +51,7 @@ test('system instructions are sent as system message in input', function (): voi
 test('temperature and max tokens are included when set via attributes', function (): void {
     aiHttpFake(['*' => fakeAzureResponse('Hello')]);
 
-    (new AttributeAgent())->prompt('Hello', provider: 'azure');
+    new AttributeAgent()->prompt('Hello', provider: 'azure');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -104,7 +104,7 @@ test('request without tools excludes tool fields', function (): void {
 test('structured output includes json schema text format', function (): void {
     aiHttpFake(['*' => fakeAzureResponse('{"symbol": "Au"}')]);
 
-    (new StructuredAgent())->prompt('What is the symbol for Gold?', provider: 'azure');
+    new StructuredAgent()->prompt('What is the symbol for Gold?', provider: 'azure');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -196,7 +196,7 @@ test('response usage is correctly parsed', function (): void {
 test('structured response is correctly parsed', function (): void {
     aiHttpFake(['*' => fakeAzureResponse('{"symbol": "Au"}')]);
 
-    $response = (new StructuredAgent())->prompt('What is the symbol for Gold?', provider: 'azure');
+    $response = new StructuredAgent()->prompt('What is the symbol for Gold?', provider: 'azure');
 
     expect($response->structured['symbol'])->toBe('Au');
 });

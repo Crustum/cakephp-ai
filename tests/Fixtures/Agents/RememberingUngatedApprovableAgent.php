@@ -30,6 +30,6 @@ class RememberingUngatedApprovableAgent implements Agent, HasTools, RemembersCon
      */
     public function tools(): iterable
     {
-        return [(new ApprovableNumberGenerator())->withoutApproval()];
+        return [new ApprovableNumberGenerator()->withoutApproval()];
     }
 }

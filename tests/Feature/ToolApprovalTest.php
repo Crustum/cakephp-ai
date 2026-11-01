@@ -95,7 +95,7 @@ test('a paused response exposes everything a controller needs to build its own a
 });
 
 test('non-paused responses render without the approval envelope', function (): void {
-    $complete = (new AgentResponse('invocation-1', 'Done', new TextUsage(), new Meta()))->withinConversation('conversation-1');
+    $complete = new AgentResponse('invocation-1', 'Done', new TextUsage(), new Meta())->withinConversation('conversation-1');
     $structured = new StructuredAgentResponse('invocation-1', ['number' => 72019], '72019', new TextUsage(), new Meta());
 
     expect($complete->hasPendingApprovals())->toBeFalse()
@@ -122,7 +122,7 @@ test('a paused stream dispatches the tool approval requested event', function ()
         ]),
     ]);
 
-    $response = (new ConversationalAgent())->stream('Delete config/app.php');
+    $response = new ConversationalAgent()->stream('Delete config/app.php');
     $response->each(fn(): true => true);
 
     $this->assertAiEventDispatched(
@@ -140,13 +140,13 @@ test('a paused stream dispatches the tool approval requested event', function ()
 test('approval resumes flow through queue and broadcast delivery styles', function (): void {
     ConversationalAgent::fake();
 
-    (new ConversationalAgent())->queue(Decisions::from(['call-1' => true]));
+    new ConversationalAgent()->queue(Decisions::from(['call-1' => true]));
 
     ConversationalAgent::assertQueued(
         fn(QueuedAgentPrompt $prompt): bool => $prompt->approvalDecisions?->get('call-1')?->isApproved() === true,
     );
 
-    (new ConversationalAgent())
+    new ConversationalAgent()
         ->broadcastNow(Decisions::from(['call-1' => true]), new Channel('approvals'))
         ->each(fn(): true => true);
 
@@ -155,7 +155,7 @@ test('approval resumes flow through queue and broadcast delivery styles', functi
     );
     $this->assertApprovalDecision('call-1', true);
 
-    (new ConversationalAgent())->broadcastOnQueue(
+    new ConversationalAgent()->broadcastOnQueue(
         Decisions::from(['call-1' => true]),
         new Channel('approvals'),
     );
@@ -164,7 +164,7 @@ test('approval resumes flow through queue and broadcast delivery styles', functi
         fn(QueuedAgentPrompt $prompt): bool => $prompt->approvalDecisions?->get('call-1')?->isApproved() === true,
     );
 
-    (new ConversationalAgent())->queue(Decision::approveAll());
+    new ConversationalAgent()->queue(Decision::approveAll());
 
     ConversationalAgent::assertQueued(
         fn(QueuedAgentPrompt $prompt): bool => $prompt->approvalDecisions?->get('*')?->isApproved() === true,
@@ -252,7 +252,7 @@ test('a paused prompt dispatches the tool approval requested event with its conv
 
     aiHttpFake(['api.anthropic.com/*' => toolApprovalToolUse('toolu_1')]);
 
-    $paused = (new RememberingApprovableAgent())
+    $paused = new RememberingApprovableAgent()
         ->forUser((object)['id' => '00000000-0000-0000-0000-000000000001'])
         ->prompt('Generate a number', provider: 'anthropic');
 
@@ -267,7 +267,7 @@ test('a run that only pauses does not dispatch the tool approval resolved event'
 
     aiHttpFake(['api.anthropic.com/*' => toolApprovalToolUse('toolu_1')]);
 
-    (new RememberingApprovableAgent())->forUser((object)['id' => '00000000-0000-0000-0000-000000000001'])->prompt('Generate a number', provider: 'anthropic');
+    new RememberingApprovableAgent()->forUser((object)['id' => '00000000-0000-0000-0000-000000000001'])->prompt('Generate a number', provider: 'anthropic');
 
     $this->assertAiEventNotDispatched(ToolApprovalResolved::class);
 });
@@ -279,9 +279,9 @@ test('a mixed resume dispatches the tool approval resolved event with approved a
 
     $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
 
-    $paused = (new RememberingApprovableAgent())->forUser($user)->prompt('Generate a number', provider: 'anthropic');
+    $paused = new RememberingApprovableAgent()->forUser($user)->prompt('Generate a number', provider: 'anthropic');
 
-    (new RememberingApprovableAgent())
+    new RememberingApprovableAgent()
         ->continue($paused->conversationId, $user)
         ->prompt(Decisions::from(['toolu_1' => true, 'toolu_2' => false]), provider: 'anthropic');
 
@@ -309,9 +309,9 @@ test('an approved streamed resume dispatches the tool approval resolved event', 
 
     $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
 
-    $paused = (new RememberingApprovableAgent())->forUser($user)->prompt('Generate a number', provider: 'anthropic');
+    $paused = new RememberingApprovableAgent()->forUser($user)->prompt('Generate a number', provider: 'anthropic');
 
-    $response = (new RememberingApprovableAgent())
+    $response = new RememberingApprovableAgent()
         ->continue($paused->conversationId, $user)
         ->stream(Decisions::from(['toolu_1' => true]), provider: 'anthropic');
 

@@ -21,7 +21,7 @@ beforeEach(fn() => ApiKey::required('GROQ_API_KEY', 'OPENAI_API_KEY'));
 test('agent prompt accepts ai provider enum', function (): void {
     $recorder = EventRecorder::start([AgentPrompted::class]);
 
-    $response = (new AssistantAgent())->prompt(
+    $response = new AssistantAgent()->prompt(
         IntegrationPrompts::question('knowledge'),
         provider: Lab::Groq,
         model: 'openai/gpt-oss-20b',
@@ -36,7 +36,7 @@ test('agent prompt accepts ai provider enum', function (): void {
 test('agent stream accepts ai provider enum', function (): void {
     $recorder = EventRecorder::start([AgentStreamed::class]);
 
-    $response = (new AssistantAgent())->stream(
+    $response = new AssistantAgent()->stream(
         IntegrationPrompts::question('knowledge'),
         provider: Lab::Groq,
         model: 'openai/gpt-oss-20b',
@@ -55,7 +55,7 @@ test('agent stream accepts ai provider enum', function (): void {
 });
 
 test('agent queue accepts ai provider enum', function (): void {
-    $response = (new AssistantAgent())->prompt(
+    $response = new AssistantAgent()->prompt(
         IntegrationPrompts::question('knowledge'),
         provider: Lab::Groq,
         model: 'openai/gpt-oss-20b',
@@ -65,7 +65,7 @@ test('agent queue accepts ai provider enum', function (): void {
 });
 
 test('agent prompt accepts array of ai provider enum values for failover', function (): void {
-    $response = (new AssistantAgent())->prompt(
+    $response = new AssistantAgent()->prompt(
         IntegrationPrompts::question('knowledge'),
         provider: [Lab::Groq],
         model: 'openai/gpt-oss-20b',

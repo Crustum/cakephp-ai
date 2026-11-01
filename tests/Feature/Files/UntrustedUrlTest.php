@@ -9,7 +9,7 @@ use Crustum\Ai\Http\HttpClientFactory;
 test('a remote file pointing at a blocked address is never fetched', function (string $url): void {
     aiHttpFake();
 
-    expect(fn(): string => (new RemoteImage($url))->content())->toThrow(InvalidArgumentException::class);
+    expect(fn(): string => new RemoteImage($url)->content())->toThrow(InvalidArgumentException::class);
 
     aiAssertHttpNothingSent();
 })->with([
@@ -33,7 +33,7 @@ test('a hostname resolving to a private address is blocked', function (): void {
 
     UntrustedUrl::resolveUsing(fn(): array => ['93.184.216.34', '169.254.169.254']);
 
-    expect(fn(): string => (new RemoteImage('https://rebinding.example.com/photo.png'))->content())
+    expect(fn(): string => new RemoteImage('https://rebinding.example.com/photo.png')->content())
         ->toThrow(InvalidArgumentException::class);
 
     aiAssertHttpNothingSent();
@@ -45,7 +45,7 @@ test('the connection is pinned to the validated addresses', function (string $ur
         'example.com./*' => aiHttpResponse('bytes'),
     ]);
 
-    (new RemoteImage($url))->content();
+    new RemoteImage($url)->content();
 
     $history = HttpClientFactory::history();
     $pinned = $history[0]['options']['curl'][CURLOPT_RESOLVE] ?? null;
@@ -62,7 +62,7 @@ test('a public ip literal is fetched without pinning', function (string $url): v
         'http://[64:ff9b::808:808]/*' => aiHttpResponse('bytes'),
     ]);
 
-    expect((new RemoteImage($url))->content())->toBe('bytes');
+    expect(new RemoteImage($url)->content())->toBe('bytes');
 
     $history = HttpClientFactory::history();
     $pinned = $history[0]['options']['curl'][CURLOPT_RESOLVE] ?? null;
@@ -80,7 +80,7 @@ test('an allowed host skips the private address check', function (): void {
 
     aiHttpFake(['http://minio:9000/*' => aiHttpResponse('bytes', 200)]);
 
-    expect((new RemoteImage('http://minio:9000/bucket/photo.png'))->content())->toBe('bytes');
+    expect(new RemoteImage('http://minio:9000/bucket/photo.png')->content())->toBe('bytes');
 });
 
 test('a redirect to a blocked address is not followed', function (): void {
@@ -88,7 +88,7 @@ test('a redirect to a blocked address is not followed', function (): void {
         'example.com/*' => aiHttpResponse('', 302, ['Location' => 'http://169.254.169.254/latest/meta-data/']),
     ]);
 
-    expect(fn(): string => (new RemoteImage('https://example.com/photo.png'))->content())
+    expect(fn(): string => new RemoteImage('https://example.com/photo.png')->content())
         ->toThrow(InvalidArgumentException::class);
 
     aiAssertHttpSentCount(1);
@@ -100,7 +100,7 @@ test('a redirect to a public address is followed', function (): void {
         'example.com/moved/*' => aiHttpResponse('bytes', 200),
     ]);
 
-    expect((new RemoteImage('https://example.com/photo.png'))->content())->toBe('bytes');
+    expect(new RemoteImage('https://example.com/photo.png')->content())->toBe('bytes');
 
     aiAssertHttpSentCount(2);
 });
@@ -108,7 +108,7 @@ test('a redirect to a public address is followed', function (): void {
 test('too many redirects throws', function (): void {
     aiHttpFake(['example.com/*' => aiHttpResponse('', 302, ['Location' => 'https://example.com/again'])]);
 
-    expect(fn(): string => (new RemoteImage('https://example.com/photo.png'))->content())
+    expect(fn(): string => new RemoteImage('https://example.com/photo.png')->content())
         ->toThrow(InvalidArgumentException::class, 'redirected too many times');
 
     aiAssertHttpSentCount(6);
@@ -121,7 +121,7 @@ test('a body larger than the size limit is rejected', function (): void {
         'example.com/*' => aiHttpResponse(str_repeat('a', 1025)),
     ]);
 
-    expect(fn(): string => (new RemoteImage('https://example.com/photo.png'))->content())
+    expect(fn(): string => new RemoteImage('https://example.com/photo.png')->content())
         ->toThrow(InvalidArgumentException::class, 'exceeds the maximum size of 1 kilobytes');
 
     Configure::delete('Ai.remote_files.max_size');
@@ -134,7 +134,7 @@ test('a declared length larger than the size limit is rejected before the body i
         'example.com/*' => aiHttpResponse('bytes', 200, ['Content-Length' => '1025']),
     ]);
 
-    expect(fn(): string => (new RemoteImage('https://example.com/photo.png'))->content())
+    expect(fn(): string => new RemoteImage('https://example.com/photo.png')->content())
         ->toThrow(InvalidArgumentException::class, 'exceeds the maximum size of 1 kilobytes');
 
     aiAssertHttpSentCount(1);
@@ -149,7 +149,7 @@ test('the size limit defaults to 100 megabytes', function (): void {
         'example.com/*' => aiHttpResponse('bytes', 200, ['Content-Length' => (string)(100 * 1024 * 1024 + 1)]),
     ]);
 
-    expect(fn(): string => (new RemoteImage('https://example.com/photo.png'))->content())
+    expect(fn(): string => new RemoteImage('https://example.com/photo.png')->content())
         ->toThrow(InvalidArgumentException::class, 'exceeds the maximum size of 102400 kilobytes');
 });
 
@@ -160,7 +160,7 @@ test('a body within the size limit is fetched', function (): void {
         'example.com/*' => aiHttpResponse(str_repeat('b', 1024)),
     ]);
 
-    expect((new RemoteImage('https://example.com/photo.png'))->content())->toBe(str_repeat('b', 1024));
+    expect(new RemoteImage('https://example.com/photo.png')->content())->toBe(str_repeat('b', 1024));
 
     Configure::delete('Ai.remote_files.max_size');
 });
@@ -168,6 +168,6 @@ test('a body within the size limit is fetched', function (): void {
 test('a transport failure unrelated to the size limit is rethrown', function (): void {
     aiHttpFake(fn() => throw new RuntimeException('cURL error 7: Failed to connect'));
 
-    expect(fn(): string => (new RemoteImage('https://example.com/photo.png'))->content())
+    expect(fn(): string => new RemoteImage('https://example.com/photo.png')->content())
         ->toThrow(RuntimeException::class, 'Failed to connect');
 });

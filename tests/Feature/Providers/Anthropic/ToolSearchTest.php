@@ -8,7 +8,7 @@ test('an agent with a ToolSearch tool emits the regex tool search entry and defe
         'api.anthropic.com/*' => $this->fakeTextResponse('ok'),
     ]);
 
-    (new AnthropicToolSearchAgent())->prompt('Hi');
+    new AnthropicToolSearchAgent()->prompt('Hi');
 
     aiAssertHttpSent(function ($request): bool {
         $tools = collect($request->data()['tools'] ?? []);

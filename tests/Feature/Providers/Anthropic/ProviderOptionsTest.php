@@ -10,7 +10,7 @@ test('provider options are included in anthropic request body', function (): voi
         'api.anthropic.com/*' => $this->fakeTextResponse(),
     ]);
 
-    (new ProviderOptionsAgent())->prompt(
+    new ProviderOptionsAgent()->prompt(
         'Hi',
         provider: 'anthropic',
     );
@@ -29,7 +29,7 @@ test('request body does not contain provider options when agent does not impleme
         'api.anthropic.com/*' => $this->fakeTextResponse(),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'anthropic',
     );
@@ -45,7 +45,7 @@ test('provider options are persisted in tool call follow up requests', function 
         ]),
     ]);
 
-    $response = (new ProviderOptionsWithToolsAgent())->prompt(
+    $response = new ProviderOptionsWithToolsAgent()->prompt(
         'Generate a random number',
         provider: 'anthropic',
     );

@@ -34,7 +34,7 @@ function fakeOpenRouterReasonedResponse(array $message): AiHttpResponseDefinitio
 test('prompt reads the plaintext reasoning off the response', function (): void {
     aiHttpFake(['*' => fakeOpenRouterReasonedResponse(['reasoning' => 'Let me think...'])]);
 
-    $response = (new AssistantAgent())->prompt('Hi', provider: 'openrouter');
+    $response = new AssistantAgent()->prompt('Hi', provider: 'openrouter');
 
     expect($response->reasoning)->toBe('Let me think...')
         ->and($response->text)->toBe('Hello');
@@ -47,7 +47,7 @@ test('prompt falls back to the reasoning details when no plaintext reasoning is 
         ['type' => 'reasoning.encrypted', 'data' => 'ciphertext', 'index' => 2],
     ]])]);
 
-    expect((new AssistantAgent())->prompt('Hi', provider: 'openrouter')->reasoning)->toBe("First.\n\nSecond.");
+    expect(new AssistantAgent()->prompt('Hi', provider: 'openrouter')->reasoning)->toBe("First.\n\nSecond.");
 });
 
 test('streaming emits reasoning events', function (): void {

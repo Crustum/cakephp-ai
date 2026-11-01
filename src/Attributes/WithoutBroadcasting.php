@@ -65,7 +65,7 @@ final class WithoutBroadcasting
             return [];
         }
 
-        $attributes = (new ReflectionClass($target))->getAttributes(self::class);
+        $attributes = new ReflectionClass($target)->getAttributes(self::class);
 
         if ($attributes === []) {
             return [];

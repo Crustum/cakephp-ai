@@ -37,7 +37,7 @@ test('request includes model and messages', function (): void {
 test('system instructions are sent as system message', function (): void {
     aiHttpFake(['*' => fakeDeepSeekResponse('Hello')]);
 
-    (new AssistantAgent())->prompt('Hello', provider: 'deepseek');
+    new AssistantAgent()->prompt('Hello', provider: 'deepseek');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -51,7 +51,7 @@ test('system instructions are sent as system message', function (): void {
 test('temperature and max tokens are included when set via attributes', function (): void {
     aiHttpFake(['*' => fakeDeepSeekResponse('Hello')]);
 
-    (new AttributeAgent())->prompt('Hello', provider: 'deepseek');
+    new AttributeAgent()->prompt('Hello', provider: 'deepseek');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -104,7 +104,7 @@ test('request without tools excludes tool fields', function (): void {
 test('required tool choice forces the model to call a tool', function (): void {
     aiHttpFake(['*' => fakeDeepSeekResponse('42')]);
 
-    (new ToolChoiceAgent('required'))->prompt('Give me a number', provider: 'deepseek');
+    new ToolChoiceAgent('required')->prompt('Give me a number', provider: 'deepseek');
 
     aiAssertHttpSent(fn(AiHttpRequest $request): bool => json_decode($request->body(), true)['tool_choice'] === 'required');
 });
@@ -112,7 +112,7 @@ test('required tool choice forces the model to call a tool', function (): void {
 test('required tool choice can be set via attribute', function (): void {
     aiHttpFake(['*' => fakeDeepSeekResponse('42')]);
 
-    (new AttributeToolChoiceAgent())->prompt('Give me a number', provider: 'deepseek');
+    new AttributeToolChoiceAgent()->prompt('Give me a number', provider: 'deepseek');
 
     aiAssertHttpSent(fn(AiHttpRequest $request): bool => json_decode($request->body(), true)['tool_choice'] === 'required');
 });
@@ -120,7 +120,7 @@ test('required tool choice can be set via attribute', function (): void {
 test('named tool choice forces a specific function', function (): void {
     aiHttpFake(['*' => fakeDeepSeekResponse('42')]);
 
-    (new ToolChoiceAgent(['tool' => 'custom_named_tool']))->prompt('Give me a number', provider: 'deepseek');
+    new ToolChoiceAgent(['tool' => 'custom_named_tool'])->prompt('Give me a number', provider: 'deepseek');
 
     aiAssertHttpSent(fn(AiHttpRequest $request): bool => json_decode($request->body(), true)['tool_choice'] === [
         'type' => 'function',
@@ -131,7 +131,7 @@ test('named tool choice forces a specific function', function (): void {
 test('none tool choice prevents tool calls', function (): void {
     aiHttpFake(['*' => fakeDeepSeekResponse('Sure')]);
 
-    (new ToolChoiceAgent('none'))->prompt('Just talk', provider: 'deepseek');
+    new ToolChoiceAgent('none')->prompt('Just talk', provider: 'deepseek');
 
     aiAssertHttpSent(fn(AiHttpRequest $request): bool => json_decode($request->body(), true)['tool_choice'] === 'none');
 });
@@ -139,7 +139,7 @@ test('none tool choice prevents tool calls', function (): void {
 test('structured output uses json object response format', function (): void {
     aiHttpFake(['*' => fakeDeepSeekResponse('{"symbol": "Au"}')]);
 
-    (new StructuredAgent())->prompt('What is the symbol for Gold?', provider: 'deepseek');
+    new StructuredAgent()->prompt('What is the symbol for Gold?', provider: 'deepseek');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -151,7 +151,7 @@ test('structured output uses json object response format', function (): void {
 test('structured output appends schema instructions to system message', function (): void {
     aiHttpFake(['*' => fakeDeepSeekResponse('{"symbol": "Au"}')]);
 
-    (new StructuredAgent())->prompt('What is the symbol for Gold?', provider: 'deepseek');
+    new StructuredAgent()->prompt('What is the symbol for Gold?', provider: 'deepseek');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);

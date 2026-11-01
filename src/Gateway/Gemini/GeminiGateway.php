@@ -197,17 +197,17 @@ class GeminiGateway implements Gateway, StepTextGateway
         $data = $response->getJson() ?? [];
 
         /** @var \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\GeneratedImage> $images */
-        $images = (new Collection($this->outputBlocks($data, 'image')))
+        $images = new Collection($this->outputBlocks($data, 'image'))
             ->map(fn(mixed $block): GeneratedImage => new GeneratedImage(
                 $block['data'],
                 $block['mime_type'] ?? 'image/png',
             ));
 
-        return (new ImageResponse(
+        return new ImageResponse(
             $images,
             $this->extractImageUsage($data),
             new Meta($provider->name(), $model),
-        ))->withRawResponse($response);
+        )->withRawResponse($response);
     }
 
     /**
@@ -219,7 +219,7 @@ class GeminiGateway implements Gateway, StepTextGateway
      */
     protected function outputBlocks(array $data, string $type): array
     {
-        return (new Collection($data['steps'] ?? []))
+        return new Collection($data['steps'] ?? [])
             ->unfold(fn(array $step): array => $step['content'] ?? [])
             ->filter(fn(mixed $block): bool => is_array($block) && ($block['type'] ?? '') === $type && isset($block['data']))
             ->values()
@@ -262,11 +262,11 @@ class GeminiGateway implements Gateway, StepTextGateway
 
         $data = $response->getJson() ?? [];
 
-        return (new EmbeddingsResponse(
-            (new Collection($data['embeddings'] ?? []))->extract('values')->toList(),
+        return new EmbeddingsResponse(
+            new Collection($data['embeddings'] ?? [])->extract('values')->toList(),
             new Usage($data['usageMetadata']['promptTokenCount'] ?? 0),
             new Meta($provider->name(), $model),
-        ))->withRawResponse($response);
+        )->withRawResponse($response);
     }
 
     /**
@@ -420,12 +420,12 @@ class GeminiGateway implements Gateway, StepTextGateway
 
         $steps = $data['steps'] ?? [];
 
-        return (new TranscriptionResponse(
+        return new TranscriptionResponse(
             trim($this->extractText($steps)),
             $this->speakerSegments($steps),
             TranscriptionUsage::from($this->extractUsage($data)),
             new Meta($provider->name(), $model),
-        ))->withRawResponse($response);
+        )->withRawResponse($response);
     }
 
     /**
@@ -473,7 +473,7 @@ class GeminiGateway implements Gateway, StepTextGateway
      */
     protected function wordAnnotations(array $steps): array
     {
-        return (new Collection($steps))
+        return new Collection($steps)
             ->unfold(fn(array $step): array => $step['content'] ?? [])
             ->unfold(fn(mixed $block): array => is_array($block) ? ($block['annotations'] ?? []) : [])
             ->filter(fn(mixed $annotation): bool => is_array($annotation) && ($annotation['type'] ?? '') === 'word_info')
@@ -553,7 +553,7 @@ class GeminiGateway implements Gateway, StepTextGateway
 
             $text = $data['transcript'] ?? '';
 
-            $segments = (new Collection($data['segments'] ?? []))->map(fn(mixed $seg): TranscriptionSegment => new TranscriptionSegment(
+            $segments = new Collection($data['segments'] ?? [])->map(fn(mixed $seg): TranscriptionSegment => new TranscriptionSegment(
                 $seg['text'],
                 '',
                 $this->timestampToSeconds($seg['start_time'] ?? '0:00'),
@@ -579,12 +579,12 @@ class GeminiGateway implements Gateway, StepTextGateway
             $segments = new Collection([]);
         }
 
-        return (new TranscriptionResponse(
+        return new TranscriptionResponse(
             trim((string)$text),
             $segments,
             TranscriptionUsage::from($this->extractUsage($payload)),
             new Meta($provider->name(), $model),
-        ))->withRawResponse($response);
+        )->withRawResponse($response);
     }
 
     /**

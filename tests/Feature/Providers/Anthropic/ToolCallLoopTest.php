@@ -11,7 +11,7 @@ test('tool calls trigger follow up request', function (): void {
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt(
+    new ToolUsingAgent(fixed: true)->prompt(
         'Generate a random number',
         provider: 'anthropic',
     );
@@ -66,7 +66,7 @@ test('tool calls run when the message ends with end_turn', function (): void {
         ]),
     ]);
 
-    $response = (new ToolUsingAgent(fixed: true))->prompt(
+    $response = new ToolUsingAgent(fixed: true)->prompt(
         'Generate a random number',
         provider: 'anthropic',
     );
@@ -91,7 +91,7 @@ test('tool calls do not run when the message ends with max_tokens', function ():
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt('Generate a random number', provider: 'anthropic');
+    new ToolUsingAgent(fixed: true)->prompt('Generate a random number', provider: 'anthropic');
 
     expect(aiHttpRecorded())->toHaveCount(1);
 });
@@ -115,7 +115,7 @@ test('server_tool_use input is serialized as object on follow-up replay', functi
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt('Generate a random number', provider: 'anthropic');
+    new ToolUsingAgent(fixed: true)->prompt('Generate a random number', provider: 'anthropic');
 
     $followUpBody = aiHttpRecorded()[1][0]->body();
 
@@ -153,7 +153,7 @@ test('pause_turn resumes when last block is text following a web_search_tool_res
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt(
+    new ToolUsingAgent(fixed: true)->prompt(
         'Ask',
         provider: 'anthropic',
     );
@@ -196,7 +196,7 @@ test('full compose: pause_turn + server_tool_use replay with input cast and bloc
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt(
+    new ToolUsingAgent(fixed: true)->prompt(
         'Compose test',
         provider: 'anthropic',
     );
@@ -231,7 +231,7 @@ test('max steps limits tool call depth', function (): void {
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt(
+    new ToolUsingAgent(fixed: true)->prompt(
         'Generate numbers',
         provider: 'anthropic',
     );

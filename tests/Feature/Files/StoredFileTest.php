@@ -9,7 +9,7 @@ test('mime type is null when the disk cannot detect it', function (string $class
     LocalDisk::fake('files');
 
     try {
-        expect((new $class('missing.bin', 'files'))->mimeType())->toBeNull();
+        expect(new $class('missing.bin', 'files')->mimeType())->toBeNull();
     } finally {
         LocalDisk::cleanup('files');
     }

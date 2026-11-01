@@ -19,7 +19,7 @@ test('initial request includes store false and reasoning encrypted content in in
         'api.openai.com/*' => fakeOpenAiResponse('Hello'),
     ]);
 
-    (new OpenAiAgent())->prompt('Hello');
+    new OpenAiAgent()->prompt('Hello');
 
     aiAssertHttpSent(function ($request): bool {
         $body = json_decode((string)$request->body(), true);
@@ -37,7 +37,7 @@ test('tool follow up omits previous response id and echoes encrypted reasoning b
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt('Generate a number', provider: 'openai');
+    new ToolUsingAgent(fixed: true)->prompt('Generate a number', provider: 'openai');
 
     $recorded = aiHttpRecorded();
     expect($recorded)->toHaveCount(2);
@@ -74,7 +74,7 @@ test('multi step tool loop accumulates encrypted reasoning across steps', functi
         ]),
     ]);
 
-    (new MultiStepToolAgent())->prompt('Generate a number', provider: 'openai');
+    new MultiStepToolAgent()->prompt('Generate a number', provider: 'openai');
 
     $recorded = aiHttpRecorded();
     expect($recorded)->toHaveCount(3);
@@ -135,7 +135,7 @@ test('streaming tool follow up echoes encrypted reasoning back inline', function
     ]);
 
     $events = [];
-    foreach ((new ProviderOptionsWithToolsAgent())->stream('Generate a number', provider: 'openai') as $event) {
+    foreach (new ProviderOptionsWithToolsAgent()->stream('Generate a number', provider: 'openai') as $event) {
         $events[] = $event;
     }
 
@@ -165,7 +165,7 @@ test('streaming tool follow up echoes encrypted reasoning back inline', function
 test('non-reasoning model omits reasoning.encrypted_content include even with store false', function (string $model): void {
     aiHttpFake(['api.openai.com/*' => fakeOpenAiResponse()]);
 
-    (new OpenAiAgent())->prompt('Hi', model: $model);
+    new OpenAiAgent()->prompt('Hi', model: $model);
 
     aiAssertHttpSent(function ($request): bool {
         $body = json_decode((string)$request->body(), true);
@@ -184,7 +184,7 @@ test('store accepts env-style string values', function (mixed $storeValue, bool 
 
     aiHttpFake(['api.openai.com/*' => fakeOpenAiResponse()]);
 
-    (new OpenAiAgent())->prompt('Hi');
+    new OpenAiAgent()->prompt('Hi');
 
     aiAssertHttpSent(function ($request) use ($shouldBeStateless): bool {
         $body = json_decode((string)$request->body(), true);
@@ -212,7 +212,7 @@ test('default store true preserves previous response id behaviour', function ():
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt('Generate a number', provider: 'openai');
+    new ToolUsingAgent(fixed: true)->prompt('Generate a number', provider: 'openai');
 
     $recorded = aiHttpRecorded();
     $followUp = json_decode($recorded[1][0]->body(), true);
@@ -270,7 +270,7 @@ test('default store true still retains replay blocks with encrypted reasoning', 
         ]),
     ]);
 
-    $response = (new ToolUsingAgent(fixed: true))->prompt('Generate a number', provider: 'openai');
+    $response = new ToolUsingAgent(fixed: true)->prompt('Generate a number', provider: 'openai');
 
     $assistant = $response->messages->filter(fn($m): bool => $m instanceof AssistantMessage)->first();
     $blocks = collection($assistant->replayBlocks);
@@ -297,7 +297,7 @@ test('stateless tool follow up drops file search calls but keeps the surrounding
         ]),
     ]);
 
-    $response = (new ToolUsingAgent(fixed: true))->prompt('Generate a number', provider: 'openai');
+    $response = new ToolUsingAgent(fixed: true)->prompt('Generate a number', provider: 'openai');
 
     $recorded = aiHttpRecorded();
     $input = collect(json_decode((string)$recorded[1][0]->body(), true)['input']);

@@ -45,7 +45,7 @@ test('prompt reads reasoning content off the response', function (): void {
         ]),
     ]);
 
-    expect((new AssistantAgent())->prompt('Hi', provider: 'deepseek')->reasoning)->toBe('Let me think...');
+    expect(new AssistantAgent()->prompt('Hi', provider: 'deepseek')->reasoning)->toBe('Let me think...');
 });
 
 test('preserves reasoning content across tool-call loops', function (): void {
@@ -78,7 +78,7 @@ test('preserves reasoning content across tool-call loops', function (): void {
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt('Generate a number', provider: 'deepseek');
+    new ToolUsingAgent(fixed: true)->prompt('Generate a number', provider: 'deepseek');
 
     $followUpMessages = $this->requestMessages(1);
     $assistantMsg = $this->findMessage($followUpMessages, role: 'assistant', has: 'tool_calls');
@@ -168,7 +168,7 @@ test('strips reasoning from deepseek-reasoner historical messages without tool c
         ]),
     ]);
 
-    (new HistoricalReasoningWithoutToolCallsAgent())->prompt('What is 3+3?', provider: 'deepseek', model: 'deepseek-reasoner');
+    new HistoricalReasoningWithoutToolCallsAgent()->prompt('What is 3+3?', provider: 'deepseek', model: 'deepseek-reasoner');
 
     $assistantMsg = $this->findMessage($this->requestMessages(0), role: 'assistant');
 
@@ -180,7 +180,7 @@ test('strips reasoning from deepseek-reasoner historical messages without tool c
 test('defaults reasoning content to empty string when historical reasoning is empty', function (): void {
     aiHttpFake(['api.deepseek.com/*' => fakeDeepSeekResponse('Here you go.')]);
 
-    (new HistoricalToolCallWithEmptyReasoningAgent())->prompt('tell me more', provider: 'deepseek');
+    new HistoricalToolCallWithEmptyReasoningAgent()->prompt('tell me more', provider: 'deepseek');
 
     $messages = $this->requestMessages(0);
     $assistantMsg = $this->findMessage($messages, role: 'assistant');
@@ -196,7 +196,7 @@ test('defaults reasoning content to empty string when historical reasoning is em
 test('defaults reasoning content to empty string when historical reasoning is missing', function (): void {
     aiHttpFake(['api.deepseek.com/*' => fakeDeepSeekResponse('Sure, here is the info.')]);
 
-    (new HistoricalToolCallWithoutReasoningAgent())->prompt('tell me more', provider: 'deepseek');
+    new HistoricalToolCallWithoutReasoningAgent()->prompt('tell me more', provider: 'deepseek');
 
     $messages = $this->requestMessages(0);
     $assistantMsg = $this->findMessage($messages, role: 'assistant');
@@ -212,7 +212,7 @@ test('defaults reasoning content to empty string when historical reasoning is mi
 test('preserves tool calls when historical reasoning content is present', function (): void {
     aiHttpFake(['api.deepseek.com/*' => fakeDeepSeekResponse('Here you go.')]);
 
-    (new HistoricalToolCallWithReasoningAgent())->prompt('tell me more', provider: 'deepseek');
+    new HistoricalToolCallWithReasoningAgent()->prompt('tell me more', provider: 'deepseek');
 
     $messages = $this->requestMessages(0);
     $assistantMsg = $this->findMessage($messages, role: 'assistant');

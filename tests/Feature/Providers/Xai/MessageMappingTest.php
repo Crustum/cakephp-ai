@@ -28,7 +28,7 @@ beforeEach(function (): void {
 test('user message maps to responses api format', function (): void {
     aiHttpFake(['*' => $this->fakeTextResponse()]);
 
-    (new AssistantAgent())->prompt(IntegrationPrompts::question('knowledge'), provider: 'xai');
+    new AssistantAgent()->prompt(IntegrationPrompts::question('knowledge'), provider: 'xai');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -49,7 +49,7 @@ test('tool call follow up uses previous response id', function (): void {
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt('Generate a number', provider: 'xai');
+    new ToolUsingAgent(fixed: true)->prompt('Generate a number', provider: 'xai');
 
     $recorded = aiHttpRecorded();
 
@@ -216,7 +216,7 @@ test('reasoning blocks are interleaved with associated tool calls on assistant r
             ])),
             new UserMessage('thanks'),
         ],
-        tools: [(new ToolUsingAgent(fixed: true))->tools()[0]],
+        tools: [new ToolUsingAgent(fixed: true)->tools()[0]],
     )->prompt('', provider: 'xai');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
@@ -242,7 +242,7 @@ test('reasoning blocks are interleaved with associated tool calls on assistant r
 test('system instructions are in input array', function (): void {
     aiHttpFake(['*' => $this->fakeTextResponse()]);
 
-    (new AssistantAgent())->prompt('Hi', provider: 'xai');
+    new AssistantAgent()->prompt('Hi', provider: 'xai');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);

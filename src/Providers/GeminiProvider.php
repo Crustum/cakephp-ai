@@ -155,7 +155,7 @@ class GeminiProvider extends Provider implements AudioProvider, EmbeddingProvide
             ? (string)$value
             : '"' . str_replace(['\\', '"'], ['\\\\', '\\"'], (string)$value) . '"';
 
-        return (new Collection($filters))->map(function (mixed $filter) use ($formatValue): string {
+        return new Collection($filters)->map(function (mixed $filter) use ($formatValue): string {
             if (!preg_match('/^[A-Za-z_][A-Za-z0-9_.]*$/D', $filter['key'])) {
                 throw new InvalidArgumentException("Invalid metadata filter key [{$filter['key']}].");
             }
@@ -163,8 +163,8 @@ class GeminiProvider extends Provider implements AudioProvider, EmbeddingProvide
             return '(' . match ($filter['type']) {
                 'eq' => $filter['key'] . '=' . $formatValue($filter['value']),
                 'ne' => $filter['key'] . '!=' . $formatValue($filter['value']),
-                'in' => (new Collection($filter['value']))->map(fn(mixed $value): string => $filter['key'] . '=' . $formatValue($value))->implode(' OR '),
-                'nin' => (new Collection($filter['value']))->map(fn(mixed $value): string => $filter['key'] . '!=' . $formatValue($value))->implode(' AND '),
+                'in' => new Collection($filter['value'])->map(fn(mixed $value): string => $filter['key'] . '=' . $formatValue($value))->implode(' OR '),
+                'nin' => new Collection($filter['value'])->map(fn(mixed $value): string => $filter['key'] . '!=' . $formatValue($value))->implode(' AND '),
                 default => '',
             } . ')';
         })->implode(' AND ');

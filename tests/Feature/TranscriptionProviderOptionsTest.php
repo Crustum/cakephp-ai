@@ -71,7 +71,7 @@ test('closure provider options survive queue serialization round-trip', function
     $payload = GenerateTranscriptionJob::payload($pending, 'openai', 'gpt-4o-transcribe');
     $payload = json_decode(json_encode($payload), true);
 
-    (new GenerateTranscriptionJob())->run($payload);
+    new GenerateTranscriptionJob()->run($payload);
 
     $recorded = aiHttpRecorded();
     expect(json_encode($recorded[0][0]->data() ?? []))->toContain('Serialized hint');

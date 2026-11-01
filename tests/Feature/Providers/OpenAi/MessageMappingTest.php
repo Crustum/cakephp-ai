@@ -25,7 +25,7 @@ test('user message maps to openai format', function (): void {
         'api.openai.com/*' => fakeOpenAiResponse(),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'What is CakePHP?',
         provider: 'openai',
     );
@@ -49,7 +49,7 @@ test('tool result follow up uses previous response id', function (): void {
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt(
+    new ToolUsingAgent(fixed: true)->prompt(
         'Generate a number',
         provider: 'openai',
     );
@@ -207,7 +207,7 @@ test('empty tool arguments serialize as object string on assistant replay', func
             ])),
             new UserMessage('thanks'),
         ],
-        tools: [(new ToolUsingAgent(fixed: true))->tools()[0]],
+        tools: [new ToolUsingAgent(fixed: true)->tools()[0]],
     )->prompt('', provider: 'openai');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
@@ -246,7 +246,7 @@ test('non-empty tool arguments preserve shape on assistant replay', function ():
             ])),
             new UserMessage('thanks'),
         ],
-        tools: [(new ToolUsingAgent(fixed: true))->tools()[0]],
+        tools: [new ToolUsingAgent(fixed: true)->tools()[0]],
     )->prompt('', provider: 'openai');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
@@ -301,7 +301,7 @@ test('reasoning blocks are interleaved with associated tool calls on assistant r
             ])),
             new UserMessage('thanks'),
         ],
-        tools: [(new ToolUsingAgent(fixed: true))->tools()[0]],
+        tools: [new ToolUsingAgent(fixed: true)->tools()[0]],
     )->prompt('', provider: 'openai');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
@@ -347,7 +347,7 @@ test('a tool call another provider made replays without an item id openai would 
             new ToolResultMessage(collection([new ToolResult('toolu_01ABC', 'FixedNumberGenerator', [], '72019', 'toolu_01ABC')])),
             new UserMessage('again'),
         ],
-        tools: [(new ToolUsingAgent(fixed: true))->tools()[0]],
+        tools: [new ToolUsingAgent(fixed: true)->tools()[0]],
     )->prompt('', provider: 'openai');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
@@ -363,7 +363,7 @@ test('image attachment provider options are forwarded to the content part', func
         'api.openai.com/*' => fakeOpenAiResponse('I see an image'),
     ]);
 
-    $image = (new LocalImage(__DIR__ . '/../../../Fixtures/Images/red.png'))
+    $image = new LocalImage(__DIR__ . '/../../../Fixtures/Images/red.png')
         ->withProviderOptions(['detail' => 'low']);
 
     agent('You are helpful.')->prompt(
@@ -413,7 +413,7 @@ test('attachment provider options resolve from a closure scoped to the provider'
         'api.openai.com/*' => fakeOpenAiResponse('I see an image'),
     ]);
 
-    $image = (new LocalImage(__DIR__ . '/../../../Fixtures/Images/red.png'))
+    $image = new LocalImage(__DIR__ . '/../../../Fixtures/Images/red.png')
         ->withProviderOptions(fn(Lab $provider): array => match ($provider) {
             Lab::OpenAI => ['detail' => 'low'],
             default => [],
@@ -461,7 +461,7 @@ test('provider options cannot overwrite the mapped structural keys', function ()
         'api.openai.com/*' => fakeOpenAiResponse('I see an image'),
     ]);
 
-    $image = (new LocalImage(__DIR__ . '/../../../Fixtures/Images/red.png'))
+    $image = new LocalImage(__DIR__ . '/../../../Fixtures/Images/red.png')
         ->withProviderOptions(['type' => 'input_text', 'detail' => 'low']);
 
     agent('You are helpful.')->prompt(
@@ -487,7 +487,7 @@ test('system instructions are in input array as system role', function (): void 
         'api.openai.com/*' => fakeOpenAiResponse(),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'openai',
     );

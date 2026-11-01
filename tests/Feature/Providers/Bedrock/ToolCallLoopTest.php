@@ -43,7 +43,7 @@ describe('tool call loop', function (): void {
 
         $gateway = $this->gatewayWithClient($client);
 
-        $response = (new TextGenerationLoop($gateway))->generate(
+        $response = new TextGenerationLoop($gateway)->generate(
             $this->bedrockProvider(),
             'anthropic.claude-opus-4-7-v1:0',
             null,
@@ -71,7 +71,7 @@ describe('tool call loop', function (): void {
 
         $gateway = $this->gatewayWithClient($client);
 
-        $response = (new TextGenerationLoop($gateway))->generate(
+        $response = new TextGenerationLoop($gateway)->generate(
             $this->bedrockProvider(),
             'anthropic.claude-opus-4-7-v1:0',
             null,
@@ -94,7 +94,7 @@ describe('tool call loop', function (): void {
 
         $gateway = $this->gatewayWithClient($client);
 
-        expect(fn(): TextResponse => (new TextGenerationLoop($gateway))->generate(
+        expect(fn(): TextResponse => new TextGenerationLoop($gateway)->generate(
             $this->bedrockProvider(),
             'anthropic.claude-opus-4-7-v1:0',
             null,
@@ -115,11 +115,11 @@ describe('tool call loop', function (): void {
 
         $gateway = $this->gatewayWithClient($client);
 
-        $response = (new TextGenerationLoop($gateway))->generate(
+        $response = new TextGenerationLoop($gateway)->generate(
             $this->bedrockProvider(),
             'anthropic.claude-opus-4-7-v1:0',
             null,
-            schema: ['symbol' => (new JsonSchemaTypeFactory())->string()],
+            schema: ['symbol' => new JsonSchemaTypeFactory()->string()],
         );
 
         expect($response)->toBeInstanceOf(StructuredTextResponse::class)
@@ -138,11 +138,11 @@ describe('tool call loop', function (): void {
             bedrockTextResponse('{"symbol": "Fe"}'),
         ], $requests);
 
-        $response = (new TextGenerationLoop($this->gatewayWithClient($client)))->generate(
+        $response = new TextGenerationLoop($this->gatewayWithClient($client))->generate(
             $this->bedrockProvider(),
             'us.anthropic.claude-sonnet-5-5',
             'You are a helpful assistant.',
-            schema: ['symbol' => (new JsonSchemaTypeFactory())->string()],
+            schema: ['symbol' => new JsonSchemaTypeFactory()->string()],
         );
 
         expect($response)->toBeInstanceOf(StructuredTextResponse::class)
@@ -161,13 +161,13 @@ describe('tool call loop', function (): void {
             bedrockTextResponse('{"number": 42}'),
         ], $requests);
 
-        $response = (new TextGenerationLoop($this->gatewayWithClient($client)))->generate(
+        $response = new TextGenerationLoop($this->gatewayWithClient($client))->generate(
             $this->bedrockProvider(),
             'us.anthropic.claude-opus-5-5',
             null,
             messages: [new UserMessage('Generate a number')],
             tools: [new FixedNumberGenerator()],
-            schema: ['number' => (new JsonSchemaTypeFactory())->integer()],
+            schema: ['number' => new JsonSchemaTypeFactory()->integer()],
             options: new TextGenerationOptions(maxSteps: 2),
         );
 
@@ -190,13 +190,13 @@ describe('tool call loop', function (): void {
             'stopReason' => 'tool_use',
         ]]);
 
-        $response = (new TextGenerationLoop($this->gatewayWithClient($client)))->generate(
+        $response = new TextGenerationLoop($this->gatewayWithClient($client))->generate(
             $this->bedrockProvider(),
             'anthropic.claude-opus-4-7-v1:0',
             null,
             messages: [new UserMessage('Generate a number')],
             tools: [new ApprovableNumberGenerator()],
-            schema: ['number' => (new JsonSchemaTypeFactory())->integer()],
+            schema: ['number' => new JsonSchemaTypeFactory()->integer()],
             options: new TextGenerationOptions(maxSteps: 2),
         );
 
@@ -227,7 +227,7 @@ describe('tool call loop', function (): void {
         $gateway = $this->gatewayWithClient($client);
 
         $events = iterator_to_array(
-            (new TextGenerationLoop($gateway))->stream(
+            new TextGenerationLoop($gateway)->stream(
                 'inv-1',
                 $this->bedrockProvider(),
                 'anthropic.claude-opus-4-7-v1:0',

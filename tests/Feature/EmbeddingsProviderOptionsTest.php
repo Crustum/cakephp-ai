@@ -159,7 +159,7 @@ test('closure provider options survive queue serialization round-trip', function
 
     $restored = unserialize(serialize($payload));
 
-    (new GenerateEmbeddingsJob())->run($restored);
+    new GenerateEmbeddingsJob()->run($restored);
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);

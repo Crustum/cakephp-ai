@@ -98,11 +98,11 @@ class OpenAiCompatibleGateway implements EmbeddingGateway, StepTextGateway, Tran
 
         $this->validateTextResponse($data);
 
-        return (new EmbeddingsResponse(
+        return new EmbeddingsResponse(
             $this->parseEmbeddings($data, count($inputs)),
             new Usage($data['usage']['prompt_tokens'] ?? 0),
             new Meta($provider->name(), $model),
-        ))->withRawResponse($response);
+        )->withRawResponse($response);
     }
 
     /**
@@ -114,7 +114,7 @@ class OpenAiCompatibleGateway implements EmbeddingGateway, StepTextGateway, Tran
      */
     protected function parseEmbeddings(array $data, int $expectedCount): array
     {
-        $embeddings = (new Collection($data['data'] ?? []))->extract('embedding');
+        $embeddings = new Collection($data['data'] ?? [])->extract('embedding');
 
         if ($embeddings->count() !== $expectedCount) {
             throw new AiException('OpenAI-compatible Error: [invalid_response] The HttpResponseInterface did not contain the expected number of embeddings.');
@@ -163,7 +163,7 @@ class OpenAiCompatibleGateway implements EmbeddingGateway, StepTextGateway, Tran
 
         $data = $response->getJson() ?? [];
 
-        return (new TranscriptionResponse(
+        return new TranscriptionResponse(
             $data['text'] ?? '',
             collection(array_map(
                 fn(array $segment): TranscriptionSegment => new TranscriptionSegment(
@@ -180,7 +180,7 @@ class OpenAiCompatibleGateway implements EmbeddingGateway, StepTextGateway, Tran
                 audioSeconds: Hash::get($data, 'usage.seconds') ?? Hash::get($data, 'duration'),
             ),
             new Meta($provider->name(), $model),
-        ))->withRawResponse($response);
+        )->withRawResponse($response);
     }
 
     /**

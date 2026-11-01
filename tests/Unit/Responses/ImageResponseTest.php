@@ -7,8 +7,8 @@ use Crustum\Ai\Responses\Data\Meta;
 use Crustum\Ai\Responses\ImageResponse;
 
 test('mime falls back to image/png when no mime type is set', function (): void {
-    expect((new GeneratedImage('aGVsbG8='))->mime())->toBe('image/png');
-    expect((new GeneratedImage('aGVsbG8=', 'image/webp'))->mime())->toBe('image/webp');
+    expect(new GeneratedImage('aGVsbG8=')->mime())->toBe('image/png');
+    expect(new GeneratedImage('aGVsbG8=', 'image/webp')->mime())->toBe('image/webp');
 });
 
 test('toHtml renders an img tag with the image mime type', function (): void {

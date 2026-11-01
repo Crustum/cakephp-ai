@@ -77,7 +77,7 @@ test('it threads the participant class into latestConversationId when continuing
 
     Ai::manager()->setConversationStore($store);
 
-    $agent = (new RememberingAssistantAgent())->continueLastConversation($participant);
+    $agent = new RememberingAssistantAgent()->continueLastConversation($participant);
 
     expect($store->receivedType)->toBe($participant::class)
         ->and($store->receivedAgent)->toBe(RememberingAssistantAgent::class)
@@ -135,7 +135,7 @@ test('it continues the last conversation through a store that ignores the partic
 
     Ai::manager()->setConversationStore($store);
 
-    $agent = (new RememberingAssistantAgent())->continueLastConversation($participant);
+    $agent = new RememberingAssistantAgent()->continueLastConversation($participant);
 
     expect($agent->currentConversation())->toBe('conversation-1');
 });
@@ -196,7 +196,7 @@ test('it resolves the participant id from an entity id field', function (): void
 
     Ai::manager()->setConversationStore($store);
 
-    (new RememberingAssistantAgent())->continueLastConversation($participant);
+    new RememberingAssistantAgent()->continueLastConversation($participant);
 
     expect($store->receivedId)->toBe('uuid-123');
 });
@@ -206,7 +206,7 @@ test('it starts a conversation for the participant when no conversation id is gi
         public int $id = 7;
     };
 
-    $agent = (new RememberingAssistantAgent())->continueOrStart(null, as: $participant);
+    $agent = new RememberingAssistantAgent()->continueOrStart(null, as: $participant);
 
     expect($agent->currentConversation())->toBeNull()
         ->and($agent->conversationParticipant())->toBe($participant);
@@ -217,7 +217,7 @@ test('it continues the given conversation for the participant', function (): voi
         public int $id = 7;
     };
 
-    $agent = (new RememberingAssistantAgent())->continueOrStart('conversation-1', as: $participant);
+    $agent = new RememberingAssistantAgent()->continueOrStart('conversation-1', as: $participant);
 
     expect($agent->currentConversation())->toBe('conversation-1')
         ->and($agent->conversationParticipant())->toBe($participant);

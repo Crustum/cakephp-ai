@@ -46,7 +46,7 @@ test('serialization preserves private properties declared on step subclasses', f
 });
 
 test('serialization preserves classification answers and drops the raw response', function (): void {
-    $response = (new ClassificationResponse(['is_urgent' => new BooleanAnswer(0.9)], new TextUsage(1, 2), new Meta('openai', 'gpt-6-luna')))
+    $response = new ClassificationResponse(['is_urgent' => new BooleanAnswer(0.9)], new TextUsage(1, 2), new Meta('openai', 'gpt-6-luna'))
         ->withRawResponse(new Response(200, [], '{}'));
 
     $restored = unserialize(serialize($response));
@@ -58,7 +58,7 @@ test('serialization preserves classification answers and drops the raw response'
 });
 
 test('serialization preserves embeddings and drops the raw response', function (): void {
-    $response = (new EmbeddingsResponse([[0.1, 0.2]], new Usage(3), new Meta('openai', 'text-embedding-3-small')))
+    $response = new EmbeddingsResponse([[0.1, 0.2]], new Usage(3), new Meta('openai', 'text-embedding-3-small'))
         ->withRawResponse(new Response(200, [], '{}'));
 
     $restored = unserialize(serialize($response));
@@ -70,12 +70,12 @@ test('serialization preserves embeddings and drops the raw response', function (
 });
 
 test('serialization preserves transcription data and drops the raw response', function (): void {
-    $response = (new TranscriptionResponse(
+    $response = new TranscriptionResponse(
         'Hello, world!',
         collection([new TranscriptionSegment('Hello, world!', 'Speaker 1', 1.5, 3.25)]),
         new TranscriptionUsage(10, 4, audioSeconds: 3.25),
         new Meta('openai', 'gpt-4o-transcribe'),
-    ))->withRawResponse(new Response(200, [], '{}'));
+    )->withRawResponse(new Response(200, [], '{}'));
 
     $restored = unserialize(serialize($response));
 
@@ -92,11 +92,11 @@ test('serialization preserves transcription data and drops the raw response', fu
 });
 
 test('serialization preserves image data and drops the raw response', function (): void {
-    $response = (new ImageResponse(
+    $response = new ImageResponse(
         collection([new GeneratedImage(base64_encode('image-content'), 'image/webp')]),
         new ImageUsage(41, 1024, imageOutputTokens: 1000),
         new Meta('openai', 'gpt-image-1'),
-    ))->withRawResponse(new Response(200, [], '{}'));
+    )->withRawResponse(new Response(200, [], '{}'));
 
     $restored = unserialize(serialize($response));
 
@@ -112,11 +112,11 @@ test('serialization preserves image data and drops the raw response', function (
 });
 
 test('serialization preserves reranking data and drops the raw response', function (): void {
-    $response = (new RerankingResponse(
+    $response = new RerankingResponse(
         [new RankedDocument(1, 'CakePHP is a PHP framework', 0.95), new RankedDocument(0, 'React is a JS library', 0.12)],
         new RerankingUsage(320, 2.0),
         new Meta('cohere', 'rerank-v3.5'),
-    ))->withRawResponse(new Response(200, [], '{}'));
+    )->withRawResponse(new Response(200, [], '{}'));
 
     $restored = unserialize(serialize($response));
 

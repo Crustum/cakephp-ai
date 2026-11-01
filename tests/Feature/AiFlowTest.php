@@ -85,7 +85,7 @@ test('failed request assertions include the recorded timeline', function (): voi
 test('fake agent prompts still emit agent events without tools', function (): void {
     AssistantAgent::fake(['Fake response']);
 
-    (new AssistantAgent())->prompt('Hello events');
+    new AssistantAgent()->prompt('Hello events');
 
     $this->assertAiEventDispatched(PromptingAgent::class);
     $this->assertAiEventDispatched(AgentPrompted::class);
@@ -122,7 +122,7 @@ test('provider tool loops record tools steps and events', function (): void {
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt(
+    new ToolUsingAgent(fixed: true)->prompt(
         'Generate a random number',
         provider: 'openai',
     );
@@ -140,7 +140,7 @@ test('provider tool loops record tools steps and events', function (): void {
 test('fake agent streams record stream events and text', function (): void {
     AssistantAgent::fake(['Hello stream']);
 
-    $response = (new AssistantAgent())->stream('Hi');
+    $response = new AssistantAgent()->stream('Hi');
     foreach ($response as $_) {
     }
 
@@ -157,7 +157,7 @@ test('remembering agents keep the same conversation id across prompts', function
     Ai::manager()->setConversationStore(new FakeConversationStore());
 
     $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
-    $agent = (new RememberingAssistantAgent())->forUser($user);
+    $agent = new RememberingAssistantAgent()->forUser($user);
     RememberingAssistantAgent::fake(['First', 'Second']);
 
     $first = $agent->prompt('Hello');
@@ -214,7 +214,7 @@ test('multi step responses expose conversation message roles', function (): void
         ]),
     ]);
 
-    (new MultiStepToolAgent())->prompt(
+    new MultiStepToolAgent()->prompt(
         'Generate numbers',
         provider: 'openai',
     );
@@ -248,7 +248,7 @@ test('v4 run-context events and tool durations are captured', function (): void 
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt(
+    new ToolUsingAgent(fixed: true)->prompt(
         'Generate a random number',
         provider: 'openai',
     );

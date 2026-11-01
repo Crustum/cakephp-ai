@@ -20,7 +20,7 @@ test('tool calls trigger follow up request', function (): void {
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt(
+    new ToolUsingAgent(fixed: true)->prompt(
         'Generate a random number',
         provider: 'openai',
     );
@@ -46,7 +46,7 @@ test('max steps limits tool call depth', function (): void {
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt(
+    new ToolUsingAgent(fixed: true)->prompt(
         'Generate numbers',
         provider: 'openai',
     );
@@ -63,7 +63,7 @@ test('multi step tool loop returns accumulated response shape', function (): voi
         ]),
     ]);
 
-    $response = (new MultiStepToolAgent())->prompt(
+    $response = new MultiStepToolAgent()->prompt(
         'Generate numbers',
         provider: 'openai',
     );
@@ -90,7 +90,7 @@ test('a forced tool choice is released on the follow up request', function (): v
         ]),
     ]);
 
-    (new ToolChoiceAgent('required'))->prompt('Generate a random number', provider: 'openai');
+    new ToolChoiceAgent('required')->prompt('Generate a random number', provider: 'openai');
 
     $this->assertHttpSentCount(2);
     $this->assertHttpSentInOrder([

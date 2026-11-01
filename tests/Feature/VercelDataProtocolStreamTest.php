@@ -42,7 +42,7 @@ function vercelProtocolParts(array|Closure $events, ?string $messageId = null, ?
 
     $stream = $events instanceof Closure ? $events : fn() => yield from $events;
 
-    $response = (new StreamableAgentResponse('invocation-1', $stream, new Meta('anthropic', 'claude-sonnet-4-6')))
+    $response = new StreamableAgentResponse('invocation-1', $stream, new Meta('anthropic', 'claude-sonnet-4-6'))
         ->usingProtocol($protocol ?? new VercelDataProtocol($messageId))
         ->toResponse();
 

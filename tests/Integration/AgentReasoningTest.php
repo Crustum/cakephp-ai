@@ -102,7 +102,7 @@ test('reasoning conversation roundtrips through database storage', function (): 
     $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
     $firstPrompt = 'What fixed number is available?';
 
-    $agent = (new RememberingToolAgent(['reasoning' => ['effort' => 'high']]))
+    $agent = new RememberingToolAgent(['reasoning' => ['effort' => 'high']])
         ->forUser($user);
 
     $firstResponse = $agent->prompt(
@@ -131,7 +131,7 @@ test('reasoning conversation roundtrips through database storage', function (): 
         ->and($step['tool_calls'][0])->not->toHaveKey('reasoning_id')
         ->and(collect($step['replay_blocks'])->firstMatch(['type' => 'reasoning']))->not->toBeNull();
 
-    $secondResponse = (new RememberingToolAgent())
+    $secondResponse = new RememberingToolAgent()
         ->continue($conversationId, $user)
         ->prompt(
             'Confirm the fixed number again.',

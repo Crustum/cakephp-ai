@@ -17,7 +17,7 @@ test('prompt reads the thinking blocks off the response', function (): void {
         ['type' => 'text', 'text' => 'Hello'],
     ])]);
 
-    $response = (new AssistantAgent())->prompt('Hi', provider: 'cohere');
+    $response = new AssistantAgent()->prompt('Hi', provider: 'cohere');
 
     expect($response->reasoning)->toBe('Let me think...')
         ->and($response->text)->toBe('Hello');
@@ -31,5 +31,5 @@ test('prompt separates each thinking block with a blank line', function (): void
         ['type' => 'text', 'text' => 'Hello'],
     ])]);
 
-    expect((new AssistantAgent())->prompt('Hi', provider: 'cohere')->reasoning)->toBe("First.\n\nSecond.");
+    expect(new AssistantAgent()->prompt('Hi', provider: 'cohere')->reasoning)->toBe("First.\n\nSecond.");
 });

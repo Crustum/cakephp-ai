@@ -64,7 +64,7 @@ test('null mime defaults to mp3', function (): void {
 });
 
 test('custom name via as method is respected', function (): void {
-    $audio = (new Base64Audio(base64_encode('fake'), 'audio/webm'))->as('my-recording.webm');
+    $audio = new Base64Audio(base64_encode('fake'), 'audio/webm')->as('my-recording.webm');
 
     expect(callAudioFilename($audio))->toEqual('my-recording.webm');
 });

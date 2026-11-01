@@ -71,7 +71,7 @@ test('a remembered agent pauses for approval, persists the tool_use, and resumes
 
     $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
 
-    $paused = (new RememberingApprovableAgent())->forUser($user)->prompt('Generate a number', provider: 'anthropic');
+    $paused = new RememberingApprovableAgent()->forUser($user)->prompt('Generate a number', provider: 'anthropic');
 
     expect($paused->hasPendingApprovals())->toBeTrue()
         ->and($paused->pendingApprovals)->toHaveCount(1)
@@ -90,7 +90,7 @@ test('a remembered agent pauses for approval, persists the tool_use, and resumes
         ->and($assistantRow->steps[0]['tool_calls'][0]['id'])->toBe('toolu_1')
         ->and($assistantRow->steps[0]['tool_calls'][0])->not->toHaveKey('result');
 
-    $resumed = (new RememberingApprovableAgent())
+    $resumed = new RememberingApprovableAgent()
         ->continue($paused->conversationId, $user)
         ->prompt(Decisions::from(['toolu_1' => true]), provider: 'anthropic');
 
@@ -110,15 +110,15 @@ test('a resume settles the paused turn and runs the tool once whoever resumes it
         ]),
     ]);
 
-    $paused = (new RememberingApprovableAgent())->forUser((object)['id' => '00000000-0000-0000-0000-000000000001'])->prompt('Generate a number', provider: 'anthropic');
+    $paused = new RememberingApprovableAgent()->forUser((object)['id' => '00000000-0000-0000-0000-000000000001'])->prompt('Generate a number', provider: 'anthropic');
 
-    $resumed = (new RememberingApprovableAgent())
+    $resumed = new RememberingApprovableAgent()
         ->continue($paused->conversationId, $resumer)
         ->prompt(Decisions::from(['toolu_1' => true]), provider: 'anthropic');
 
     expect($resumed->text)->toBe('The number is 72019.')
         ->and(ApprovableNumberGenerator::$invocations)->toBe(1)
-        ->and((new DatabaseConversationStore())->pendingApprovalsFor($paused->conversationId))->toBe([]);
+        ->and(new DatabaseConversationStore()->pendingApprovalsFor($paused->conversationId))->toBe([]);
 })->with([
     'another participant' => [fn(): object => (object)['id' => '00000000-0000-0000-0000-000000000002']],
     'no participant' => [null],
@@ -132,7 +132,7 @@ test('an ownerless remembered agent pauses for approval and resumes without a pa
         ]),
     ]);
 
-    $paused = (new RememberingApprovableAgent())->prompt('Generate a number', provider: 'anthropic');
+    $paused = new RememberingApprovableAgent()->prompt('Generate a number', provider: 'anthropic');
 
     expect($paused->hasPendingApprovals())->toBeTrue()
         ->and($paused->pendingApprovals)->toHaveCount(1)
@@ -154,7 +154,7 @@ test('an ownerless remembered agent pauses for approval and resumes without a pa
         ->and($assistantRow->steps[0]['tool_calls'][0]['id'])->toBe('toolu_1')
         ->and($assistantRow->steps[0]['tool_calls'][0])->not->toHaveKey('result');
 
-    $resumed = (new RememberingApprovableAgent())
+    $resumed = new RememberingApprovableAgent()
         ->continue($paused->conversationId)
         ->prompt(Decisions::from(['toolu_1' => true]), provider: 'anthropic');
 
@@ -194,11 +194,11 @@ test('a resumed approval replays the paused turn replay blocks', function (): vo
 
     $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
 
-    $paused = (new RememberingApprovableAgent())->forUser($user)->prompt('Generate a number', provider: 'anthropic');
+    $paused = new RememberingApprovableAgent()->forUser($user)->prompt('Generate a number', provider: 'anthropic');
 
     expect($paused->hasPendingApprovals())->toBeTrue();
 
-    (new RememberingApprovableAgent())
+    new RememberingApprovableAgent()
         ->continue($paused->conversationId, $user)
         ->prompt(Decisions::from(['toolu_1' => true]), provider: 'anthropic');
 
@@ -238,11 +238,11 @@ test('a resume after a multi-step pause replays each step with its own signed th
 
     $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
 
-    $paused = (new RememberingMultiStepApprovableAgent())->forUser($user)->prompt('Generate both numbers', provider: 'anthropic');
+    $paused = new RememberingMultiStepApprovableAgent()->forUser($user)->prompt('Generate both numbers', provider: 'anthropic');
 
     expect($paused->pendingApprovals->map(fn($approval): string => $approval->id)->toList())->toBe(['toolu_2']);
 
-    $resumed = (new RememberingMultiStepApprovableAgent())
+    $resumed = new RememberingMultiStepApprovableAgent()
         ->continue($paused->conversationId, $user)
         ->prompt(Decisions::from(['toolu_2' => true]), provider: 'anthropic');
 
@@ -312,7 +312,7 @@ test('a streamed multi-step pause stores every step so the resume replays each o
 
     $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
 
-    $paused = (new RememberingMultiStepApprovableAgent())->forUser($user)->stream('Generate both numbers', provider: 'anthropic');
+    $paused = new RememberingMultiStepApprovableAgent()->forUser($user)->stream('Generate both numbers', provider: 'anthropic');
 
     $paused->each(fn(): bool => true);
 
@@ -331,7 +331,7 @@ test('a streamed multi-step pause stores every step so the resume replays each o
         ->and($steps[0]['replay_blocks'][0]['signature'])->toBe('signature-1')
         ->and($steps[1]['replay_blocks'][0]['signature'])->toBe('signature-2');
 
-    $resumed = (new RememberingMultiStepApprovableAgent())
+    $resumed = new RememberingMultiStepApprovableAgent()
         ->continue($paused->conversationId, $user)
         ->stream(Decisions::from(['toolu_2' => true]), provider: 'anthropic');
 
@@ -387,7 +387,7 @@ test('a resume on a different provider falls back to the generic mapping instead
 
     $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
 
-    $paused = (new RememberingApprovableAgent())->forUser($user)->prompt('Generate a number', provider: 'anthropic');
+    $paused = new RememberingApprovableAgent()->forUser($user)->prompt('Generate a number', provider: 'anthropic');
 
     expect($paused->hasPendingApprovals())->toBeTrue();
 
@@ -400,7 +400,7 @@ test('a resume on a different provider falls back to the generic mapping instead
         $messagesTable->updateAll(['meta' => $meta], ['id' => $row->id]);
     }
 
-    (new RememberingApprovableAgent())
+    new RememberingApprovableAgent()
         ->continue($paused->conversationId, $user)
         ->prompt(Decisions::from(['toolu_1' => true]), provider: 'anthropic');
 
@@ -423,16 +423,16 @@ test('a resume that pauses again can itself be resumed', function (): void {
 
     $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
 
-    $paused = (new RememberingApprovableAgent())->forUser($user)->prompt('Generate two numbers', provider: 'anthropic');
+    $paused = new RememberingApprovableAgent()->forUser($user)->prompt('Generate two numbers', provider: 'anthropic');
 
-    $pausedAgain = (new RememberingApprovableAgent())
+    $pausedAgain = new RememberingApprovableAgent()
         ->continue($paused->conversationId, $user)
         ->prompt(Decisions::from(['toolu_1' => true]), provider: 'anthropic');
 
     expect($pausedAgain->hasPendingApprovals())->toBeTrue()
         ->and($pausedAgain->pendingApprovals->first()->id)->toBe('toolu_2');
 
-    $resumed = (new RememberingApprovableAgent())
+    $resumed = new RememberingApprovableAgent()
         ->continue($paused->conversationId, $user)
         ->prompt(Decisions::from(['toolu_2' => true]), provider: 'anthropic');
 
@@ -451,11 +451,11 @@ test('a plain prompt after an abandoned pause settles the dangling tool call', f
 
     $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
 
-    $paused = (new RememberingApprovableAgent())->forUser($user)->prompt('Generate a number', provider: 'anthropic');
+    $paused = new RememberingApprovableAgent()->forUser($user)->prompt('Generate a number', provider: 'anthropic');
 
     expect($paused->hasPendingApprovals())->toBeTrue();
 
-    $reply = (new RememberingApprovableAgent())
+    $reply = new RememberingApprovableAgent()
         ->continue($paused->conversationId, $user)
         ->prompt('Never mind, just say hi', provider: 'anthropic');
 
@@ -477,7 +477,7 @@ test('a plain prompt after an abandoned pause settles the dangling tool call', f
     expect($toolResults)->toHaveCount(1)
         ->and($toolResults[0]['tool_use_id'])->toBe('toolu_1');
 
-    (new RememberingApprovableAgent())
+    new RememberingApprovableAgent()
         ->continue($paused->conversationId, $user)
         ->prompt('Say hi once more', provider: 'anthropic');
 
@@ -519,13 +519,13 @@ test('a streamed resume with mismatched decisions throws before the stream begin
 
     $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
 
-    $paused = (new RememberingApprovableAgent())->forUser($user)->prompt('Generate a number', provider: 'anthropic');
+    $paused = new RememberingApprovableAgent()->forUser($user)->prompt('Generate a number', provider: 'anthropic');
 
-    expect(fn(): StreamableAgentResponse => (new RememberingApprovableAgent())
+    expect(fn(): StreamableAgentResponse => new RememberingApprovableAgent()
         ->continue($paused->conversationId, $user)
         ->stream(Decisions::from(['bogus-id' => true]), provider: 'anthropic'))->toThrow(ApprovalMismatchException::class);
 
-    $resumed = (new RememberingApprovableAgent())
+    $resumed = new RememberingApprovableAgent()
         ->continue($paused->conversationId, $user)
         ->prompt(Decisions::from(['toolu_1' => true]), provider: 'anthropic');
 
@@ -542,11 +542,11 @@ test('a valid streamed resume checks a gated tool call for approval exactly once
 
     $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
 
-    $paused = (new RememberingApprovableAgent())->forUser($user)->prompt('Generate a number', provider: 'anthropic');
+    $paused = new RememberingApprovableAgent()->forUser($user)->prompt('Generate a number', provider: 'anthropic');
 
     ApprovableNumberGenerator::$approvalChecks = 0;
 
-    $response = (new RememberingApprovableAgent())
+    $response = new RememberingApprovableAgent()
         ->continue($paused->conversationId, $user)
         ->stream(Decisions::from(['toolu_1' => true]), provider: 'anthropic');
 
@@ -571,9 +571,9 @@ test('a resume does not fail over to another provider and re-run the approved to
 
     $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
 
-    $paused = (new RememberingApprovableAgent())->forUser($user)->prompt('Generate a number', provider: ['primary', 'backup']);
+    $paused = new RememberingApprovableAgent()->forUser($user)->prompt('Generate a number', provider: ['primary', 'backup']);
 
-    expect(fn(): AgentResponse => (new RememberingApprovableAgent())
+    expect(fn(): AgentResponse => new RememberingApprovableAgent()
         ->continue($paused->conversationId, $user)
         ->prompt(Decisions::from(['toolu_1' => true]), provider: ['primary', 'backup']))->toThrow(RateLimitedException::class);
 
@@ -590,9 +590,9 @@ test('a successful resume records the approved result exactly once across histor
 
     $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
 
-    $paused = (new RememberingApprovableAgent())->forUser($user)->prompt('Generate a number', provider: 'anthropic');
+    $paused = new RememberingApprovableAgent()->forUser($user)->prompt('Generate a number', provider: 'anthropic');
 
-    (new RememberingApprovableAgent())->continue($paused->conversationId, $user)
+    new RememberingApprovableAgent()->continue($paused->conversationId, $user)
         ->prompt(Decisions::from(['toolu_1' => true]), provider: 'anthropic');
 
     /** @var \Crustum\Ai\Model\Table\ConversationMessagesTable $messagesTable */
@@ -620,9 +620,9 @@ test('a rejected resume stores and rehydrates the tool result as denied', functi
 
     $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
 
-    $paused = (new RememberingApprovableAgent())->forUser($user)->prompt('Generate a number', provider: 'anthropic');
+    $paused = new RememberingApprovableAgent()->forUser($user)->prompt('Generate a number', provider: 'anthropic');
 
-    $rejected = (new RememberingApprovableAgent())
+    $rejected = new RememberingApprovableAgent()
         ->continue($paused->conversationId, $user)
         ->prompt(Decisions::from(['toolu_1' => false]), provider: 'anthropic');
 
@@ -661,9 +661,9 @@ test('a rejected resume of a structured agent returns a structured response', fu
 
     $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
 
-    $paused = (new RememberingStructuredApprovableAgent())->forUser($user)->prompt('Generate a number', provider: 'anthropic');
+    $paused = new RememberingStructuredApprovableAgent()->forUser($user)->prompt('Generate a number', provider: 'anthropic');
 
-    $rejected = (new RememberingStructuredApprovableAgent())
+    $rejected = new RememberingStructuredApprovableAgent()
         ->continue($paused->conversationId, $user)
         ->prompt(Decisions::from(['toolu_1' => false]), provider: 'anthropic');
 
@@ -678,9 +678,9 @@ test('a wildcard rejection resume records the denial once, on the paused row', f
 
     $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
 
-    $paused = (new RememberingApprovableAgent())->forUser($user)->prompt('Generate a number', provider: 'anthropic');
+    $paused = new RememberingApprovableAgent()->forUser($user)->prompt('Generate a number', provider: 'anthropic');
 
-    (new RememberingApprovableAgent())
+    new RememberingApprovableAgent()
         ->continue($paused->conversationId, $user)
         ->prompt(Decisions::from(['*' => false]), provider: 'anthropic');
 
@@ -694,7 +694,7 @@ test('a wildcard rejection resume records the denial once, on the paused row', f
         ->and($assistantRows->first()->steps[0]['tool_calls'])->toHaveCount(1)
         ->and($assistantRows->first()->steps[0]['tool_calls'][0])->toMatchArray(['id' => 'toolu_1', 'denied' => true]);
 
-    $messages = (new DatabaseConversationStore())->getLatestConversationMessages($paused->conversationId, 10);
+    $messages = new DatabaseConversationStore()->getLatestConversationMessages($paused->conversationId, 10);
 
     expect($messages->filter(fn($message): bool => $message instanceof ToolResultMessage))->toHaveCount(1);
 });
@@ -711,15 +711,15 @@ test('a resume that fails after the tool runs does not re-execute the tool on re
 
     $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
 
-    $paused = (new RememberingApprovableAgent())->forUser($user)->prompt('Generate a number', provider: 'anthropic');
+    $paused = new RememberingApprovableAgent()->forUser($user)->prompt('Generate a number', provider: 'anthropic');
 
-    expect(fn(): AgentResponse => (new RememberingApprovableAgent())
+    expect(fn(): AgentResponse => new RememberingApprovableAgent()
         ->continue($paused->conversationId, $user)
         ->prompt(Decisions::from(['toolu_1' => true]), provider: 'anthropic'))->toThrow(Exception::class);
 
     expect(ApprovableNumberGenerator::$invocations)->toBe(1);
 
-    expect(fn(): AgentResponse => (new RememberingApprovableAgent())
+    expect(fn(): AgentResponse => new RememberingApprovableAgent()
         ->continue($paused->conversationId, $user)
         ->prompt(Decisions::from(['toolu_1' => true]), provider: 'anthropic'))->toThrow(ApprovalMismatchException::class);
 
@@ -755,7 +755,7 @@ test('a resume folds its result and reply into the paused row instead of writing
     $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
     $store = new DatabaseConversationStore();
 
-    $paused = (new RememberingApprovableAgent())->forUser($user)->prompt('Generate a number', provider: 'anthropic');
+    $paused = new RememberingApprovableAgent()->forUser($user)->prompt('Generate a number', provider: 'anthropic');
 
     expect(array_map(fn($approval): string => $approval->id, $store->pendingApprovalsFor($paused->conversationId)))
         ->toBe(['toolu_1', 'toolu_2']);
@@ -769,7 +769,7 @@ test('a resume folds its result and reply into the paused row instead of writing
         ->orderByDesc('id')
         ->firstOrFail()->id;
 
-    (new RememberingApprovableAgent())
+    new RememberingApprovableAgent()
         ->continue($paused->conversationId, $user)
         ->prompt(Decisions::from(['toolu_1' => true, 'toolu_2' => true]), provider: 'anthropic');
 
@@ -820,9 +820,9 @@ test('a completed two-step turn replays step by step on the next prompt', functi
 
     $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
 
-    $first = (new RememberingToolUsingAgent())->forUser($user)->prompt('Generate two numbers', provider: 'anthropic');
+    $first = new RememberingToolUsingAgent()->forUser($user)->prompt('Generate two numbers', provider: 'anthropic');
 
-    (new RememberingToolUsingAgent())->continue($first->conversationId, $user)->prompt('Are you sure?', provider: 'anthropic');
+    new RememberingToolUsingAgent()->continue($first->conversationId, $user)->prompt('Are you sure?', provider: 'anthropic');
 
     $history = collect(aiHttpRecorded())->last()[0]->data()['messages'];
 
@@ -880,16 +880,16 @@ test('a turn that pauses twice replays every step of the turn with its replay bl
 
     $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
 
-    $first = (new RememberingMultiStepApprovableAgent())->forUser($user)->prompt('Generate two gated numbers', provider: 'anthropic');
+    $first = new RememberingMultiStepApprovableAgent()->forUser($user)->prompt('Generate two gated numbers', provider: 'anthropic');
 
-    $second = (new RememberingMultiStepApprovableAgent())
+    $second = new RememberingMultiStepApprovableAgent()
         ->continue($first->conversationId, $user)
         ->prompt(Decisions::from(['toolu_1' => true]), provider: 'anthropic');
 
     expect($first->pendingApprovals->map(fn($approval): string => $approval->id)->toList())->toBe(['toolu_1'])
         ->and($second->pendingApprovals->map(fn($approval): string => $approval->id)->toList())->toBe(['toolu_2']);
 
-    (new RememberingMultiStepApprovableAgent())
+    new RememberingMultiStepApprovableAgent()
         ->continue($first->conversationId, $user)
         ->prompt(Decisions::from(['toolu_2' => true]), provider: 'anthropic');
 
@@ -928,7 +928,7 @@ test('a plain call sharing a step with a gated call runs at the pause and both r
 
     $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
 
-    $paused = (new RememberingMultiStepApprovableAgent())->forUser($user)->prompt('Go', provider: 'anthropic');
+    $paused = new RememberingMultiStepApprovableAgent()->forUser($user)->prompt('Go', provider: 'anthropic');
 
     $store = new DatabaseConversationStore();
 
@@ -947,7 +947,7 @@ test('a plain call sharing a step with a gated call runs at the pause and both r
         ->and($pending)->toHaveCount(1)
         ->and($pending[0]->id)->toBe('toolu_gated');
 
-    (new RememberingMultiStepApprovableAgent())
+    new RememberingMultiStepApprovableAgent()
         ->continue($paused->conversationId, $user)
         ->prompt(Decisions::from(['toolu_gated' => true]), provider: 'anthropic');
 
@@ -994,7 +994,7 @@ test('a resume that dies after a step fails the row it paused on instead of writ
 
     $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
 
-    $paused = (new RememberingMultiStepApprovableAgent())->forUser($user)->prompt('Generate a number', provider: 'anthropic');
+    $paused = new RememberingMultiStepApprovableAgent()->forUser($user)->prompt('Generate a number', provider: 'anthropic');
 
     /** @var \Crustum\Ai\Model\Table\ConversationMessagesTable $messagesTable */
     $messagesTable = $this->getTableLocator()->get('Crustum/Ai.ConversationMessages');
@@ -1003,7 +1003,7 @@ test('a resume that dies after a step fails the row it paused on instead of writ
         ->orderByDesc('id')
         ->firstOrFail()->id;
 
-    expect(fn(): mixed => (new RememberingMultiStepApprovableAgent())
+    expect(fn(): mixed => new RememberingMultiStepApprovableAgent()
         ->continue($paused->conversationId, $user)
         ->prompt(Decisions::from(['toolu_1' => true]), provider: 'anthropic'))->toThrow(ClientException::class);
 
@@ -1043,9 +1043,9 @@ test('a resume that dies before its first step still fails the row its approval 
 
     $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
 
-    $paused = (new RememberingMultiStepApprovableAgent())->forUser($user)->prompt('Generate a number', provider: 'anthropic');
+    $paused = new RememberingMultiStepApprovableAgent()->forUser($user)->prompt('Generate a number', provider: 'anthropic');
 
-    expect(fn(): mixed => (new RememberingMultiStepApprovableAgent())
+    expect(fn(): mixed => new RememberingMultiStepApprovableAgent()
         ->continue($paused->conversationId, $user)
         ->prompt(Decisions::from(['toolu_1' => true]), provider: 'anthropic'))->toThrow(ClientException::class);
 

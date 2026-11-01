@@ -42,7 +42,7 @@ test('assistant tool calls and tool results are replayed in the follow up reques
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt('Generate a random number', provider: 'cohere');
+    new ToolUsingAgent(fixed: true)->prompt('Generate a random number', provider: 'cohere');
 
     $messages = json_decode((string)aiHttpRecorded()[1][0]->body(), true)['messages'];
 

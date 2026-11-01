@@ -107,7 +107,7 @@ test('web search tool sends type web_search', function (): void {
 test('web search tool sends allowed_domains', function (): void {
     aiHttpFake(['*' => fakeXaiToolMappingResponse('result')]);
 
-    agent(tools: [(new WebSearch())->allow(['example.com', 'docs.example.com'])])
+    agent(tools: [new WebSearch()->allow(['example.com', 'docs.example.com'])])
         ->prompt('Search', provider: 'xai');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
@@ -122,7 +122,7 @@ test('web search tool forwards xai provider options into the tool payload', func
     aiHttpFake(['*' => fakeXaiToolMappingResponse('result')]);
 
     agent(tools: [
-        (new WebSearch())->withProviderOptions([
+        new WebSearch()->withProviderOptions([
             'excluded_domains' => ['spam.example.com'],
             'enable_image_understanding' => true,
             'enable_image_search' => true,
@@ -163,7 +163,7 @@ test('file search tool forwards xai provider options into the tool payload', fun
     aiHttpFake(['*' => fakeXaiToolMappingResponse('result')]);
 
     agent(tools: [
-        (new FileSearch(['collection-id']))->withProviderOptions([
+        new FileSearch(['collection-id'])->withProviderOptions([
             'max_num_results' => 5,
         ]),
     ])->prompt('Search my docs', provider: 'xai');

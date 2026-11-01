@@ -12,7 +12,7 @@ use Crustum\Ai\Registry\ProviderRegistry;
 
 beforeEach(function (): void {
     $container = new Container();
-    (new AiPlugin(['path' => dirname(__DIR__, 2) . DIRECTORY_SEPARATOR]))->services($container);
+    new AiPlugin(['path' => dirname(__DIR__, 2) . DIRECTORY_SEPARATOR])->services($container);
     Ai::setContainer($container);
 });
 
@@ -35,7 +35,7 @@ test('setContainer clears the manager override', function (): void {
     Ai::setManager(new AiManager(new ProviderRegistry()));
 
     $container = new Container();
-    (new AiPlugin(['path' => dirname(__DIR__, 2) . DIRECTORY_SEPARATOR]))->services($container);
+    new AiPlugin(['path' => dirname(__DIR__, 2) . DIRECTORY_SEPARATOR])->services($container);
     Ai::setContainer($container);
 
     expect(Ai::manager())->toBe($container->get(AiManager::class));

@@ -30,7 +30,7 @@ test('prompt reads reasoning items off the response', function (): void {
         'usage' => ['input_tokens' => 1, 'output_tokens' => 1],
     ])]);
 
-    $response = (new AssistantAgent())->prompt('Hi', provider: 'azure');
+    $response = new AssistantAgent()->prompt('Hi', provider: 'azure');
 
     expect($response->reasoning)->toBe('Let me think...')
         ->and($response->text)->toBe('Hello');

@@ -24,7 +24,7 @@ test('http error response throws request exception', function (): void {
         ], 400),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'gemini',
     );
@@ -41,7 +41,7 @@ test('rate limit response throws rate limited exception', function (): void {
         ], 429),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'gemini',
     );
@@ -58,7 +58,7 @@ test('overloaded response throws provider overloaded exception', function (): vo
         ], 503),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'gemini',
     );
@@ -74,7 +74,7 @@ test('transient upstream errors fail over as overloaded', function (int $status)
         ], $status),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'gemini',
     );
@@ -86,7 +86,7 @@ test('connection failure throws a failoverable provider connection exception', f
         new Request('https://generativelanguage.googleapis.com'),
     ));
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'gemini',
     );
@@ -113,7 +113,7 @@ test('connection failure fails over to the next provider', function (): void {
         return $backup;
     });
 
-    $response = (new AssistantAgent())->prompt('Hi', provider: ['primary', 'backup']);
+    $response = new AssistantAgent()->prompt('Hi', provider: ['primary', 'backup']);
 
     expect($response->text)->toBe('Recovered on the backup provider');
 });
@@ -128,7 +128,7 @@ test('error in 200 response throws ai exception', function (): void {
         ], 200),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'gemini',
     );
@@ -144,7 +144,7 @@ test('a failed interaction throws ai exception', function (): void {
         ]),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'gemini',
     );
@@ -160,7 +160,7 @@ test('a withheld answer is reported as a content filter finish reason', function
         ]),
     ]);
 
-    $response = (new AssistantAgent())->prompt('Hi', provider: 'gemini');
+    $response = new AssistantAgent()->prompt('Hi', provider: 'gemini');
 
     expect($response->steps->last()->finishReason)->toBe(FinishReason::ContentFilter);
 });

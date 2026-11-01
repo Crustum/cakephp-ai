@@ -18,7 +18,7 @@ describe('request structure', function (): void {
             'generativelanguage.googleapis.com/*' => $this->fakeTextResponse('CakePHP is great'),
         ]);
 
-        (new AssistantAgent())->prompt(
+        new AssistantAgent()->prompt(
             IntegrationPrompts::question('knowledge'),
             provider: 'gemini',
             model: 'gemini-3.7-flash',
@@ -37,7 +37,7 @@ describe('request structure', function (): void {
             'generativelanguage.googleapis.com/*' => $this->fakeTextResponse(),
         ]);
 
-        (new AssistantAgent())->prompt('Hi', provider: 'gemini');
+        new AssistantAgent()->prompt('Hi', provider: 'gemini');
 
         expect(sentRequest()->data())->toMatchArray(['store' => false])
             ->not->toHaveKey('previous_interaction_id');
@@ -48,7 +48,7 @@ describe('request structure', function (): void {
             'generativelanguage.googleapis.com/*' => $this->fakeTextResponse(),
         ]);
 
-        (new AssistantAgent())->prompt(
+        new AssistantAgent()->prompt(
             'Hi',
             provider: 'gemini',
         );
@@ -61,7 +61,7 @@ describe('request structure', function (): void {
             'generativelanguage.googleapis.com/*' => $this->fakeTextResponse(),
         ]);
 
-        (new AssistantAgent())->prompt(
+        new AssistantAgent()->prompt(
             'Hi',
             provider: 'gemini',
         );
@@ -81,7 +81,7 @@ describe('request structure', function (): void {
             'generativelanguage.googleapis.com/*' => $this->fakeTextResponse(),
         ]);
 
-        (new AssistantAgent())->prompt(
+        new AssistantAgent()->prompt(
             'Hi',
             provider: 'gemini',
         );
@@ -100,7 +100,7 @@ describe('request structure', function (): void {
             'generativelanguage.googleapis.com/*' => $this->fakeTextResponse(),
         ]);
 
-        (new AssistantAgent())->prompt(
+        new AssistantAgent()->prompt(
             'Hi',
             provider: 'gemini',
         );
@@ -113,7 +113,7 @@ describe('request structure', function (): void {
             'generativelanguage.googleapis.com/*' => $this->fakeTextResponse('The number is 42'),
         ]);
 
-        (new ToolUsingAgent(fixed: true))->prompt(
+        new ToolUsingAgent(fixed: true)->prompt(
             'Generate a number',
             provider: 'gemini',
         );
@@ -130,7 +130,7 @@ describe('request structure', function (): void {
             ]),
         ]);
 
-        $response = (new ToolUsingAgent(fixed: true))->prompt('Generate', provider: 'gemini');
+        $response = new ToolUsingAgent(fixed: true)->prompt('Generate', provider: 'gemini');
 
         $steps = $response->steps;
 
@@ -149,7 +149,7 @@ describe('structured output', function (): void {
             'generativelanguage.googleapis.com/*' => $this->fakeStructuredResponse(['symbol' => 'Fe']),
         ]);
 
-        (new StructuredAgent())->prompt(
+        new StructuredAgent()->prompt(
             'What is the symbol for Iron?',
             provider: 'gemini',
         );
@@ -164,7 +164,7 @@ describe('structured output', function (): void {
             'generativelanguage.googleapis.com/*' => $this->fakeStructuredResponse(['symbol' => 'Fe']),
         ]);
 
-        $response = (new StructuredAgent())->prompt(
+        $response = new StructuredAgent()->prompt(
             'What is the symbol for Iron?',
             provider: 'gemini',
         );
@@ -179,7 +179,7 @@ describe('structured output', function (): void {
             ]),
         ]);
 
-        (new NestedStructuredAgent())->prompt('List noble gases?', provider: 'gemini');
+        new NestedStructuredAgent()->prompt('List noble gases?', provider: 'gemini');
 
         expect(sentRequest()->data()['response_format']['schema']['properties']['elements']['items'])
             ->toMatchArray(['additionalProperties' => false]);
@@ -194,7 +194,7 @@ describe('structured output', function (): void {
             ]),
         ]);
 
-        (new NullableStructuredAgent())->prompt('Properties of Helium?', provider: 'gemini');
+        new NullableStructuredAgent()->prompt('Properties of Helium?', provider: 'gemini');
 
         expect(sentRequest()->data()['response_format']['schema']['properties'])->toMatchArray([
             'meltingPoint' => ['type' => ['number', 'null']],
@@ -218,7 +218,7 @@ describe('usage parsing', function (): void {
             )),
         ]);
 
-        $response = (new AssistantAgent())->prompt(
+        $response = new AssistantAgent()->prompt(
             'Hi',
             provider: 'gemini',
         );
@@ -238,7 +238,7 @@ describe('usage parsing', function (): void {
             )),
         ]);
 
-        $response = (new AssistantAgent())->prompt('Hi', provider: 'gemini');
+        $response = new AssistantAgent()->prompt('Hi', provider: 'gemini');
 
         expect($response->usage)
             ->inputTokens->toBe(100)
@@ -254,7 +254,7 @@ describe('usage parsing', function (): void {
             ])),
         ]);
 
-        $response = (new AssistantAgent())->prompt('Question?', provider: 'gemini');
+        $response = new AssistantAgent()->prompt('Question?', provider: 'gemini');
 
         expect($response->text)->toBe('The answer is 42.')->not->toContain('Internal reasoning');
     });
@@ -266,7 +266,7 @@ describe('usage parsing', function (): void {
             ),
         ]);
 
-        $response = (new AssistantAgent())->prompt('Hi', provider: 'gemini');
+        $response = new AssistantAgent()->prompt('Hi', provider: 'gemini');
 
         expect($response->steps->last()->finishReason)->toBe($expected);
     })->with([
@@ -283,7 +283,7 @@ describe('usage parsing', function (): void {
             )),
         ]);
 
-        $response = (new AssistantAgent())->prompt('Hi', provider: 'gemini');
+        $response = new AssistantAgent()->prompt('Hi', provider: 'gemini');
 
         expect($response->steps->last()->finishReason)->toBe(FinishReason::ContentFilter);
     });
@@ -301,7 +301,7 @@ describe('citations', function (): void {
             ])),
         ]);
 
-        $response = (new AssistantAgent())->prompt('Who won Euro 2024?', provider: 'gemini');
+        $response = new AssistantAgent()->prompt('Who won Euro 2024?', provider: 'gemini');
 
         expect($response->meta->citations)->toHaveCount(2)
             ->and($response->meta->citations[0]->url)->toBe('https://example.com/euro')
@@ -319,7 +319,7 @@ describe('citations', function (): void {
             ])),
         ]);
 
-        $response = (new AssistantAgent())->prompt('Query', provider: 'gemini');
+        $response = new AssistantAgent()->prompt('Query', provider: 'gemini');
 
         expect($response->meta->citations)->toHaveCount(1);
     });
@@ -329,7 +329,7 @@ describe('citations', function (): void {
             'generativelanguage.googleapis.com/*' => $this->fakeTextResponse('No sources here.'),
         ]);
 
-        $response = (new AssistantAgent())->prompt('Query', provider: 'gemini');
+        $response = new AssistantAgent()->prompt('Query', provider: 'gemini');
 
         expect($response->meta->citations)->toBeEmpty();
     });
@@ -341,7 +341,7 @@ describe('tool choice', function (): void {
             'generativelanguage.googleapis.com/*' => $this->fakeTextResponse('The number is 42'),
         ]);
 
-        (new ToolChoiceAgent('required'))->prompt('Generate a number', provider: 'gemini');
+        new ToolChoiceAgent('required')->prompt('Generate a number', provider: 'gemini');
 
         expect(sentRequest()->data()['generation_config'])->toMatchArray(['tool_choice' => 'any']);
     });
@@ -351,7 +351,7 @@ describe('tool choice', function (): void {
             'generativelanguage.googleapis.com/*' => $this->fakeTextResponse('The number is 42'),
         ]);
 
-        (new AttributeToolChoiceAgent())->prompt('Generate a number', provider: 'gemini');
+        new AttributeToolChoiceAgent()->prompt('Generate a number', provider: 'gemini');
 
         expect(sentRequest()->data()['generation_config'])->toMatchArray(['tool_choice' => 'any']);
     });
@@ -361,7 +361,7 @@ describe('tool choice', function (): void {
             'generativelanguage.googleapis.com/*' => $this->fakeTextResponse('The number is 42'),
         ]);
 
-        (new ToolChoiceAgent(['tool' => 'custom_named_tool']))->prompt('Generate a number', provider: 'gemini');
+        new ToolChoiceAgent(['tool' => 'custom_named_tool'])->prompt('Generate a number', provider: 'gemini');
 
         expect(sentRequest()->data()['generation_config']['tool_choice'])->toBe([
             'allowed_tools' => [

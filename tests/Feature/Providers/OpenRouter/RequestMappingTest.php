@@ -33,7 +33,7 @@ test('request includes model and messages', function (): void {
 test('system instructions are sent as system message', function (): void {
     aiHttpFake(['*' => fakeOpenRouterResponse('Hello')]);
 
-    (new AssistantAgent())->prompt('Hello', provider: 'openrouter');
+    new AssistantAgent()->prompt('Hello', provider: 'openrouter');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -47,7 +47,7 @@ test('system instructions are sent as system message', function (): void {
 test('temperature and max tokens are included when set via attributes', function (): void {
     aiHttpFake(['*' => fakeOpenRouterResponse('Hello')]);
 
-    (new AttributeAgent())->prompt('Hello', provider: 'openrouter');
+    new AttributeAgent()->prompt('Hello', provider: 'openrouter');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -100,7 +100,7 @@ test('request without tools excludes tool fields', function (): void {
 test('required tool choice forces the model to call a tool', function (): void {
     aiHttpFake(['*' => fakeOpenRouterResponse('42')]);
 
-    (new ToolChoiceAgent('required'))->prompt('Give me a number', provider: 'openrouter');
+    new ToolChoiceAgent('required')->prompt('Give me a number', provider: 'openrouter');
 
     aiAssertHttpSent(fn(AiHttpRequest $request): bool => json_decode($request->body(), true)['tool_choice'] === 'required');
 });
@@ -108,7 +108,7 @@ test('required tool choice forces the model to call a tool', function (): void {
 test('required tool choice can be set via attribute', function (): void {
     aiHttpFake(['*' => fakeOpenRouterResponse('42')]);
 
-    (new AttributeToolChoiceAgent())->prompt('Give me a number', provider: 'openrouter');
+    new AttributeToolChoiceAgent()->prompt('Give me a number', provider: 'openrouter');
 
     aiAssertHttpSent(fn(AiHttpRequest $request): bool => json_decode($request->body(), true)['tool_choice'] === 'required');
 });
@@ -116,7 +116,7 @@ test('required tool choice can be set via attribute', function (): void {
 test('named tool choice forces a specific function', function (): void {
     aiHttpFake(['*' => fakeOpenRouterResponse('42')]);
 
-    (new ToolChoiceAgent(['tool' => 'custom_named_tool']))->prompt('Give me a number', provider: 'openrouter');
+    new ToolChoiceAgent(['tool' => 'custom_named_tool'])->prompt('Give me a number', provider: 'openrouter');
 
     aiAssertHttpSent(fn(AiHttpRequest $request): bool => json_decode($request->body(), true)['tool_choice'] === [
         'type' => 'function',
@@ -127,7 +127,7 @@ test('named tool choice forces a specific function', function (): void {
 test('none tool choice prevents tool calls', function (): void {
     aiHttpFake(['*' => fakeOpenRouterResponse('Sure')]);
 
-    (new ToolChoiceAgent('none'))->prompt('Just talk', provider: 'openrouter');
+    new ToolChoiceAgent('none')->prompt('Just talk', provider: 'openrouter');
 
     aiAssertHttpSent(fn(AiHttpRequest $request): bool => json_decode($request->body(), true)['tool_choice'] === 'none');
 });
@@ -135,7 +135,7 @@ test('none tool choice prevents tool calls', function (): void {
 test('structured output includes json schema response format', function (): void {
     aiHttpFake(['*' => fakeOpenRouterResponse('{"symbol": "Au"}')]);
 
-    (new StructuredAgent())->prompt('What is the symbol for Gold?', provider: 'openrouter');
+    new StructuredAgent()->prompt('What is the symbol for Gold?', provider: 'openrouter');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -151,7 +151,7 @@ test('structured output includes json schema response format', function (): void
 test('structured output without Strict attribute sends strict false in response format', function (): void {
     aiHttpFake(['*' => fakeOpenRouterResponse('{"elements": []}')]);
 
-    (new NestedStructuredAgent())->prompt('List elements.', provider: 'openrouter');
+    new NestedStructuredAgent()->prompt('List elements.', provider: 'openrouter');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -277,7 +277,7 @@ test('response usage includes cache and reasoning tokens', function (): void {
 test('structured response is correctly parsed', function (): void {
     aiHttpFake(['*' => fakeOpenRouterResponse('{"symbol": "Au"}')]);
 
-    $response = (new StructuredAgent())->prompt('What is the symbol for Gold?', provider: 'openrouter');
+    $response = new StructuredAgent()->prompt('What is the symbol for Gold?', provider: 'openrouter');
 
     expect($response->structured['symbol'])->toBe('Au');
 });

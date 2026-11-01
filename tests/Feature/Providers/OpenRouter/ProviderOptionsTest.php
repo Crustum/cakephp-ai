@@ -18,7 +18,7 @@ beforeEach(function (): void {
 test('provider options are included in openrouter request body', function (): void {
     aiHttpFake(['*' => fakeOpenRouterResponse('Hello')]);
 
-    (new ProviderOptionsAgent())->prompt('Hello', provider: 'openrouter');
+    new ProviderOptionsAgent()->prompt('Hello', provider: 'openrouter');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -79,7 +79,7 @@ test('provider options are persisted in tool call follow up requests', function 
         ]),
     ]);
 
-    (new ProviderOptionsWithToolsAgent())->prompt('Give me a number', provider: 'openrouter');
+    new ProviderOptionsWithToolsAgent()->prompt('Give me a number', provider: 'openrouter');
 
     $requests = aiHttpRecorded(fn(AiHttpRequest $r): true => true);
 

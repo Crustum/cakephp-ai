@@ -18,7 +18,7 @@ test('xai text responses expose the raw http response', function (): void {
         '*' => $this->fakeTextResponse('Hello there'),
     ]);
 
-    $response = (new AssistantAgent())->prompt(
+    $response = new AssistantAgent()->prompt(
         'Hi',
         provider: 'xai',
     );

@@ -42,7 +42,7 @@ trait StreamsTextTrait
         $resolvedApprovalResults = null;
 
         try {
-            $response = (new Pipeline())
+            $response = new Pipeline()
                 ->send($prompt)
                 ->through($this->gatherMiddlewareFor($prompt->agent))
                 ->then(function (AgentPrompt $prompt) use ($invocationId, &$resolvedApprovalResults): StreamableAgentResponse {

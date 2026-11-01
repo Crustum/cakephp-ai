@@ -52,7 +52,7 @@ test('agent middleware wraps every generation step', function (): void {
 
     $seen = [];
 
-    $response = (new AssistantAgent())
+    $response = new AssistantAgent()
         ->withTools([new FixedNumberGenerator()])
         ->withMiddleware([function (PendingStep $step, Closure $next) use (&$seen) {
             $lastStep = $step->steps === [] ? null : $step->steps[count($step->steps) - 1];
@@ -74,7 +74,7 @@ test('agent middleware wraps every generation step when streaming', function ():
 
     $seen = [];
 
-    $response = (new AssistantAgent())
+    $response = new AssistantAgent()
         ->withTools([new FixedNumberGenerator()])
         ->withMiddleware([function (PendingStep $step, Closure $next) use (&$seen) {
             $seen[] = $step->number;
@@ -99,13 +99,13 @@ test('agent middleware sees the provider, accumulated usage and final step flag'
     $gateway = new CapturingStepGateway();
     $seen = [];
 
-    (new TextGenerationLoop($gateway))->generate(
+    new TextGenerationLoop($gateway)->generate(
         Ai::manager()->textProviderFor(new AssistantAgent(), 'openai'),
         'gpt-test',
         'Be helpful.',
         [new UserMessage('Hi')],
         [new FixedNumberGenerator()],
-        options: new TextGenerationOptions(maxSteps: 2, agent: (new AssistantAgent())->withMiddleware([function (PendingStep $step, Closure $next) use (&$seen) {
+        options: new TextGenerationOptions(maxSteps: 2, agent: new AssistantAgent()->withMiddleware([function (PendingStep $step, Closure $next) use (&$seen) {
             $seen[] = [$step->provider, $step->isFinalStep, $step->usage->inputTokens, $step->usage->outputTokens];
 
             return $next($step);
@@ -130,7 +130,7 @@ test('agent middleware then callback receives the step response before its tools
     EventManager::instance()->on('Ai.invokingTool', $listener);
 
     try {
-        (new AssistantAgent())
+        new AssistantAgent()
             ->withTools([new FixedNumberGenerator()])
             ->withMiddleware([function (PendingStep $step, Closure $next) use (&$seen) {
                 return $next($step)->then(function (StepResponse $response) use (&$seen): void {
@@ -156,14 +156,14 @@ test('an outer middleware receives a step result when an inner middleware short-
         });
     };
 
-    $response = (new AssistantAgent())
+    $response = new AssistantAgent()
         ->withMiddleware([$observer, shortCircuitingMiddleware()])
         ->prompt('Test prompt');
 
     expect($response->text)->toBe('Short-circuited response')
         ->and($seen)->toBe(['Short-circuited response']);
 
-    $streamed = (new AssistantAgent())
+    $streamed = new AssistantAgent()
         ->withMiddleware([$observer, shortCircuitingMiddleware()])
         ->stream('Test prompt');
 
@@ -176,7 +176,7 @@ test('an outer middleware receives a step result when an inner middleware short-
 test('a failed step reports the model the middleware chose', function (): void {
     AssistantAgent::fake([fn() => throw new RuntimeException('Provider down.')]);
 
-    expect(fn(): mixed => (new AssistantAgent())
+    expect(fn(): mixed => new AssistantAgent()
         ->withMiddleware([fn(PendingStep $step, Closure $next) => $next($step->withModel('other-model'))])
         ->prompt('Test prompt'))->toThrow(RuntimeException::class, 'Provider down.');
 
@@ -188,7 +188,7 @@ test('agent middleware then callback runs once a streamed step has drained', fun
 
     $seen = [];
 
-    $response = (new AssistantAgent())
+    $response = new AssistantAgent()
         ->withMiddleware([function (PendingStep $step, Closure $next) use (&$seen) {
             return $next($step)->then(function (StepResponse $response) use (&$seen): void {
                 $seen[] = $response->text;
@@ -207,7 +207,7 @@ test('agent middleware then callback runs once a streamed step has drained', fun
 test('agent middleware may short-circuit a step', function (): void {
     AssistantAgent::fake(['Fake response']);
 
-    $response = (new AssistantAgent())
+    $response = new AssistantAgent()
         ->withMiddleware([shortCircuitingMiddleware()])
         ->prompt('Test prompt');
 
@@ -218,7 +218,7 @@ test('agent middleware may short-circuit a step', function (): void {
 test('agent middleware that reads the response of a streamed step still yields its events', function (): void {
     AssistantAgent::fake(['Fake response']);
 
-    $response = (new AssistantAgent())
+    $response = new AssistantAgent()
         ->withMiddleware([function (PendingStep $step, Closure $next) {
             $result = $next($step);
 
@@ -235,7 +235,7 @@ test('agent middleware that reads the response of a streamed step still yields i
 test('agent middleware that iterates a streamed step itself still yields its events', function (): void {
     AssistantAgent::fake(['Fake response']);
 
-    $response = (new AssistantAgent())
+    $response = new AssistantAgent()
         ->withMiddleware([function (PendingStep $step, Closure $next) {
             $result = $next($step);
 
@@ -254,7 +254,7 @@ test('agent middleware that iterates a streamed step itself still yields its eve
 test('agent middleware that replaces a streamed step response narrates the replacement', function (): void {
     AssistantAgent::fake(['Fake response']);
 
-    $response = (new AssistantAgent())
+    $response = new AssistantAgent()
         ->withMiddleware([function (PendingStep $step, Closure $next) {
             $result = $next($step);
 
@@ -287,7 +287,7 @@ test("step provider options override the agent's own", function (): void {
 test('agent middleware may short-circuit a streamed step', function (): void {
     AssistantAgent::fake(['Fake response']);
 
-    $response = (new AssistantAgent())
+    $response = new AssistantAgent()
         ->withMiddleware([shortCircuitingMiddleware()])
         ->stream('Test prompt');
 
@@ -300,7 +300,7 @@ test('agent middleware may short-circuit a streamed step', function (): void {
 test('agent middleware may change the model and options for a step', function (): void {
     AssistantAgent::fake(['Fake response']);
 
-    $response = (new AssistantAgent())
+    $response = new AssistantAgent()
         ->withMiddleware([fn(PendingStep $step, Closure $next) => $next(
             $step->withModel('other-model')->withMaxTokens(1000)->withToolChoice('none')->withProviderOptions(['reasoning' => 'low']),
         )])
@@ -319,7 +319,7 @@ test('agent middleware may change the model and options for a step', function ()
 test('a streamed response reports the model the middleware chose', function (): void {
     AssistantAgent::fake(['Fake response']);
 
-    $response = (new AssistantAgent())
+    $response = new AssistantAgent()
         ->withMiddleware([fn(PendingStep $step, Closure $next) => $next($step->withModel('other-model'))])
         ->stream('Test prompt');
 
@@ -369,7 +369,7 @@ test('agent middleware may narrow the tools and instructions for a step', functi
 test('agent middleware must return the next step result or a step response', function (): void {
     AssistantAgent::fake(['Fake response']);
 
-    (new AssistantAgent())
+    new AssistantAgent()
         ->withMiddleware([fn(PendingStep $step, Closure $next): string => 'nope'])
         ->prompt('Test prompt');
 })->throws(LogicException::class, 'Agent middleware must return the next step result or a StepResponse.');
@@ -377,7 +377,7 @@ test('agent middleware must return the next step result or a step response', fun
 test('agent middleware that fails before the model is called fails the run without a step failure', function (): void {
     AssistantAgent::fake(['Fake response']);
 
-    expect(fn(): mixed => (new AssistantAgent())
+    expect(fn(): mixed => new AssistantAgent()
         ->withMiddleware([fn(PendingStep $step, Closure $next) => throw new RuntimeException('Blocked by middleware.')])
         ->prompt('Test prompt'))->toThrow(RuntimeException::class, 'Blocked by middleware.');
 
@@ -397,7 +397,7 @@ test('stream response conversation id is available after remembered conversation
         public int $id = 1;
     };
 
-    $agent = (new RememberingAssistantAgent())->forUser($user);
+    $agent = new RememberingAssistantAgent()->forUser($user);
 
     $response = $agent->stream('Test prompt');
 
@@ -422,7 +422,7 @@ test('stream response conversation id is available when continuing an existing c
         public int $id = 1;
     };
 
-    $response = (new RememberingAssistantAgent())
+    $response = new RememberingAssistantAgent()
         ->continue('existing-conversation-id', $user)
         ->stream('Test prompt');
 
@@ -444,7 +444,7 @@ test('stream response conversation id syncs after late then callbacks', function
         public int $id = 1;
     };
 
-    $response = (new AssistantAgent())->stream('Test prompt');
+    $response = new AssistantAgent()->stream('Test prompt');
 
     foreach ($response as $event) {
         expect($event)->not->toBeNull();
@@ -463,7 +463,7 @@ test('stream response preserves manually assigned conversation id without a part
         'Fake response',
     ]);
 
-    $response = (new AssistantAgent())
+    $response = new AssistantAgent()
         ->stream('Test prompt')
         ->withinConversation('manual-conversation-id');
 
@@ -510,7 +510,7 @@ test('step middleware that compacts the history does not change what the convers
 
     $sent = [];
 
-    $response = (new RememberingAssistantAgent())
+    $response = new RememberingAssistantAgent()
         ->withTools([new FixedNumberGenerator()])
         ->withMiddleware([
             fn(PendingStep $step, Closure $next) => $next($step->isFirstStep() ? $step : $step->withMessages(array_slice($step->messages, -1))),
@@ -540,13 +540,13 @@ function runThroughGateway(CapturingStepGateway $gateway, array $middleware, arr
 {
     $gateway->calls = [];
 
-    (new TextGenerationLoop($gateway))->generate(
+    new TextGenerationLoop($gateway)->generate(
         Ai::manager()->textProviderFor(new AssistantAgent(), 'openai'),
         'gpt-test',
         'Be helpful.',
         [new UserMessage('Hi')],
         $tools,
-        options: TextGenerationOptions::forAgent((new AssistantAgent())->withMiddleware($middleware)),
+        options: TextGenerationOptions::forAgent(new AssistantAgent()->withMiddleware($middleware)),
     );
 }
 
@@ -568,7 +568,7 @@ test('a stop middleware ends the run before the next model call', function (): v
         'Fake response',
     ]);
 
-    $response = (new AssistantAgent())
+    $response = new AssistantAgent()
         ->withTools([new FixedNumberGenerator()])
         ->withMiddleware([Stop::when(fn(PendingStep $step): bool => $step->number === 1)])
         ->prompt('Test prompt');
@@ -584,7 +584,7 @@ test('a stop middleware ends a stream with a cancelled finish reason', function 
         'Fake response',
     ]);
 
-    $response = (new AssistantAgent())
+    $response = new AssistantAgent()
         ->withTools([new FixedNumberGenerator()])
         ->withMiddleware([Stop::unless(fn(PendingStep $step): bool => $step->isFirstStep())])
         ->stream('Test prompt');
@@ -600,7 +600,7 @@ test('a stop middleware ends a stream with a cancelled finish reason', function 
 test('a stop middleware on the first step returns an empty response without a step', function (): void {
     AssistantAgent::fake(['Fake response']);
 
-    $response = (new AssistantAgent())
+    $response = new AssistantAgent()
         ->withMiddleware([Stop::when(true)])
         ->prompt('Test prompt');
 
@@ -643,7 +643,7 @@ test('a stopped turn is remembered up to its last tool result', function (): voi
     $store = new DatabaseConversationStore();
     $conversationId = $store->storeConversation('user', $user->id, 'Stopped conversation');
 
-    (new RememberingAssistantAgent())
+    new RememberingAssistantAgent()
         ->withTools([new FixedNumberGenerator()])
         ->withMiddleware([Stop::unless(fn(PendingStep $step): bool => $step->isFirstStep())])
         ->continue($conversationId, $user)
@@ -668,7 +668,7 @@ test('a turn stopped before its first step is remembered without an assistant me
     $store = new DatabaseConversationStore();
     $conversationId = $store->storeConversation('user', $user->id, 'Stopped conversation');
 
-    (new RememberingAssistantAgent())
+    new RememberingAssistantAgent()
         ->withMiddleware([Stop::when(true)])
         ->continue($conversationId, $user)
         ->prompt('Test prompt');

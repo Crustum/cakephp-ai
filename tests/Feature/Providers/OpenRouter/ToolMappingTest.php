@@ -82,7 +82,7 @@ test('web fetch tool is sent as openrouter:web_fetch type', function (): void {
 test('web fetch tool sends max_uses when maxSearches is set', function (): void {
     aiHttpFake(['*' => fakeOpenRouterResponse('done')]);
 
-    agent(tools: [(new WebFetch())->max(5)])->prompt('Read https://cakephp.org', provider: 'openrouter');
+    agent(tools: [new WebFetch()->max(5)])->prompt('Read https://cakephp.org', provider: 'openrouter');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -95,7 +95,7 @@ test('web fetch tool sends max_uses when maxSearches is set', function (): void 
 test('web fetch tool sends allowed_domains', function (): void {
     aiHttpFake(['*' => fakeOpenRouterResponse('done')]);
 
-    agent(tools: [(new WebFetch())->allow(['example.com', 'cakephp.org'])])->prompt('Read the docs', provider: 'openrouter');
+    agent(tools: [new WebFetch()->allow(['example.com', 'cakephp.org'])])->prompt('Read the docs', provider: 'openrouter');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -108,7 +108,7 @@ test('web fetch tool sends allowed_domains', function (): void {
 test('web fetch tool forwards provider options into parameters', function (): void {
     aiHttpFake(['*' => fakeOpenRouterResponse('done')]);
 
-    $fetch = (new WebFetch())->withProviderOptions([
+    $fetch = new WebFetch()->withProviderOptions([
         'engine' => 'exa',
         'max_content_tokens' => 50000,
         'blocked_domains' => ['private.example.com'],
@@ -155,7 +155,7 @@ test('web search tool is sent as openrouter:web_search type', function (): void 
 test('web search tool sends max_uses when maxSearches is set', function (): void {
     aiHttpFake(['*' => fakeOpenRouterResponse('done')]);
 
-    agent(tools: [(new WebSearch())->max(5)])->prompt('Search the web', provider: 'openrouter');
+    agent(tools: [new WebSearch()->max(5)])->prompt('Search the web', provider: 'openrouter');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -168,7 +168,7 @@ test('web search tool sends max_uses when maxSearches is set', function (): void
 test('web search tool forwards max_results through provider options', function (): void {
     aiHttpFake(['*' => fakeOpenRouterResponse('done')]);
 
-    $search = (new WebSearch())->max(3)->withProviderOptions(['max_results' => 10]);
+    $search = new WebSearch()->max(3)->withProviderOptions(['max_results' => 10]);
 
     agent(tools: [$search])->prompt('Search the web', provider: 'openrouter');
 
@@ -184,7 +184,7 @@ test('web search tool forwards max_results through provider options', function (
 test('web search tool sends allowed_domains', function (): void {
     aiHttpFake(['*' => fakeOpenRouterResponse('done')]);
 
-    agent(tools: [(new WebSearch())->allow(['example.com', 'cakephp.org'])])->prompt('Search the web', provider: 'openrouter');
+    agent(tools: [new WebSearch()->allow(['example.com', 'cakephp.org'])])->prompt('Search the web', provider: 'openrouter');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -197,7 +197,7 @@ test('web search tool sends allowed_domains', function (): void {
 test('web search tool sends user_location', function (): void {
     aiHttpFake(['*' => fakeOpenRouterResponse('done')]);
 
-    agent(tools: [(new WebSearch())->location(city: 'San Francisco', country: 'US')])->prompt('Search the web', provider: 'openrouter');
+    agent(tools: [new WebSearch()->location(city: 'San Francisco', country: 'US')])->prompt('Search the web', provider: 'openrouter');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -214,7 +214,7 @@ test('web search tool sends user_location', function (): void {
 test('web search tool forwards provider options into parameters', function (): void {
     aiHttpFake(['*' => fakeOpenRouterResponse('done')]);
 
-    $search = (new WebSearch())->withProviderOptions([
+    $search = new WebSearch()->withProviderOptions([
         'engine' => 'exa',
         'max_total_results' => 20,
         'search_context_size' => 'medium',

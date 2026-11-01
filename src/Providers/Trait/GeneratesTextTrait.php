@@ -57,7 +57,7 @@ trait GeneratesTextTrait
         $resolvedApprovalResults = null;
 
         try {
-            $response = (new Pipeline())
+            $response = new Pipeline()
                 ->send($prompt)
                 ->through($this->gatherMiddlewareFor($prompt->agent))
                 ->then(function (AgentPrompt $prompt) use ($invocationId, &$resolvedApprovalResults): AgentResponse {
@@ -99,19 +99,19 @@ trait GeneratesTextTrait
                     }
 
                     $agentResponse = filled($schema)
-                    ? (new StructuredAgentResponse(
+                    ? new StructuredAgentResponse(
                         $invocationId,
                         $response instanceof StructuredTextResponse ? $response->structured : [],
                         $response->text,
                         $response->usage,
                         $response->meta,
-                    ))
+                    )
                         ->withMessages($response->messages)
                         ->withToolCallsAndResults($response->toolCalls, $response->toolResults)
                         ->withSteps($response->steps)
                         ->withReasoning($response->reasoning)
                         ->withRawResponse($response->raw)
-                    : (new AgentResponse($invocationId, $response->text, $response->usage, $response->meta))
+                    : new AgentResponse($invocationId, $response->text, $response->usage, $response->meta)
                         ->withMessages($response->messages)
                         ->withToolCallsAndResults($response->toolCalls, $response->toolResults)
                         ->withSteps($response->steps)

@@ -39,7 +39,7 @@ class AgentTool implements Approvable, Tool
     {
         return $this->agent instanceof CanActAsTool
             ? $this->agent->name()
-            : (new ReflectionClass($this->agent))->getShortName();
+            : new ReflectionClass($this->agent)->getShortName();
     }
 
     /**

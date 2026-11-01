@@ -21,17 +21,17 @@ test('usage derives totals from the inclusive input and output counts', function
 });
 
 test('usage treats unreported cache counts as zero when deriving the uncached input', function (): void {
-    expect((new TextUsage(100, 50))->uncachedInputTokens())->toBe(100);
+    expect(new TextUsage(100, 50)->uncachedInputTokens())->toBe(100);
 });
 
 test('usage add sums every count', function (): void {
-    $combined = (new TextUsage(100, 50, 10, 25, 5))->add(new TextUsage(50, 25, 5, 10, 0));
+    $combined = new TextUsage(100, 50, 10, 25, 5)->add(new TextUsage(50, 25, 5, 10, 0));
 
     expect($combined)->toEqual(new TextUsage(150, 75, 15, 35, 5));
 });
 
 test('usage add keeps a detail null only when neither side reported it', function (): void {
-    $combined = (new TextUsage(1, 1, cacheReadInputTokens: 7))->add(new TextUsage(1, 1, reasoningTokens: 3));
+    $combined = new TextUsage(1, 1, cacheReadInputTokens: 7)->add(new TextUsage(1, 1, reasoningTokens: 3));
 
     expect($combined->cacheReadInputTokens)->toBe(7)
         ->and($combined->reasoningTokens)->toBe(3)

@@ -65,12 +65,12 @@ test('openai temperature and max tokens are preserved in tool call follow up', f
     Configure::write('Ai.providers.openai.key', 'test-key');
 
     $gateway = new OpenAiGateway(EventManager::instance());
-    $provider = (new OpenAiProvider(Configure::read('Ai.providers.openai'), EventManager::instance()))
+    $provider = new OpenAiProvider(Configure::read('Ai.providers.openai'), EventManager::instance())
         ->useTextGateway($gateway);
 
     aiRegisterTextProvider('openai', $provider);
 
-    (new TextGenOptionsToolAgent())->prompt('Give me a number', provider: 'openai');
+    new TextGenOptionsToolAgent()->prompt('Give me a number', provider: 'openai');
 
     aiAssertHttpSentInOrder([
         fn(AiHttpRequest $request): bool => $request['temperature'] === 0.2
@@ -97,12 +97,12 @@ test('groq temperature and max tokens are preserved in tool call follow up', fun
     ]);
 
     $gateway = new GroqGateway(EventManager::instance());
-    $provider = (new GroqProvider(Configure::read('Ai.providers.groq'), EventManager::instance()))
+    $provider = new GroqProvider(Configure::read('Ai.providers.groq'), EventManager::instance())
         ->useTextGateway($gateway);
 
     aiRegisterTextProvider('groq', $provider);
 
-    (new TextGenOptionsToolAgent())->prompt('Give me a number', provider: 'groq');
+    new TextGenOptionsToolAgent()->prompt('Give me a number', provider: 'groq');
 
     aiAssertHttpSentInOrder([
         fn(AiHttpRequest $request): bool => $request['temperature'] === 0.2

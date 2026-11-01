@@ -244,7 +244,7 @@ class Vercel
         $text = implode(PHP_EOL . PHP_EOL, array_column($textParts, 'text'));
 
         return match ($message['role'] ?? null) {
-            'user' => new UserMessage($text, (new Collection(array_filter($parts, fn(array $p): bool => ($p['type'] ?? '') === 'file')))
+            'user' => new UserMessage($text, new Collection(array_filter($parts, fn(array $p): bool => ($p['type'] ?? '') === 'file'))
                 ->map(fn(array $part): ?File => static::fileFrom($part))
                 ->filter()
                 ->values()),
@@ -325,7 +325,7 @@ class Vercel
     {
         return match (true) {
             $message instanceof UserMessage => $message->attachments ?? new Collection([]),
-            $message instanceof ConversationMessage => (new Collection($message->attachments ?? []))
+            $message instanceof ConversationMessage => new Collection($message->attachments ?? [])
                 ->map(fn($attachment): ?File => is_array($attachment) ? File::fromArray($attachment) : null)
                 ->filter()
                 ->values(),
@@ -389,7 +389,7 @@ class Vercel
      */
     protected static function toolParts(iterable $parts): Collection
     {
-        return (new Collection($parts))->filter(fn($part): bool => is_array($part)
+        return new Collection($parts)->filter(fn($part): bool => is_array($part)
             && str_starts_with($part['type'] ?? '', 'tool-')
             && isset($part['toolCallId']));
     }

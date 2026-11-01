@@ -30,7 +30,7 @@ test('request includes model and messages', function (): void {
 test('system instructions are sent as system message', function (): void {
     aiHttpFake(['*' => $this->fakeTextResponse('Hello')]);
 
-    (new AssistantAgent())->prompt('Hello', provider: 'ollama');
+    new AssistantAgent()->prompt('Hello', provider: 'ollama');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -44,7 +44,7 @@ test('system instructions are sent as system message', function (): void {
 test('temperature and max tokens are sent in options object', function (): void {
     aiHttpFake(['*' => $this->fakeTextResponse('Hello')]);
 
-    (new AttributeAgent())->prompt('Hello', provider: 'ollama');
+    new AttributeAgent()->prompt('Hello', provider: 'ollama');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -96,7 +96,7 @@ test('request without tools excludes tools field', function (): void {
 test('structured output includes format field', function (): void {
     aiHttpFake(['*' => $this->fakeStructuredResponse('{"symbol": "Au"}')]);
 
-    (new StructuredAgent())->prompt('What is the symbol for Gold?', provider: 'ollama');
+    new StructuredAgent()->prompt('What is the symbol for Gold?', provider: 'ollama');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -109,7 +109,7 @@ test('structured output includes format field', function (): void {
 test('structured output appends json schema instruction to system message', function (): void {
     aiHttpFake(['*' => $this->fakeStructuredResponse('{"symbol": "Au"}')]);
 
-    (new StructuredAgent())->prompt('What is the symbol for Gold?', provider: 'ollama');
+    new StructuredAgent()->prompt('What is the symbol for Gold?', provider: 'ollama');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -191,7 +191,7 @@ test('response usage reports cached prompt tokens', function (): void {
 test('structured response is correctly parsed', function (): void {
     aiHttpFake(['*' => $this->fakeStructuredResponse('{"symbol": "Au"}')]);
 
-    $response = (new StructuredAgent())->prompt('What is the symbol for Gold?', provider: 'ollama');
+    $response = new StructuredAgent()->prompt('What is the symbol for Gold?', provider: 'ollama');
 
     expect($response->structured['symbol'])->toBe('Au');
 });

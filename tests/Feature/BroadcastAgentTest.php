@@ -88,7 +88,7 @@ test('multiple then callbacks all receive streamed agent response', function ():
 test('a resume streams the decision map instead of the prompt', function (): void {
     ConversationalAgent::fake();
 
-    (new BroadcastAgentJob())->run(BroadcastAgentJob::payload(
+    new BroadcastAgentJob()->run(BroadcastAgentJob::payload(
         agent: new ConversationalAgent(),
         prompt: Decisions::from(['call-1' => Decision::approve()]),
         channels: new Channel('test-channel'),
@@ -106,7 +106,7 @@ test('failed broadcasts a stream_failed event with recoverable false on the conf
         channels: $channel,
     );
 
-    (new BroadcastAgentJob())->failed(new RuntimeException('Something went wrong'), $payload);
+    new BroadcastAgentJob()->failed(new RuntimeException('Something went wrong'), $payload);
 
     $broadcasts = TestBroadcaster::getBroadcastsByEvent('stream_failed');
 
@@ -126,7 +126,7 @@ test('failed broadcasts on every channel when given an array', function (): void
         channels: $channels,
     );
 
-    (new BroadcastAgentJob())->failed(new RuntimeException('boom'), $payload);
+    new BroadcastAgentJob()->failed(new RuntimeException('boom'), $payload);
 
     $broadcasts = TestBroadcaster::getBroadcastsByEvent('stream_failed');
 
@@ -143,8 +143,8 @@ test('failed event shares the invocation id with broadcasts from run', function 
         channels: new Channel('test-channel'),
     );
 
-    (new BroadcastAgentJob())->run($payload);
-    (new BroadcastAgentJob())->failed(new RuntimeException('boom'), $payload);
+    new BroadcastAgentJob()->run($payload);
+    new BroadcastAgentJob()->failed(new RuntimeException('boom'), $payload);
 
     $broadcastIds = array_values(array_unique(array_map(
         fn(array $broadcast): mixed => $broadcast['payload']['invocation_id'] ?? null,

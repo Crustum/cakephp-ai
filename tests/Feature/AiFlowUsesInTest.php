@@ -32,7 +32,7 @@ test('Pest uses()->in wires AiFlowTrait without a file-level uses() call', funct
 test('fake agents still compose with directory-level AiFlowTrait', function (): void {
     AssistantAgent::fake(['No HTTP']);
 
-    (new AssistantAgent())->prompt('Trait from Pest.php');
+    new AssistantAgent()->prompt('Trait from Pest.php');
 
     $this->assertAgentPrompted(AssistantAgent::class, 'Trait from Pest.php');
     $this->assertHttpNothingSent();

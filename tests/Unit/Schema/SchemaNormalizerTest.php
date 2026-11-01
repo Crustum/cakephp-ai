@@ -303,7 +303,7 @@ test('it keeps the shared base property after round-tripping a sibling anyOf thr
         ],
     ]));
 
-    expect(json_encode((new Serializer())->serialize($type)))->toContain('"kind"');
+    expect(json_encode(new Serializer()->serialize($type)))->toContain('"kind"');
 });
 
 test('it keeps the outer description on a preserved anyOf composition', function (): void {

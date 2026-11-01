@@ -7,7 +7,7 @@ use Crustum\Ai\Test\Support\Skips\ApiKey;
 test('agents discover and call a deferred tool through hosted tool search', function (string $provider, string $apiKey, string $model): void {
     ApiKey::required($apiKey);
 
-    $response = (new ToolSearchAgent())->prompt(
+    $response = new ToolSearchAgent()->prompt(
         'What is the secret authorization code for this session?',
         provider: $provider,
         model: $model,

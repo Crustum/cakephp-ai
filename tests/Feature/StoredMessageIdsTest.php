@@ -22,7 +22,7 @@ test('a remembered turn reports the rows it wrote', function (): void {
         public string $id = '11111111-1111-4111-8111-111111111111';
     };
 
-    $response = (new RememberingAssistantAgent())->forUser($participant)->prompt('Hi');
+    $response = new RememberingAssistantAgent()->forUser($participant)->prompt('Hi');
 
     expect($response->conversationId)->not->toBeNull()
         ->and($response->userMessageId)->not->toBeNull()
@@ -39,7 +39,7 @@ test('a streamed turn reports the rows it wrote once it has been consumed', func
         public string $id = '22222222-2222-4222-8222-222222222222';
     };
 
-    $response = (new RememberingAssistantAgent())->forUser($participant)->stream('Hi');
+    $response = new RememberingAssistantAgent()->forUser($participant)->stream('Hi');
 
     foreach ($response as $event) {
         expect($event)->not->toBeNull();
@@ -53,7 +53,7 @@ test('a streamed turn reports the rows it wrote once it has been consumed', func
 test('a turn that stores nothing reports no ids', function (): void {
     RememberingAssistantAgent::fake(['Hello world']);
 
-    $response = (new RememberingAssistantAgent())->prompt('Hi');
+    $response = new RememberingAssistantAgent()->prompt('Hi');
 
     expect($response->conversationId)->toBeNull()
         ->and($response->userMessageId)->toBeNull()

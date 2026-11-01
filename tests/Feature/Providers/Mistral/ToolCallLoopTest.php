@@ -23,7 +23,7 @@ test('tool calls trigger follow up request', function (): void {
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt(
+    new ToolUsingAgent(fixed: true)->prompt(
         'Generate a random number',
         provider: 'mistral',
     );
@@ -61,7 +61,7 @@ test('max steps limits tool call depth', function (): void {
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt(
+    new ToolUsingAgent(fixed: true)->prompt(
         'Generate numbers',
         provider: 'mistral',
     );
@@ -80,7 +80,7 @@ test('multi step tool loop returns accumulated response shape', function (): voi
         ]),
     ]);
 
-    $response = (new MultiStepToolAgent())->prompt(
+    $response = new MultiStepToolAgent()->prompt(
         'Generate numbers',
         provider: 'mistral',
     );
@@ -101,7 +101,7 @@ test('unregistered tool call throws', function (): void {
         ]),
     ]);
 
-    expect(fn(): AgentResponse => (new MultiStepToolAgent())->prompt(
+    expect(fn(): AgentResponse => new MultiStepToolAgent()->prompt(
         'Generate numbers',
         provider: 'mistral',
     ))->toThrow(NoSuchToolException::class);
@@ -115,7 +115,7 @@ test('follow up request includes original messages', function (): void {
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt(
+    new ToolUsingAgent(fixed: true)->prompt(
         'Generate a number',
         provider: 'mistral',
     );
@@ -140,7 +140,7 @@ test('follow up response with block content is flattened to text', function (): 
         ]),
     ]);
 
-    $response = (new ToolUsingAgent(fixed: true))->prompt(
+    $response = new ToolUsingAgent(fixed: true)->prompt(
         'Generate a number',
         provider: 'mistral',
     );

@@ -32,7 +32,7 @@ describe('text streaming', function (): void {
         $gateway = $this->gatewayWithClient($client);
 
         $events = iterator_to_array(
-            (new TextGenerationLoop($gateway))->stream('inv-1', $this->bedrockProvider(), 'anthropic.claude-opus-4-7-v1:0', null),
+            new TextGenerationLoop($gateway)->stream('inv-1', $this->bedrockProvider(), 'anthropic.claude-opus-4-7-v1:0', null),
             preserve_keys: false,
         );
 
@@ -62,7 +62,7 @@ describe('text streaming', function (): void {
         $gateway = $this->gatewayWithClient($client);
 
         $events = iterator_to_array(
-            (new TextGenerationLoop($gateway))->stream('inv-1', $this->bedrockProvider(), 'anthropic.claude-opus-4-7-v1:0', null),
+            new TextGenerationLoop($gateway)->stream('inv-1', $this->bedrockProvider(), 'anthropic.claude-opus-4-7-v1:0', null),
             preserve_keys: false,
         );
 
@@ -95,7 +95,7 @@ describe('text streaming', function (): void {
         $gateway = $this->gatewayWithClient($this->bedrockClient($mock));
 
         iterator_to_array(
-            (new TextGenerationLoop($gateway))->stream(
+            new TextGenerationLoop($gateway)->stream(
                 'inv-1',
                 $this->bedrockProvider(),
                 'anthropic.claude-opus-4-7-v1:0',
@@ -143,7 +143,7 @@ describe('text streaming', function (): void {
         $gateway = $this->gatewayWithClient($this->bedrockClient($mock));
 
         iterator_to_array(
-            (new TextGenerationLoop($gateway))->stream(
+            new TextGenerationLoop($gateway)->stream(
                 'inv-1',
                 $this->bedrockProvider(),
                 'anthropic.claude-sonnet-5',
@@ -189,7 +189,7 @@ describe('text streaming', function (): void {
         $gateway = $this->gatewayWithClient($this->bedrockClient($mock));
 
         iterator_to_array(
-            (new TextGenerationLoop($gateway))->stream(
+            new TextGenerationLoop($gateway)->stream(
                 'inv-1',
                 $this->bedrockProvider(),
                 'anthropic.claude-sonnet-5',
@@ -235,7 +235,7 @@ describe('text streaming', function (): void {
         $gateway = $this->gatewayWithClient($this->bedrockClient($mock));
 
         iterator_to_array(
-            (new TextGenerationLoop($gateway))->stream(
+            new TextGenerationLoop($gateway)->stream(
                 'inv-1',
                 $this->bedrockProvider(),
                 'anthropic.claude-sonnet-5',
@@ -277,7 +277,7 @@ describe('text streaming', function (): void {
         $gateway = $this->gatewayWithClient($this->bedrockClient($mock));
 
         iterator_to_array(
-            (new TextGenerationLoop($gateway))->stream(
+            new TextGenerationLoop($gateway)->stream(
                 'inv-1',
                 $this->bedrockProvider(),
                 'openai.gpt-oss-120b-1:0',
@@ -318,7 +318,7 @@ describe('text streaming', function (): void {
         $gateway = $this->gatewayWithClient($this->bedrockClient($mock));
 
         iterator_to_array(
-            (new TextGenerationLoop($gateway))->stream(
+            new TextGenerationLoop($gateway)->stream(
                 'inv-1',
                 $this->bedrockProvider(),
                 'anthropic.claude-opus-4-7-v1:0',

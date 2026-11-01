@@ -253,7 +253,7 @@ class TextGenerationLoop
      */
     protected function emptyResponse(TextProvider $provider, string $model, array $newMessages): TextResponse
     {
-        return (new TextResponse('', new TextUsage(), new Meta($provider->name(), $model)))
+        return new TextResponse('', new TextUsage(), new Meta($provider->name(), $model))
             ->withMessages(collection($newMessages));
     }
 
@@ -314,23 +314,23 @@ class TextGenerationLoop
             }
 
             foreach ($resumption->results as $toolResult) {
-                yield (new ToolResultEvent(
+                yield new ToolResultEvent(
                     $this->generateEventId(),
                     $toolResult,
                     $toolResult->successful(),
                     $toolResult->error(),
                     time(),
                     denied: $toolResult->denied,
-                ))->withInvocationId($invocationId);
+                )->withInvocationId($invocationId);
             }
 
             if (!$resumption->shouldContinue) {
-                yield (new StreamEnd(
+                yield new StreamEnd(
                     $this->generateEventId(),
                     FinishReason::Stop->value,
                     $accumulatedUsage,
                     time(),
-                ))->withInvocationId($invocationId);
+                )->withInvocationId($invocationId);
 
                 return null;
             }
@@ -445,13 +445,13 @@ class TextGenerationLoop
             $completedStep->toolResults = $toolResults;
 
             foreach ($toolResults as $toolResult) {
-                yield (new ToolResultEvent(
+                yield new ToolResultEvent(
                     $this->generateEventId(),
                     $toolResult,
                     $toolResult->successful(),
                     $toolResult->error(),
                     time(),
-                ))->withInvocationId($invocationId);
+                )->withInvocationId($invocationId);
             }
 
             $allMessages[] = $this->buildAssistantMessage($result);
@@ -461,12 +461,12 @@ class TextGenerationLoop
             }
 
             if (!$pendingApprovals->isEmpty()) {
-                yield (new ToolApprovalRequest(
+                yield new ToolApprovalRequest(
                     $this->generateEventId(),
                     $pendingApprovals,
                     time(),
                     $steps,
-                ))->withInvocationId($invocationId);
+                )->withInvocationId($invocationId);
 
                 break;
             }
@@ -479,13 +479,13 @@ class TextGenerationLoop
             $previous = $prepared;
         }
 
-        yield (new StreamEnd(
+        yield new StreamEnd(
             $this->generateEventId(),
             ($finalReason ?? FinishReason::Stop)->value,
             $accumulatedUsage,
             time(),
             $steps,
-        ))->withInvocationId($invocationId);
+        )->withInvocationId($invocationId);
 
         return null;
     }
@@ -681,18 +681,18 @@ class TextGenerationLoop
      */
     protected function eventsFor(string $invocationId, TextProvider $provider, string $model, StepResponse $response): Generator
     {
-        yield (new StreamStart($this->generateEventId(), $provider->name(), $model, time()))->withInvocationId($invocationId);
+        yield new StreamStart($this->generateEventId(), $provider->name(), $model, time())->withInvocationId($invocationId);
 
         if (Value::filled($response->text)) {
             $messageId = $this->generateEventId();
 
-            yield (new TextStart($this->generateEventId(), $messageId, time()))->withInvocationId($invocationId);
-            yield (new TextDelta($this->generateEventId(), $messageId, $response->text, time()))->withInvocationId($invocationId);
-            yield (new TextEnd($this->generateEventId(), $messageId, time()))->withInvocationId($invocationId);
+            yield new TextStart($this->generateEventId(), $messageId, time())->withInvocationId($invocationId);
+            yield new TextDelta($this->generateEventId(), $messageId, $response->text, time())->withInvocationId($invocationId);
+            yield new TextEnd($this->generateEventId(), $messageId, time())->withInvocationId($invocationId);
         }
 
         foreach ($response->toolCalls as $toolCall) {
-            yield (new ToolCallEvent($this->generateEventId(), $toolCall, time()))->withInvocationId($invocationId);
+            yield new ToolCallEvent($this->generateEventId(), $toolCall, time())->withInvocationId($invocationId);
         }
     }
 
@@ -861,14 +861,14 @@ class TextGenerationLoop
 
             $result = $this->toolResult($toolCall, TextDelta::combine($deltas));
 
-            yield (new ToolResultEvent(
+            yield new ToolResultEvent(
                 $this->generateEventId(),
                 $result,
                 $result->successful(),
                 $result->error(),
                 time(),
                 preliminary: true,
-            ))->withInvocationId($invocationId);
+            )->withInvocationId($invocationId);
         }
     }
 
@@ -1318,7 +1318,7 @@ class TextGenerationLoop
      */
     protected function buildStep(StepResponse $result): Step
     {
-        return (new Step(
+        return new Step(
             $result->text,
             $result->toolCalls,
             [],
@@ -1328,7 +1328,7 @@ class TextGenerationLoop
             $result->reasoning,
             $result->replayBlocks,
             $result->providerToolCalls,
-        ))->withRawResponse($result->raw);
+        )->withRawResponse($result->raw);
     }
 
     /**
@@ -1367,22 +1367,22 @@ class TextGenerationLoop
         $steps = collection($steps->toList());
 
         if ($lastResult?->structured !== null) {
-            return (new StructuredTextResponse(
+            return new StructuredTextResponse(
                 $lastResult->structured,
                 $finalStep->text,
                 $totalUsage,
                 $finalStep->meta,
-            ))->withMessages($messages)->withToolCallsAndResults(
+            )->withMessages($messages)->withToolCallsAndResults(
                 toolCalls: $this->flattenStepToolCalls($steps),
                 toolResults: $this->flattenStepToolResults($steps),
             )->withSteps($steps)->withReasoning($reasoningText)->withRawResponse($lastResult->raw);
         }
 
-        return (new TextResponse(
+        return new TextResponse(
             $finalStep->text,
             $totalUsage,
             $finalStep->meta,
-        ))->withMessages($messages)->withSteps($steps)->withReasoning($reasoningText)->withRawResponse($lastResult?->raw);
+        )->withMessages($messages)->withSteps($steps)->withReasoning($reasoningText)->withRawResponse($lastResult?->raw);
     }
 
     /**

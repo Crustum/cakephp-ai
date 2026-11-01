@@ -54,7 +54,7 @@ class LocalDocument extends Document implements JsonSerializable, StorableFile
             throw new InvalidArgumentException('Document file path cannot be empty.');
         }
 
-        return (new self($source, $file->getClientMediaType(), $file))->as($file->getClientFilename());
+        return new self($source, $file->getClientMediaType(), $file)->as($file->getClientFilename());
     }
 
     /**

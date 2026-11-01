@@ -252,7 +252,7 @@ describe('chat input from a RunAgentInput request', function (): void {
 
         $chat = AgentUserInteraction::chat(runAgentInput());
 
-        $events = agentUserInteractionChatEvents((new AssistantAgent())->stream($chat)->usingProtocol($chat->protocol())->toResponse());
+        $events = agentUserInteractionChatEvents(new AssistantAgent()->stream($chat)->usingProtocol($chat->protocol())->toResponse());
 
         expect($events[0])->toBe(['type' => 'RUN_STARTED', 'threadId' => 'thread-1', 'runId' => 'run-1'])
             ->and(end($events)['threadId'])->toBe('thread-1')
@@ -269,7 +269,7 @@ describe('chat input from a RunAgentInput request', function (): void {
     test('a chat prompts an agent directly', function (): void {
         AssistantAgent::fake(['Larry Masters.']);
 
-        (new AssistantAgent())->prompt(AgentUserInteraction::chat(runAgentInput()));
+        new AssistantAgent()->prompt(AgentUserInteraction::chat(runAgentInput()));
 
         AssistantAgent::assertPrompted(fn(AgentPrompt $prompt): bool => $prompt->prompt === 'Who made it?');
     });
@@ -277,7 +277,7 @@ describe('chat input from a RunAgentInput request', function (): void {
     test('an attachment on the newest user message rides the prompt', function (): void {
         AssistantAgent::fake(['A red square.']);
 
-        (new AssistantAgent())->prompt(AgentUserInteraction::chat(runAgentInput(['messages' => [
+        new AssistantAgent()->prompt(AgentUserInteraction::chat(runAgentInput(['messages' => [
             ['id' => 'm1', 'role' => 'user', 'content' => [
                 ['type' => 'text', 'text' => 'What is this?'],
                 ['type' => 'image', 'source' => ['type' => 'data', 'value' => base64_encode('fake-png'), 'mimeType' => 'image/png']],
@@ -307,7 +307,7 @@ describe('resuming an interrupted run', function (): void {
     test('a new user prompt cannot bypass the pending approvals', function (): void {
         AssistantAgent::fake(['Deleted.']);
 
-        (new AssistantAgent())->prompt(AgentUserInteraction::chat(runAgentInput(['resume' => [
+        new AssistantAgent()->prompt(AgentUserInteraction::chat(runAgentInput(['resume' => [
             ['interruptId' => 'call-1', 'status' => 'resolved', 'payload' => ['approved' => true]],
         ]])));
 
@@ -543,7 +543,7 @@ describe('hydrating AG-UI from stored messages', function (): void {
         $messages = AgentUserInteraction::toClientState([
             new UserMessage('Look at these', [
                 new RemoteImage('https://example.com/a.jpg', 'image/jpeg'),
-                (new Base64Image(base64_encode('fake-png'), 'image/png'))->as('red.png'),
+                new Base64Image(base64_encode('fake-png'), 'image/png')->as('red.png'),
                 new RemoteAudio('https://example.com/a.mp3', 'audio/mpeg'),
                 new RemoteVideo('https://example.com/a.mp4', 'video/mp4'),
                 new RemoteDocument('https://example.com/a.pdf', 'application/pdf'),
@@ -566,8 +566,8 @@ describe('hydrating AG-UI from stored messages', function (): void {
         try {
             $messages = AgentUserInteraction::toClientState([
                 new UserMessage('Look at this', [
-                    (new StoredImage('photo.png', 'attachments'))->withMimeType('image/png'),
-                    (new StoredImage('missing.png', 'attachments'))->withMimeType('image/png'),
+                    new StoredImage('photo.png', 'attachments')->withMimeType('image/png'),
+                    new StoredImage('missing.png', 'attachments')->withMimeType('image/png'),
                     new ProviderImage('file-123'),
                 ]),
                 new ConversationMessage([

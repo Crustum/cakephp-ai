@@ -131,7 +131,7 @@ test('transcription reads openai style usage keys', function (): void {
 test('transcription uses the audio name for the upload filename', function (): void {
     aiHttpFake(['*' => aiHttpResponse(['text' => 'Hi'])]);
 
-    Transcription::of((new Base64Audio(base64_encode('fake-audio'), 'audio/wav'))->as('meeting.wav'))
+    Transcription::of(new Base64Audio(base64_encode('fake-audio'), 'audio/wav')->as('meeting.wav'))
         ->generate(provider: 'openai-compatible');
 
     aiAssertHttpSent(fn(AiHttpRequest $request): bool => str_contains($request->body(), 'filename="meeting.wav"'));

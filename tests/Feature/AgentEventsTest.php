@@ -152,7 +152,7 @@ function agentEventsOf(string $class): array
 test('a synchronous prompt threads one invocation id through the prompt and its events', function (): void {
     AssistantAgent::fake(['Hello!']);
 
-    $response = (new AssistantAgent())->prompt('Hi');
+    $response = new AssistantAgent()->prompt('Hi');
 
     $this->assertAiEventDispatched(PromptingAgent::class, fn(PromptingAgent $event): bool => $event->invocationId === $response->invocationId
         && $event->prompt->invocationId === $response->invocationId);
@@ -165,7 +165,7 @@ test('step middleware receives the invocation id the run reports', function (): 
 
     $seen = null;
 
-    $response = (new AssistantAgent())->withMiddleware([
+    $response = new AssistantAgent()->withMiddleware([
         function (PendingStep $step, Closure $next) use (&$seen) {
             $seen = $step->invocationId;
 
@@ -186,7 +186,7 @@ test('every failover attempt shares the run invocation id', function (): void {
         ]),
     ]);
 
-    $response = (new AssistantAgent())->prompt('Hi', provider: ['primary', 'backup']);
+    $response = new AssistantAgent()->prompt('Hi', provider: ['primary', 'backup']);
 
     expect($response->text)->toBe('Hello from the backup.');
 
@@ -215,7 +215,7 @@ test('a nested sub agent sharing the parent provider instance does not overwrite
         ]),
     ]);
 
-    (new OrchestratorAgent())->prompt('Do a deep dive on CakePHP caching');
+    new OrchestratorAgent()->prompt('Do a deep dive on CakePHP caching');
 
     $invoking = agentEventsOf(InvokingTool::class);
     $invoked = agentEventsOf(ToolInvoked::class);
@@ -242,7 +242,7 @@ test('step events are dispatched for each step of a tool calling run', function 
         'The number is 72019.',
     ]);
 
-    $response = (new MultiStepToolAgent())->prompt('Generate a number');
+    $response = new MultiStepToolAgent()->prompt('Generate a number');
 
     $this->assertAiEventCount(StartingStep::class, 2);
     $this->assertAiEventCount(StepCompleted::class, 2);
@@ -289,7 +289,7 @@ test('starting step carries the messages and options the step is sent with', fun
         'The number is 72019.',
     ]);
 
-    (new MultiStepToolAgent())->prompt('Generate a number');
+    new MultiStepToolAgent()->prompt('Generate a number');
 
     [$first, $second] = agentEventsOf(StartingStep::class);
 
@@ -312,7 +312,7 @@ test('conversation title generation does not report steps against the run that t
         public int $id = 1;
     };
 
-    $response = (new RememberingAssistantAgent())->forUser($user)->prompt('Test prompt');
+    $response = new RememberingAssistantAgent()->forUser($user)->prompt('Test prompt');
 
     // Title generation runs its own loop on the same provider, and must not be attributed to this run...
     $this->assertAiEventCount(StartingStep::class, 1);
@@ -325,7 +325,7 @@ test('conversation title generation does not report steps against the run that t
 test('step events are dispatched on the streaming path', function (): void {
     AssistantAgent::fake(['Hello!']);
 
-    $response = (new AssistantAgent())->stream('Hi');
+    $response = new AssistantAgent()->stream('Hi');
 
     foreach ($response as $event) {
         // Consume the stream.
@@ -345,7 +345,7 @@ test('a step that throws carries no stream error', function (): void {
         '*' => aiHttpResponse(['error' => ['message' => 'Rate limited']], 429),
     ]);
 
-    expect(fn(): mixed => (new AssistantAgent())->prompt('Hi', provider: 'only'))
+    expect(fn(): mixed => new AssistantAgent()->prompt('Hi', provider: 'only'))
         ->toThrow(RateLimitedException::class);
 
     $failed = agentEventsOf(StepFailed::class)[0];
@@ -365,7 +365,7 @@ test('a failed step identifies the provider and model that failed it', function 
         ]),
     ]);
 
-    (new AssistantAgent())->prompt('Hi', provider: ['primary', 'backup']);
+    new AssistantAgent()->prompt('Hi', provider: ['primary', 'backup']);
 
     $starting = agentEventsOf(StartingStep::class)[0];
     $failed = agentEventsOf(StepFailed::class)[0];
@@ -382,7 +382,7 @@ test('every step event names the provider and model the step ran against', funct
         'The number is 72019.',
     ]);
 
-    (new MultiStepToolAgent())->prompt('Generate a number');
+    new MultiStepToolAgent()->prompt('Generate a number');
 
     $starting = agentEventsOf(StartingStep::class)[0];
     $completed = agentEventsOf(StepCompleted::class)[0];
@@ -400,7 +400,7 @@ test('a throwing tool dispatches tool failed and the run continues', function ()
         ['number' => 5],
     ]);
 
-    (new ToolUsingAgent(fixed: true, toolThrowsException: true))->prompt('Generate');
+    new ToolUsingAgent(fixed: true, toolThrowsException: true)->prompt('Generate');
 
     $this->assertAiEventDispatched(ToolFailed::class, fn(ToolFailed $event): bool => $event->tool instanceof FixedNumberGenerator
         && $event->exception->getMessage() === 'Forced to throw exception.');
@@ -454,11 +454,11 @@ test('a tool that fails while resuming an approval reports the failure once and 
 
     $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
 
-    $paused = (new RememberingThrowingApprovableAgent())->forUser($user)->prompt('Generate a number', provider: 'anthropic');
+    $paused = new RememberingThrowingApprovableAgent()->forUser($user)->prompt('Generate a number', provider: 'anthropic');
 
     expect($paused->hasPendingApprovals())->toBeTrue();
 
-    $resumed = (new RememberingThrowingApprovableAgent())
+    $resumed = new RememberingThrowingApprovableAgent()
         ->continue($paused->conversationId, $user)
         ->prompt(Decisions::from(['toolu_1' => true]), provider: 'anthropic');
 
@@ -484,7 +484,7 @@ test('a sub agent prompt is linked to the parent invocation and tool invocation'
 
     ResearchAgent::fake(['Research result']);
 
-    $response = (new DelegatingAgent())->prompt('Delegate research about CakePHP');
+    $response = new DelegatingAgent()->prompt('Delegate research about CakePHP');
 
     $invoking = agentEventsOf(InvokingTool::class)[0];
 
@@ -505,7 +505,7 @@ test('an agent prompted from a hand written tool is linked to the parent invocat
 
     ResearchAgent::fake(['Research result']);
 
-    $response = (new DelegatingViaCustomToolAgent())->prompt('Go');
+    $response = new DelegatingViaCustomToolAgent()->prompt('Go');
 
     $invoking = agentEventsOf(InvokingTool::class)[0];
 
@@ -522,11 +522,11 @@ test('the parent invocation is restored once a tool call finishes', function ():
 
     ResearchAgent::fake(['Research result']);
 
-    (new DelegatingAgent())->prompt('Delegate');
+    new DelegatingAgent()->prompt('Delegate');
 
     ResearchAgent::fake(['Standalone result']);
 
-    (new ResearchAgent())->prompt('Standalone');
+    new ResearchAgent()->prompt('Standalone');
 
     $prompts = collect(AiFlow::getAiEvents())
         ->filter(fn($event): bool => $event instanceof PromptingAgent)
@@ -558,7 +558,7 @@ test('a recoverable failover does not report the run as failed', function (): vo
         ]),
     ]);
 
-    $response = (new AssistantAgent())->prompt('Hi', provider: ['primary', 'backup']);
+    $response = new AssistantAgent()->prompt('Hi', provider: ['primary', 'backup']);
 
     expect($response->text)->toBe('Hello from the backup.');
 
@@ -579,7 +579,7 @@ test('a recoverable failover does not report the streamed run as failed', functi
         ]),
     ]);
 
-    $response = (new AssistantAgent())->stream('Hi', provider: ['primary', 'backup']);
+    $response = new AssistantAgent()->stream('Hi', provider: ['primary', 'backup']);
 
     foreach ($response as $event) {
         // Consume the stream.
@@ -601,7 +601,7 @@ test('a run that exhausts every provider reports the failure once', function ():
         ]),
     ]);
 
-    expect(fn(): mixed => (new AssistantAgent())->prompt('Hi', provider: ['primary', 'backup']))
+    expect(fn(): mixed => new AssistantAgent()->prompt('Hi', provider: ['primary', 'backup']))
         ->toThrow(RateLimitedException::class);
 
     $this->assertAiEventCount(AgentFailedOver::class, 1);
@@ -624,7 +624,7 @@ test('a streamed run that exhausts every provider reports the failure once', fun
         ]),
     ]);
 
-    $response = (new AssistantAgent())->stream('Hi', provider: ['primary', 'backup']);
+    $response = new AssistantAgent()->stream('Hi', provider: ['primary', 'backup']);
 
     expect(function () use ($response): void {
         foreach ($response as $event) {
@@ -645,7 +645,7 @@ test('a single provider run with no failover still reports a failoverable failur
         '*' => aiHttpResponse(['error' => ['message' => 'Rate limited']], 429),
     ]);
 
-    expect(fn(): mixed => (new AssistantAgent())->prompt('Hi', provider: 'only'))
+    expect(fn(): mixed => new AssistantAgent()->prompt('Hi', provider: 'only'))
         ->toThrow(RateLimitedException::class);
 
     $this->assertAiEventCount(AgentFailed::class, 1);
@@ -659,7 +659,7 @@ test('a single provider stream with no failover still reports a failoverable fai
         '*' => aiHttpResponse(['error' => ['message' => 'Rate limited']], 429),
     ]);
 
-    $response = (new AssistantAgent())->stream('Hi', provider: 'only');
+    $response = new AssistantAgent()->stream('Hi', provider: 'only');
 
     expect(function () use ($response): void {
         foreach ($response as $event) {
@@ -674,7 +674,7 @@ test('a single provider stream with no failover still reports a failoverable fai
 test('a failing gateway dispatches step failed and agent failed instead of agent prompted', function (): void {
     AssistantAgent::fake([fn(): never => throw new RuntimeException('Provider exploded.')]);
 
-    expect(fn(): mixed => (new AssistantAgent())->prompt('Hi'))
+    expect(fn(): mixed => new AssistantAgent()->prompt('Hi'))
         ->toThrow(RuntimeException::class, 'Provider exploded.');
 
     $this->assertAiEventDispatched(StepFailed::class, fn(StepFailed $event): bool => $event->stepNumber === 0
@@ -694,7 +694,7 @@ test('a failing gateway dispatches step failed and agent failed instead of agent
 test('a failing stream dispatches agent failed instead of agent streamed', function (): void {
     AssistantAgent::fake([fn(): never => throw new RuntimeException('Stream exploded.')]);
 
-    $response = (new AssistantAgent())->stream('Hi');
+    $response = new AssistantAgent()->stream('Hi');
 
     expect(function () use ($response): void {
         foreach ($response as $event) {
@@ -717,7 +717,7 @@ test('a provider error inside the stream closes the step it opened', function ()
         '*' => agentEventsGroqStreamError('Upstream exploded.'),
     ]);
 
-    $response = (new AssistantAgent())->stream('Hi', provider: 'only');
+    $response = new AssistantAgent()->stream('Hi', provider: 'only');
 
     expect(function () use ($response): void {
         foreach ($response as $event) {
@@ -760,7 +760,7 @@ test('a streamed failure after the stream started reports the run as failed', fu
     EventManager::instance()->on('Ai.toolFailed', $listener);
 
     try {
-        $response = (new RateLimitedToolAgent())->stream('Generate', provider: ['primary', 'backup']);
+        $response = new RateLimitedToolAgent()->stream('Generate', provider: ['primary', 'backup']);
 
         $seen = 0;
 

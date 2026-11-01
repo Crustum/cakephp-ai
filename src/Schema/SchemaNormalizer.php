@@ -69,7 +69,7 @@ class SchemaNormalizer
      */
     public static function normalize(array $schema): array
     {
-        return (new self())->node($schema, $schema, []);
+        return new self()->node($schema, $schema, []);
     }
 
     /**

@@ -10,7 +10,7 @@ test('gemini text responses expose the raw http response', function (): void {
         'generativelanguage.googleapis.com/*' => $this->fakeTextResponse('Hello there'),
     ]);
 
-    $response = (new AssistantAgent())->prompt(
+    $response = new AssistantAgent()->prompt(
         'Hi',
         provider: 'gemini',
     );

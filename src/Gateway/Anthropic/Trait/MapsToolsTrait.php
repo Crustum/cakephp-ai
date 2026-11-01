@@ -83,7 +83,7 @@ trait MapsToolsTrait
         $inputSchema = ['type' => 'object', 'properties' => (object)[]];
 
         if (Value::filled($schema)) {
-            $schemaArray = (new ObjectSchema($schema))->toSchema();
+            $schemaArray = new ObjectSchema($schema)->toSchema();
 
             $inputSchema['properties'] = (object)($schemaArray['properties'] ?? []);
             $inputSchema['required'] = $schemaArray['required'] ?? [];

@@ -39,7 +39,7 @@ test('prompt reads the parsed reasoning off the response', function (): void {
         'usage' => ['prompt_tokens' => 1, 'completion_tokens' => 1],
     ])]);
 
-    $response = (new AssistantAgent())->prompt('Hi', provider: 'groq');
+    $response = new AssistantAgent()->prompt('Hi', provider: 'groq');
 
     expect($response->reasoning)->toBe('Let me think...')
         ->and($response->text)->toBe('Hello');
@@ -49,7 +49,7 @@ test('prompt reads the parsed reasoning off the response', function (): void {
 test('no reasoning format is sent unless the caller asks for one', function (): void {
     aiHttpFake(['*' => fakeGroqResponse('Hello')]);
 
-    (new AssistantAgent())->prompt('Hi', provider: 'groq');
+    new AssistantAgent()->prompt('Hi', provider: 'groq');
 
     aiAssertHttpSent(fn(AiHttpRequest $request): bool => ! array_key_exists('reasoning_format', $request->data()));
 });

@@ -56,13 +56,13 @@ trait HandlesTextStreamingTrait
             $event = $data['event_type'] ?? '';
 
             if ($event === 'error' || isset($data['error'])) {
-                yield (new Error(
+                yield new Error(
                     $this->generateEventId(),
                     $data['error']['code'] ?? 'unknown_error',
                     $data['error']['message'] ?? 'Unknown error',
                     false,
                     time(),
-                ))->withInvocationId($invocationId);
+                )->withInvocationId($invocationId);
 
                 return null;
             }
@@ -70,12 +70,12 @@ trait HandlesTextStreamingTrait
             if (!$streamStartEmitted) {
                 $streamStartEmitted = true;
 
-                yield (new StreamStart(
+                yield new StreamStart(
                     $this->generateEventId(),
                     $provider->name(),
                     $data['interaction']['model'] ?? $data['model'] ?? $model,
                     time(),
-                ))->withInvocationId($invocationId);
+                )->withInvocationId($invocationId);
             }
 
             if ($event === 'interaction.completed') {
@@ -111,19 +111,19 @@ trait HandlesTextStreamingTrait
                             $inReasoning = true;
                             $reasoningId = $this->generateEventId();
 
-                            yield (new ReasoningStart(
+                            yield new ReasoningStart(
                                 $this->generateEventId(),
                                 $reasoningId,
                                 time(),
-                            ))->withInvocationId($invocationId);
+                            )->withInvocationId($invocationId);
                         }
 
-                        yield (new ReasoningDelta(
+                        yield new ReasoningDelta(
                             $this->generateEventId(),
                             $reasoningId,
                             $reasoningDelta,
                             time(),
-                        ))->withInvocationId($invocationId);
+                        )->withInvocationId($invocationId);
                     }
                 } elseif ($deltaType === 'text') {
                     $textDelta = (string)($delta['text'] ?? '');
@@ -133,11 +133,11 @@ trait HandlesTextStreamingTrait
                     if ($inReasoning) {
                         $inReasoning = false;
 
-                        yield (new ReasoningEnd(
+                        yield new ReasoningEnd(
                             $this->generateEventId(),
                             $reasoningId,
                             time(),
-                        ))->withInvocationId($invocationId);
+                        )->withInvocationId($invocationId);
 
                         $reasoningId = '';
                     }
@@ -146,21 +146,21 @@ trait HandlesTextStreamingTrait
                         if (!$textStartEmitted) {
                             $textStartEmitted = true;
 
-                            yield (new TextStart(
+                            yield new TextStart(
                                 $this->generateEventId(),
                                 $messageId,
                                 time(),
-                            ))->withInvocationId($invocationId);
+                            )->withInvocationId($invocationId);
                         }
 
                         $currentText .= $textDelta;
 
-                        yield (new TextDelta(
+                        yield new TextDelta(
                             $this->generateEventId(),
                             $messageId,
                             $textDelta,
                             time(),
-                        ))->withInvocationId($invocationId);
+                        )->withInvocationId($invocationId);
                     }
                 } elseif ($deltaType === 'arguments_delta') {
                     // Gemini splits function call arguments across deltas as partial JSON strings.
@@ -172,7 +172,7 @@ trait HandlesTextStreamingTrait
             }
 
             if ($event === 'step.stop' && $this->isProviderToolStep($steps[$index] ?? [])) {
-                yield (new ProviderToolEvent(
+                yield new ProviderToolEvent(
                     $this->generateEventId(),
                     (string)($steps[$index]['id'] ?? ''),
                     (string)preg_replace('/_(call|result)$/', '', $steps[$index]['type']),
@@ -180,24 +180,24 @@ trait HandlesTextStreamingTrait
                     str_ends_with($steps[$index]['type'], '_result') ? 'result_received' : 'completed',
                     time(),
                     provider: $provider->name(),
-                ))->withInvocationId($invocationId);
+                )->withInvocationId($invocationId);
             }
         }
 
         if ($inReasoning) {
-            yield (new ReasoningEnd(
+            yield new ReasoningEnd(
                 $this->generateEventId(),
                 $reasoningId,
                 time(),
-            ))->withInvocationId($invocationId);
+            )->withInvocationId($invocationId);
         }
 
         if ($textStartEmitted) {
-            yield (new TextEnd(
+            yield new TextEnd(
                 $this->generateEventId(),
                 $messageId,
                 time(),
-            ))->withInvocationId($invocationId);
+            )->withInvocationId($invocationId);
         }
 
         $steps = array_values($steps);
@@ -206,20 +206,20 @@ trait HandlesTextStreamingTrait
         $toolCalls = $this->mapToolCalls($functionCallSteps, $this->thoughtSignature($steps));
 
         foreach ($toolCalls as $toolCall) {
-            yield (new ToolCallEvent(
+            yield new ToolCallEvent(
                 $this->generateEventId(),
                 $toolCall,
                 time(),
-            ))->withInvocationId($invocationId);
+            )->withInvocationId($invocationId);
         }
 
         foreach ($this->extractCitations($steps) as $citation) {
-            yield (new Citation(
+            yield new Citation(
                 $this->generateEventId(),
                 $messageId,
                 $citation,
                 time(),
-            ))->withInvocationId($invocationId);
+            )->withInvocationId($invocationId);
         }
 
         return new StepResponse(

@@ -113,9 +113,9 @@ abstract class Document extends File
         $stream = $file->getStream();
         $stream->rewind();
 
-        return (new Base64Document(
+        return new Base64Document(
             base64_encode($stream->getContents()),
             $mimeType ?? $file->getClientMediaType(),
-        ))->as($file->getClientFilename());
+        )->as($file->getClientFilename());
     }
 }

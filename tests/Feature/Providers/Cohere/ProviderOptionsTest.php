@@ -17,7 +17,7 @@ beforeEach(function (): void {
 test('provider options are included in cohere request body', function (): void {
     aiHttpFake(['*' => $this->fakeTextResponse('Hello')]);
 
-    (new ProviderOptionsAgent())->prompt('Hello', provider: 'cohere');
+    new ProviderOptionsAgent()->prompt('Hello', provider: 'cohere');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -48,7 +48,7 @@ test('provider options are persisted in tool call follow up requests', function 
         ]),
     ]);
 
-    (new ProviderOptionsWithToolsAgent())->prompt('Give me a number', provider: 'cohere');
+    new ProviderOptionsWithToolsAgent()->prompt('Give me a number', provider: 'cohere');
 
     $requests = aiHttpRecorded();
 

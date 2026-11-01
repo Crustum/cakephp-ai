@@ -32,7 +32,7 @@ test('stored video can use a registered flysystem operator', function (): void {
     FilesystemRegistry::register('custom', $filesystem);
 
     try {
-        expect((new StoredVideo('remote.mp4', 'custom'))->content())->toBe('from-operator');
+        expect(new StoredVideo('remote.mp4', 'custom')->content())->toBe('from-operator');
     } finally {
         FilesystemRegistry::forget('custom');
         TmpCleanup::removeDirectory($root);
@@ -43,7 +43,7 @@ test('stored video throws when file is missing on flysystem', function (): void 
     LocalDisk::fake('clips');
 
     try {
-        (new StoredVideo('missing.mp4', 'clips'))->content();
+        new StoredVideo('missing.mp4', 'clips')->content();
     } finally {
         LocalDisk::cleanup('clips');
     }

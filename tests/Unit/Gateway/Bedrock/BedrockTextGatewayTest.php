@@ -277,7 +277,7 @@ test('user message with pdf document attachment produces document block', functi
 });
 
 test('s3 document attachment is sent as s3Location reference', function (): void {
-    $document = (new S3Document('s3://my-bucket/path/report.pdf', null, 'application/pdf'))->as('report');
+    $document = new S3Document('s3://my-bucket/path/report.pdf', null, 'application/pdf')->as('report');
     $user = new UserMessage('summarize this', [$document]);
 
     $formatted = textGateway()->callFormatUserMessage($user);
@@ -290,7 +290,7 @@ test('s3 document attachment is sent as s3Location reference', function (): void
 });
 
 test('s3 document attachment includes bucketOwner when set', function (): void {
-    $document = (new S3Document('s3://my-bucket/path/report.pdf', '123456789012', 'application/pdf'))->as('report');
+    $document = new S3Document('s3://my-bucket/path/report.pdf', '123456789012', 'application/pdf')->as('report');
     $user = new UserMessage('summarize this', [$document]);
 
     $formatted = textGateway()->callFormatUserMessage($user);

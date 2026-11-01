@@ -45,7 +45,7 @@ test('it lists every discovered skill alphabetically in its description', functi
     skill('pdf', "name: pdf\ndescription: 'Extract PDF text. Use when: handling PDFs.'");
     skill('audit', "name: audit\ndescription: Review invoices.");
 
-    expect((new LoadSkill([$this->skills]))->description())->toBe(
+    expect(new LoadSkill([$this->skills])->description())->toBe(
         "Load a skill's instructions before performing a task matching the skill's description. Pass a path to read one of the skill's bundled files instead.\n\n"
         . "Available skills:\n"
         . "- audit: Review invoices.\n"
@@ -59,7 +59,7 @@ test('it returns a skill body without its frontmatter and lists the bundled file
     bundle($path, 'references/spec.md', 'Spec.');
     bundle($path, 'scripts/extract.py', 'print(1)');
 
-    expect((new LoadSkill([$this->skills]))->handle(new Request(['name' => 'pdf'])))
+    expect(new LoadSkill([$this->skills])->handle(new Request(['name' => 'pdf'])))
         ->toContain('<skill_content name="pdf">')
         ->toContain('# Extracting')
         ->not->toContain('description: Extract PDF text.')
@@ -71,7 +71,7 @@ test('it reads a file bundled with a skill', function (): void {
 
     bundle($path, 'references/spec.md', 'The spec.');
 
-    expect((new LoadSkill([$this->skills]))->handle(new Request(['name' => 'pdf', 'path' => 'references/spec.md'])))
+    expect(new LoadSkill([$this->skills])->handle(new Request(['name' => 'pdf', 'path' => 'references/spec.md'])))
         ->toBe('The spec.');
 });
 
@@ -105,7 +105,7 @@ test('it will not read a file outside of the skill directory', function (): void
     skill('pdf', "name: pdf\ndescription: Extract PDF text.");
     skill('secret', "name: secret\ndescription: Secrets.", 'Do not leak.');
 
-    expect((new LoadSkill([$this->skills]))->handle(new Request(['name' => 'pdf', 'path' => '../secret/SKILL.md'])))
+    expect(new LoadSkill([$this->skills])->handle(new Request(['name' => 'pdf', 'path' => '../secret/SKILL.md'])))
         ->toBe('File [../secret/SKILL.md] is not bundled with skill [pdf].');
 });
 
@@ -113,7 +113,7 @@ test('it skips a skill without a description but loads one whose name does not m
     skill('no-description', 'name: no-description');
     skill('renamed', "name: actual-name\ndescription: Still loads.");
 
-    expect((new LoadSkill([$this->skills]))->schema(new JsonSchemaTypeFactory())['name']->toArray()['enum'])
+    expect(new LoadSkill([$this->skills])->schema(new JsonSchemaTypeFactory())['name']->toArray()['enum'])
         ->toBe(['actual-name']);
 });
 
@@ -153,9 +153,9 @@ test('it keeps a numeric skill name a string in the schema', function (): void {
 });
 
 test('it reports an unknown skill and an empty source', function (): void {
-    expect((new LoadSkill([$this->skills]))->handle(new Request(['name' => 'missing'])))
+    expect(new LoadSkill([$this->skills])->handle(new Request(['name' => 'missing'])))
         ->toBe('Skill [missing] does not exist.')
-        ->and((new LoadSkill([$this->skills]))->schema(new JsonSchemaTypeFactory())['name']->toArray())
+        ->and(new LoadSkill([$this->skills])->schema(new JsonSchemaTypeFactory())['name']->toArray())
         ->not->toHaveKey('enum');
 });
 
@@ -167,7 +167,7 @@ test('it discovers skills in the resources directory by default', function (): v
     file_put_contents($directory . '/SKILL.md', "---\nname: pdf\ndescription: Extract PDF text.\n---\n\nBody.");
 
     try {
-        expect((new LoadSkill())->description())->toContain('- pdf: Extract PDF text.');
+        expect(new LoadSkill()->description())->toContain('- pdf: Extract PDF text.');
     } finally {
         rrmdir(defaultSkillsDirectory());
     }
@@ -179,7 +179,7 @@ test('it parses frontmatter as YAML', function (): void {
     skill('escaped', "name: escaped\ndescription: 'The team''s invoices.'");
     skill('folded', "name: folded\ndescription: > # a comment\n  Folded text.");
 
-    expect((new LoadSkill([$this->skills]))->description())
+    expect(new LoadSkill([$this->skills])->description())
         ->toContain('- comment: Strips comments.')
         ->toContain('- multiline: Spans two lines.')
         ->toContain("- escaped: The team's invoices.")
@@ -192,7 +192,7 @@ test('it throws on frontmatter that is not valid YAML', function (): void {
     // Symfony Yaml escapes backslashes when it reports the parsed file.
     $expected = str_replace('\\', '\\\\', $path . '/SKILL.md');
 
-    expect(fn(): Stringable|string => (new LoadSkill([$this->skills]))->description())
+    expect(fn(): Stringable|string => new LoadSkill([$this->skills])->description())
         ->toThrow(ParseException::class, $expected);
 });
 

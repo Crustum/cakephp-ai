@@ -28,7 +28,7 @@ test('empty schema omits parameters key', function (): void {
         'generativelanguage.googleapis.com/*' => $this->fakeTextResponse('The number is 42'),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt(
+    new ToolUsingAgent(fixed: true)->prompt(
         'Generate a number',
         provider: 'gemini',
     );
@@ -43,7 +43,7 @@ test('function tools are declared flat with a function type', function (): void 
         'generativelanguage.googleapis.com/*' => $this->fakeTextResponse('The number is 42'),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt(
+    new ToolUsingAgent(fixed: true)->prompt(
         'Generate a number',
         provider: 'gemini',
     );
@@ -59,7 +59,7 @@ test('nested object parameters recursively exclude additional properties', funct
         'generativelanguage.googleapis.com/*' => $this->fakeTextResponse('ok'),
     ]);
 
-    (new NestedObjectToolAgent())->prompt('Test nested params', provider: 'gemini');
+    new NestedObjectToolAgent()->prompt('Test nested params', provider: 'gemini');
 
     $hasAdditionalProperties = function ($node) use (&$hasAdditionalProperties): bool {
         if (! is_array($node)) {
@@ -91,7 +91,7 @@ test('nullable tool parameters use OpenAPI-style nullable format', function (): 
         'generativelanguage.googleapis.com/*' => $this->fakeTextResponse('ok'),
     ]);
 
-    (new NullableToolAgent())->prompt('Test nullable params', provider: 'gemini');
+    new NullableToolAgent()->prompt('Test nullable params', provider: 'gemini');
 
     expect(sentRequest()->data()['tools'][0]['parameters']['properties'])->toMatchArray([
         'name' => ['type' => 'string'],
@@ -105,7 +105,7 @@ test('tool with a name() method emits the declared name', function (): void {
         'generativelanguage.googleapis.com/*' => $this->fakeTextResponse('ok'),
     ]);
 
-    (new NamedToolAgent('aliased_tool'))->prompt('Search', provider: 'gemini');
+    new NamedToolAgent('aliased_tool')->prompt('Search', provider: 'gemini');
 
     expect(geminiTool(sentRequest()->data(), 'aliased_tool'))->not->toBeNull();
 });
@@ -115,7 +115,7 @@ test('tool without a name() method falls back to class basename', function (): v
         'generativelanguage.googleapis.com/*' => $this->fakeTextResponse('ok'),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt('Generate', provider: 'gemini');
+    new ToolUsingAgent(fixed: true)->prompt('Generate', provider: 'gemini');
 
     expect(geminiTool(sentRequest()->data(), 'FixedNumberGenerator'))->not->toBeNull();
 });

@@ -9,7 +9,7 @@ test('prompt reads thought steps off the response', function (): void {
         $this->modelOutput('Hello'),
     ])]);
 
-    expect((new AssistantAgent())->prompt('Hi', provider: 'gemini')->reasoning)->toBe('Let me think...');
+    expect(new AssistantAgent()->prompt('Hi', provider: 'gemini')->reasoning)->toBe('Let me think...');
 });
 
 test('prompt separates thought runs interrupted by an answer with a blank line', function (): void {
@@ -20,7 +20,7 @@ test('prompt separates thought runs interrupted by an answer with a blank line',
         $this->modelOutput('Rest of the answer.'),
     ])]);
 
-    $response = (new AssistantAgent())->prompt('Hi', provider: 'gemini');
+    $response = new AssistantAgent()->prompt('Hi', provider: 'gemini');
 
     expect($response->reasoning)->toBe("First.\n\nSecond.")
         ->and($response->text)->toBe('Partial answer. Rest of the answer.');

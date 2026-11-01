@@ -14,7 +14,7 @@ test('cohere text responses expose the raw http response', function (): void {
 
     aiHttpFake(['*' => $this->fakeTextResponse('Hello there')]);
 
-    $response = (new AssistantAgent())->prompt('Hi', provider: 'cohere');
+    $response = new AssistantAgent()->prompt('Hi', provider: 'cohere');
 
     expect($response->raw)->toBeInstanceOf(Response::class)
         ->and(Hash::get($response->raw->getJson() ?? [], 'id'))->toBe('08067b1d-d35b-427c-a287-d913f35bd6ca');

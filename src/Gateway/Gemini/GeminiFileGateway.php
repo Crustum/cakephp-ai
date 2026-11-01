@@ -53,10 +53,10 @@ class GeminiFileGateway implements FileGateway
 
         $data = $response->getJson() ?? [];
 
-        return (new FileResponse(
+        return new FileResponse(
             id: $data['name'],
             mimeType: $data['mimeType'],
-        ))->withRawResponse($response);
+        )->withRawResponse($response);
     }
 
     /**
@@ -88,7 +88,7 @@ class GeminiFileGateway implements FileGateway
 
         $data = $response->getJson() ?? [];
 
-        return (new StoredFileResponse($data['file']['name']))->withRawResponse($response);
+        return new StoredFileResponse($data['file']['name'])->withRawResponse($response);
     }
 
     /**

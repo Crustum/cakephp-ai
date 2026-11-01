@@ -140,7 +140,7 @@ test('web search tool forwards openai provider options into the tool payload', f
     ]);
 
     agent(tools: [
-        (new WebSearch())->withProviderOptions([
+        new WebSearch()->withProviderOptions([
             'external_web_access' => false,
             'search_context_size' => 'high',
         ]),
@@ -161,7 +161,7 @@ test('web search tool ignores provider options keyed to another provider', funct
     ]);
 
     agent(tools: [
-        (new WebSearch())->withProviderOptions(fn(Lab|string $provider): array => $provider === Lab::Anthropic
+        new WebSearch()->withProviderOptions(fn(Lab|string $provider): array => $provider === Lab::Anthropic
             ? ['external_web_access' => false]
             : []),
     ])->prompt('Search', provider: 'openai');
@@ -179,7 +179,7 @@ test('web search tool sends allowed_domains filter', function (): void {
         '*' => fakeOpenAiResponse('result'),
     ]);
 
-    agent(tools: [(new WebSearch())->allow(['example.com', 'docs.example.com'])])
+    agent(tools: [new WebSearch()->allow(['example.com', 'docs.example.com'])])
         ->prompt('Search', provider: 'openai');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
@@ -196,7 +196,7 @@ test('web search tool sends blocked_domains via provider options', function (): 
     ]);
 
     agent(tools: [
-        (new WebSearch())->withProviderOptions([
+        new WebSearch()->withProviderOptions([
             'filters' => ['blocked_domains' => ['spam.com', 'ads.example.com']],
         ]),
     ])->prompt('Search', provider: 'openai');
@@ -215,7 +215,7 @@ test('web search tool merges allow() with blocked_domains provider option', func
     ]);
 
     agent(tools: [
-        (new WebSearch())
+        new WebSearch()
             ->allow(['good.com'])
             ->withProviderOptions(['filters' => ['blocked_domains' => ['bad.com']]]),
     ])->prompt('Search', provider: 'openai');
@@ -249,7 +249,7 @@ test('web search tool sends user_location when location is set', function (): vo
         '*' => fakeOpenAiResponse('result'),
     ]);
 
-    agent(tools: [(new WebSearch())->location(city: 'Warsaw', country: 'PL')])
+    agent(tools: [new WebSearch()->location(city: 'Warsaw', country: 'PL')])
         ->prompt('Search', provider: 'openai');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
@@ -298,7 +298,7 @@ test('code execution tool provider options may override the container', function
     ]);
 
     agent(tools: [
-        (new CodeExecution())->withProviderOptions([
+        new CodeExecution()->withProviderOptions([
             'container' => ['type' => 'auto', 'file_ids' => ['file_123']],
         ]),
     ])->prompt('Run some code', provider: 'openai');

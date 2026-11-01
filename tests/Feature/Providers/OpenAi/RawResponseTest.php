@@ -31,7 +31,7 @@ test('openai text responses expose the raw http response', function (): void {
         ]),
     ]);
 
-    $response = (new AssistantAgent())->prompt(
+    $response = new AssistantAgent()->prompt(
         'Hi',
         provider: 'openai',
     );

@@ -77,7 +77,7 @@ test('ai jobs route to the ai queue, never default', function (): void {
     aiFakeQueue();
     AssistantAgent::fake(['Hello']);
 
-    (new AssistantAgent())->queue('Hello');
+    new AssistantAgent()->queue('Hello');
 
     expect(TestQueueClient::getQueuedJobsByQueue('ai'))->not->toBeEmpty()
         ->and(TestQueueClient::getQueuedJobsByQueue('default'))->toBeEmpty()

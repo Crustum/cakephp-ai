@@ -20,7 +20,7 @@ test('provider options are included in groq request body', function (): void {
         '*' => fakeGroqResponse('Hello'),
     ]);
 
-    (new ProviderOptionsAgent())->prompt('Hello', provider: 'groq');
+    new ProviderOptionsAgent()->prompt('Hello', provider: 'groq');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -54,7 +54,7 @@ test('provider options are persisted in tool call follow up requests', function 
         ]),
     ]);
 
-    (new ProviderOptionsWithToolsAgent())->prompt('Give me a number', provider: 'groq');
+    new ProviderOptionsWithToolsAgent()->prompt('Give me a number', provider: 'groq');
 
     $requests = aiHttpRecorded(fn(AiHttpRequest $r): true => true);
 

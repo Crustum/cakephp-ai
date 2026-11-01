@@ -72,9 +72,9 @@ abstract class Video extends File
         $stream = $file->getStream();
         $stream->rewind();
 
-        return (new Base64Video(
+        return new Base64Video(
             base64_encode($stream->getContents()),
             $mimeType ?? $file->getClientMediaType(),
-        ))->as($file->getClientFilename());
+        )->as($file->getClientFilename());
     }
 }

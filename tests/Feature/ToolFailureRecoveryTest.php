@@ -33,7 +33,7 @@ test('a throwing tool returns a failed result to the model', function (): void {
         'The tool could not run.',
     ]);
 
-    $response = (new ThrowingToolAgent())->prompt('Generate');
+    $response = new ThrowingToolAgent()->prompt('Generate');
 
     expect($response->text)->toBe('The tool could not run.')
         ->and($response->toolResults)->toHaveCount(1)
@@ -48,7 +48,7 @@ test('a throwing tool streams a failed result', function (): void {
         'The tool could not run.',
     ]);
 
-    $events = iterator_to_array((new ThrowingToolAgent())->stream('Generate'), false);
+    $events = iterator_to_array(new ThrowingToolAgent()->stream('Generate'), false);
 
     $toolResults = array_values(array_filter($events, fn($event): bool => $event instanceof ToolResult));
 
@@ -72,7 +72,7 @@ test('an exception from a tool event listener still fails the run', function ():
             'Never reached.',
         ]);
 
-        expect(fn(): mixed => (new ThrowingToolAgent())->prompt('Generate'))
+        expect(fn(): mixed => new ThrowingToolAgent()->prompt('Generate'))
             ->toThrow(RuntimeException::class, 'Listener failed.');
 
         expect(toolFailureLogs())->toBeEmpty();
@@ -94,7 +94,7 @@ test('a tool failed listener that rethrows fails the run with the tool exception
             'Never reached.',
         ]);
 
-        expect(fn(): mixed => (new ThrowingToolAgent())->prompt('Generate'))
+        expect(fn(): mixed => new ThrowingToolAgent()->prompt('Generate'))
             ->toThrow(fn(Exception $exception): bool => !$exception instanceof ToolExecutionException
                 && $exception->getMessage() === 'Forced to throw exception.');
 

@@ -76,7 +76,7 @@ test('it translates mcp input schemas to crustum tool schemas', function (): voi
         'required' => ['query', 'filters'],
     ]));
 
-    $schema = (new ObjectSchema($tool->schema(new JsonSchemaTypeFactory())))->toSchema();
+    $schema = new ObjectSchema($tool->schema(new JsonSchemaTypeFactory()))->toSchema();
 
     expect($schema)->toMatchArray([
         'required' => ['query', 'filters'],
@@ -139,7 +139,7 @@ test('it resolves $ref against $defs and merges sibling keys', function (): void
         ],
     ]));
 
-    $schema = (new ObjectSchema($tool->schema(new JsonSchemaTypeFactory())))->toSchema();
+    $schema = new ObjectSchema($tool->schema(new JsonSchemaTypeFactory()))->toSchema();
 
     expect($schema['properties']['address'])->toMatchArray([
         'type' => 'object',
@@ -161,7 +161,7 @@ test('it drops an unresolvable $ref instead of failing the whole tool', function
         'required' => ['name'],
     ]));
 
-    $schema = (new ObjectSchema($tool->schema(new JsonSchemaTypeFactory())))->toSchema();
+    $schema = new ObjectSchema($tool->schema(new JsonSchemaTypeFactory()))->toSchema();
 
     expect($schema['properties'])->toHaveKeys(['address', 'name'])
         ->and($schema['properties']['address'])->toMatchArray([
@@ -183,7 +183,7 @@ test('it keeps the properties of a nullable object root', function (): void {
         ],
     ]));
 
-    $schema = (new ObjectSchema($tool->schema(new JsonSchemaTypeFactory())))->toSchema();
+    $schema = new ObjectSchema($tool->schema(new JsonSchemaTypeFactory()))->toSchema();
 
     expect($schema['properties'])->toHaveKey('query')
         ->and($schema['properties']['query'])->toMatchArray(['type' => 'string']);
@@ -226,7 +226,7 @@ test('it marks fields nullable when anyOf or oneOf lists null after the typed br
         ],
     ]));
 
-    $schema = (new ObjectSchema($tool->schema(new JsonSchemaTypeFactory())))->toSchema();
+    $schema = new ObjectSchema($tool->schema(new JsonSchemaTypeFactory()))->toSchema();
 
     expect($schema['properties']['nickname'])->toMatchArray([
         'type' => ['string', 'null'],

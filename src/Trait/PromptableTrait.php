@@ -591,7 +591,7 @@ trait PromptableTrait
             if (method_exists($this, 'provider')) {
                 $provider = $this->provider();
             } else {
-                $attributes = (new ReflectionClass($this))->getAttributes(ProviderAttribute::class);
+                $attributes = new ReflectionClass($this)->getAttributes(ProviderAttribute::class);
 
                 $provider = $attributes === [] ? null : $attributes[0]->newInstance()->value;
             }
@@ -601,7 +601,7 @@ trait PromptableTrait
             if (method_exists($this, 'model')) {
                 $model = $this->model();
             } else {
-                $attributes = (new ReflectionClass($this))->getAttributes(ModelAttribute::class);
+                $attributes = new ReflectionClass($this)->getAttributes(ModelAttribute::class);
 
                 $model = $attributes === [] ? null : $attributes[0]->newInstance()->value;
             }
@@ -653,7 +653,7 @@ trait PromptableTrait
             return $this->timeout();
         }
 
-        $attributes = (new ReflectionClass($this))->getAttributes(TimeoutAttribute::class);
+        $attributes = new ReflectionClass($this)->getAttributes(TimeoutAttribute::class);
 
         if ($attributes !== []) {
             return $attributes[0]->newInstance()->value;

@@ -32,7 +32,7 @@ abstract class AiEvent extends Event
      */
     public static function eventName(): string
     {
-        $shortName = (new ReflectionClass(static::class))->getShortName();
+        $shortName = new ReflectionClass(static::class)->getShortName();
 
         return 'Ai.' . lcfirst($shortName);
     }

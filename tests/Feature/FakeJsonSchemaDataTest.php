@@ -7,7 +7,7 @@ use Crustum\JsonSchema\Types\ObjectType;
 test('structured data can be faked', function (): void {
     $schema = new JsonSchemaTypeFactory();
 
-    $response = generate_fake_data_for_json_schema_type((new ObjectType([
+    $response = generate_fake_data_for_json_schema_type(new ObjectType([
         'name' => $schema->string()->required(),
         'age' => $schema->integer()->required()->min(1)->max(120),
         'address' => $schema->object([
@@ -19,7 +19,7 @@ test('structured data can be faked', function (): void {
             $schema->string()->required(),
         ),
         'active' => $schema->boolean(),
-    ]))->withoutAdditionalProperties());
+    ])->withoutAdditionalProperties());
 
     expect($response['name'])->toBeString()
         ->and($response['age'])->toBeNumeric()

@@ -12,7 +12,7 @@ test('prompts use an on-demand provider passed on its own', function (): void {
         'tenant.example.com/*' => $this->fakeTextResponse(),
     ]);
 
-    (new AssistantAgent())->prompt('Hi', provider: Ai::manager()->build([
+    new AssistantAgent()->prompt('Hi', provider: Ai::manager()->build([
         'driver' => 'anthropic',
         'key' => 'tenant-key',
         'url' => 'https://tenant.example.com/v1',
@@ -29,7 +29,7 @@ test('prompts fail over between on-demand providers', function (): void {
         'backup.example.com/*' => $this->fakeTextResponse(),
     ]);
 
-    (new AssistantAgent())->prompt('Hi', provider: [
+    new AssistantAgent()->prompt('Hi', provider: [
         Ai::manager()->build(['driver' => 'anthropic', 'key' => 'primary-key', 'url' => 'https://primary.example.com/v1']),
         Ai::manager()->build(['driver' => 'anthropic', 'key' => 'backup-key', 'url' => 'https://backup.example.com/v1']),
     ]);
@@ -50,7 +50,7 @@ test('an agent provider method rebuilds its on-demand provider on the queue work
     Ai::manager()->flushState();
     Ai::manager()->clearInstances();
 
-    (new InvokeAgentJob())->run($payload);
+    new InvokeAgentJob()->run($payload);
 
     aiAssertHttpSent(fn($request): bool => $request->header('x-api-key') === ['tenant-key']);
 });
@@ -66,7 +66,7 @@ test('a queued prompt fails clearly when its on-demand provider was built at the
     Ai::manager()->flushState();
     Ai::manager()->clearInstances();
 
-    (new AssistantAgent())->prompt('Hi', provider: $provider);
+    new AssistantAgent()->prompt('Hi', provider: $provider);
 })->throws(InvalidArgumentException::class, 'was not built in this process');
 
 test('a queued prompt rebuilds an on-demand provider built at the call site', function (): void {
@@ -83,7 +83,7 @@ test('a queued prompt rebuilds an on-demand provider built at the call site', fu
     Ai::manager()->flushState();
     Ai::manager()->clearInstances();
 
-    (new InvokeAgentJob())->run($payload);
+    new InvokeAgentJob()->run($payload);
 
     aiAssertHttpSent(fn($request): bool => $request->url() === 'https://tenant.example.com/v1/messages'
         && $request->header('x-api-key') === ['tenant-key']);

@@ -73,13 +73,13 @@ class JinaGateway implements EmbeddingGateway, RerankingGateway
 
         $data = $response->getJson() ?? [];
 
-        $embeddings = (new Collection($data['data'] ?? []))->extract('embedding')->toList();
+        $embeddings = new Collection($data['data'] ?? [])->extract('embedding')->toList();
 
-        return (new EmbeddingsResponse(
+        return new EmbeddingsResponse(
             $embeddings,
             new Usage($data['usage']['total_tokens'] ?? 0),
             new Meta($provider->name(), $model),
-        ))->withRawResponse($response);
+        )->withRawResponse($response);
     }
 
     /**
@@ -115,17 +115,17 @@ class JinaGateway implements EmbeddingGateway, RerankingGateway
 
         $data = $response->getJson() ?? [];
 
-        $results = (new Collection($data['results'] ?? []))->map(fn(array $result): RankedDocument => new RankedDocument(
+        $results = new Collection($data['results'] ?? [])->map(fn(array $result): RankedDocument => new RankedDocument(
             index: $result['index'],
             document: $documents[$result['index']],
             score: $result['relevance_score'],
         ))->toList();
 
-        return (new RerankingResponse(
+        return new RerankingResponse(
             $results,
             new RerankingUsage($data['usage']['total_tokens'] ?? 0),
             new Meta($provider->name(), $model),
-        ))->withRawResponse($response);
+        )->withRawResponse($response);
     }
 
     /**

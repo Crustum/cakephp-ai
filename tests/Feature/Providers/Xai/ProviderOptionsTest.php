@@ -21,7 +21,7 @@ test('provider options are included in xai request body', function (): void {
         '*' => fakeXaiProviderOptionsResponse('Hello'),
     ]);
 
-    (new ProviderOptionsAgent())->prompt('Hello', provider: 'xai');
+    new ProviderOptionsAgent()->prompt('Hello', provider: 'xai');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -54,7 +54,7 @@ test('provider options are persisted in tool call follow up requests', function 
         ]),
     ]);
 
-    (new ProviderOptionsWithToolsAgent())->prompt('Give me a number', provider: 'xai');
+    new ProviderOptionsWithToolsAgent()->prompt('Give me a number', provider: 'xai');
 
     $requests = aiHttpRecorded(fn(AiHttpRequest $r): true => true);
 

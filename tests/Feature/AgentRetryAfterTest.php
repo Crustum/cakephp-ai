@@ -15,7 +15,7 @@ test('a rate limited provider is retried after its Retry-After delay before fail
         ]),
     ]);
 
-    $response = (new AssistantAgent())->prompt('Hi', provider: ['primary', 'backup']);
+    $response = new AssistantAgent()->prompt('Hi', provider: ['primary', 'backup']);
 
     expect($response->text)->toBe('Hello after waiting.')
         ->and($response->meta->provider)->toBe('primary');

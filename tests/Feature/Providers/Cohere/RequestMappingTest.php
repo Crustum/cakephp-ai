@@ -44,7 +44,7 @@ test('default text model is used when none is given', function (): void {
 test('system instructions are sent as system message', function (): void {
     aiHttpFake(['*' => $this->fakeTextResponse('Hello')]);
 
-    (new AssistantAgent())->prompt('Hello', provider: 'cohere');
+    new AssistantAgent()->prompt('Hello', provider: 'cohere');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $systemMsg = collect(json_decode($request->body(), true)['messages'])->filter(fn($m): bool => ($m['role'] ?? null) === 'system')->first();
@@ -57,7 +57,7 @@ test('system instructions are sent as system message', function (): void {
 test('generation options are mapped when set via attributes', function (): void {
     aiHttpFake(['*' => $this->fakeTextResponse('Hello')]);
 
-    (new AttributeAgent())->prompt('Hello', provider: 'cohere');
+    new AttributeAgent()->prompt('Hello', provider: 'cohere');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -113,7 +113,7 @@ test('request without tools excludes tool fields', function (): void {
 test('required tool choice is sent in uppercase', function (): void {
     aiHttpFake(['*' => $this->fakeTextResponse('42')]);
 
-    (new ToolChoiceAgent('required'))->prompt('Give me a number', provider: 'cohere');
+    new ToolChoiceAgent('required')->prompt('Give me a number', provider: 'cohere');
 
     aiAssertHttpSent(fn(AiHttpRequest $request): bool => json_decode($request->body(), true)['tool_choice'] === 'REQUIRED');
 });
@@ -121,7 +121,7 @@ test('required tool choice is sent in uppercase', function (): void {
 test('required tool choice can be set via attribute', function (): void {
     aiHttpFake(['*' => $this->fakeTextResponse('42')]);
 
-    (new AttributeToolChoiceAgent())->prompt('Give me a number', provider: 'cohere');
+    new AttributeToolChoiceAgent()->prompt('Give me a number', provider: 'cohere');
 
     aiAssertHttpSent(fn(AiHttpRequest $request): bool => json_decode($request->body(), true)['tool_choice'] === 'REQUIRED');
 });
@@ -129,7 +129,7 @@ test('required tool choice can be set via attribute', function (): void {
 test('none tool choice is sent in uppercase', function (): void {
     aiHttpFake(['*' => $this->fakeTextResponse('Sure')]);
 
-    (new ToolChoiceAgent('none'))->prompt('Just talk', provider: 'cohere');
+    new ToolChoiceAgent('none')->prompt('Just talk', provider: 'cohere');
 
     aiAssertHttpSent(fn(AiHttpRequest $request): bool => json_decode($request->body(), true)['tool_choice'] === 'NONE');
 });
@@ -137,7 +137,7 @@ test('none tool choice is sent in uppercase', function (): void {
 test('named tool choice only offers that tool and requires a call', function (): void {
     aiHttpFake(['*' => $this->fakeTextResponse('42')]);
 
-    (new ToolChoiceAgent(['tool' => 'custom_named_tool']))->prompt('Give me a number', provider: 'cohere');
+    new ToolChoiceAgent(['tool' => 'custom_named_tool'])->prompt('Give me a number', provider: 'cohere');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -151,13 +151,13 @@ test('named tool choice only offers that tool and requires a call', function ():
 test('named tool choice for an unknown tool throws', function (): void {
     aiHttpFake();
 
-    (new ToolChoiceAgent(['tool' => 'missing_tool']))->prompt('Give me a number', provider: 'cohere');
+    new ToolChoiceAgent(['tool' => 'missing_tool'])->prompt('Give me a number', provider: 'cohere');
 })->throws(InvalidArgumentException::class, 'Tool choice [missing_tool] does not match any of the available tools.');
 
 test('structured output sends a json object response format', function (): void {
     aiHttpFake(['*' => $this->fakeTextResponse('{"symbol":"Au"}')]);
 
-    (new StructuredAgent())->prompt('What is the symbol for Gold?', provider: 'cohere');
+    new StructuredAgent()->prompt('What is the symbol for Gold?', provider: 'cohere');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $format = Hash::get(json_decode($request->body(), true), 'response_format');
@@ -258,7 +258,7 @@ test('finish reasons are mapped', function (string $cohereReason, FinishReason $
 test('structured response is correctly parsed', function (): void {
     aiHttpFake(['*' => $this->fakeTextResponse('{"symbol":"Au"}')]);
 
-    $response = (new StructuredAgent())->prompt('What is the symbol for Gold?', provider: 'cohere');
+    $response = new StructuredAgent()->prompt('What is the symbol for Gold?', provider: 'cohere');
 
     expect($response->structured['symbol'])->toBe('Au');
 });

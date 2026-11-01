@@ -38,9 +38,9 @@ test('prompt joins reasoning blocks exactly as a stream of the same reasoning do
         ]),
     ]);
 
-    $prompted = (new OpenAiAgent())->prompt('Hello');
+    $prompted = new OpenAiAgent()->prompt('Hello');
 
-    $streamed = (new OpenAiAgent())->stream('Hello');
+    $streamed = new OpenAiAgent()->stream('Hello');
     iterator_to_array($streamed);
 
     expect($prompted->reasoning)->toBe("Let me think...\n\nNow I am sure.")
@@ -69,9 +69,9 @@ test('prompt reads raw reasoning text exactly as a stream of the same reasoning 
         ]),
     ]);
 
-    $prompted = (new OpenAiAgent())->prompt('Hello');
+    $prompted = new OpenAiAgent()->prompt('Hello');
 
-    $streamed = (new OpenAiAgent())->stream('Hello');
+    $streamed = new OpenAiAgent()->stream('Hello');
     iterator_to_array($streamed);
 
     expect($prompted->reasoning)->toBe('Raw thoughts.')
@@ -85,7 +85,7 @@ test('a summary and the raw reasoning of one item stay separate blocks', functio
         ], 'Answer'),
     ]);
 
-    expect((new OpenAiAgent())->prompt('Hello')->reasoning)->toBe("I weighed the options.\n\nRaw thoughts.");
+    expect(new OpenAiAgent()->prompt('Hello')->reasoning)->toBe("I weighed the options.\n\nRaw thoughts.");
 });
 
 test('reasoning is joined across every step of a tool calling turn', function (): void {
@@ -96,7 +96,7 @@ test('reasoning is joined across every step of a tool calling turn', function ()
         ]),
     ]);
 
-    $response = (new ToolUsingAgent(fixed: true))->prompt('Generate a number', provider: 'openai');
+    $response = new ToolUsingAgent(fixed: true)->prompt('Generate a number', provider: 'openai');
 
     expect($response->reasoning)->toBe("I need a number.\n\nThe tool answered.")
         ->and($response->steps->map(fn($step) => $step->reasoning)->toList())->toBe(['I need a number.', 'The tool answered.']);
@@ -110,7 +110,7 @@ test('a structured response carries the reasoning that produced it', function ()
         ),
     ]);
 
-    $response = (new StructuredAgent())->prompt('Symbol for gold?', provider: 'openai');
+    $response = new StructuredAgent()->prompt('Symbol for gold?', provider: 'openai');
 
     expect($response->reasoning)->toBe('Gold is Au.')
         ->and($response->structured)->toBe(['symbol' => 'Au']);
@@ -139,7 +139,7 @@ test('a response paused on a tool approval carries the reasoning so far', functi
         ]),
     ]);
 
-    $paused = (new RememberingApprovableAgent())
+    $paused = new RememberingApprovableAgent()
         ->forUser((object)['id' => '00000000-0000-0000-0000-000000000001'])
         ->prompt('Generate a number', provider: 'openai');
 

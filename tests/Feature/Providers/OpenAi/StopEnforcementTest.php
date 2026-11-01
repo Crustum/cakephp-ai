@@ -23,7 +23,7 @@ test('an immediate stop aborts the stream before any provider call', function ()
         ),
     ]);
 
-    $response = (new AssistantAgent())->stream('Hello', provider: 'openai', stopCheck: fn(): bool => true);
+    $response = new AssistantAgent()->stream('Hello', provider: 'openai', stopCheck: fn(): bool => true);
 
     $events = [];
 
@@ -55,7 +55,7 @@ test('a quiet stop predicate streams to completion without a stopped flag', func
         ),
     ]);
 
-    $response = (new AssistantAgent())->stream('Hello', provider: 'openai', stopCheck: fn(): bool => false);
+    $response = new AssistantAgent()->stream('Hello', provider: 'openai', stopCheck: fn(): bool => false);
 
     $events = iterator_to_array($response);
 

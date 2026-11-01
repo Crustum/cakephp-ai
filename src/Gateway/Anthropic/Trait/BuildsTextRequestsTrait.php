@@ -59,7 +59,7 @@ trait BuildsTextRequestsTrait
                 'format' => [
                     'type' => 'json_schema',
                     'schema' => AnthropicSchemaSanitizer::sanitize(
-                        (new ObjectSchema($schema))->toSchema(),
+                        new ObjectSchema($schema)->toSchema(),
                     ),
                 ],
             ];
@@ -271,7 +271,7 @@ trait BuildsTextRequestsTrait
      */
     protected function buildStructuredOutputTool(array $schema): array
     {
-        $schemaArray = (new ObjectSchema($schema))->toSchema();
+        $schemaArray = new ObjectSchema($schema)->toSchema();
 
         return [
             'name' => 'output_structured_data',

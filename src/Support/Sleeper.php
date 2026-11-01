@@ -102,7 +102,7 @@ class Sleeper
 
         $microseconds = (int)round(($target - (float)Chronos::now()->format('U.u')) * 1_000_000);
 
-        return (new PendingSleep(max(0, $microseconds)))->microseconds();
+        return new PendingSleep(max(0, $microseconds))->microseconds();
     }
 
     /**

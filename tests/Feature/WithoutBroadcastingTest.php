@@ -56,7 +56,7 @@ test('broadcast withholds listed events from the channel but assembles the full 
 
     $received = null;
 
-    (new NonBroadcastingTextAgent())
+    new NonBroadcastingTextAgent()
         ->broadcastNow('Say hello', new Channel('test-channel'))
         ->then(function ($response) use (&$received): void {
             $received = $response;
@@ -72,7 +72,7 @@ test('broadcast withholds listed events from the channel but assembles the full 
 test('broadcast agent withholds listed events from the channel but resolves the full response', function (): void {
     NonBroadcastingTextAgent::fake(['Hello world']);
 
-    (new BroadcastAgentJob())->run(BroadcastAgentJob::payload(
+    new BroadcastAgentJob()->run(BroadcastAgentJob::payload(
         agent: new NonBroadcastingTextAgent(),
         prompt: 'Say hello',
         channels: new Channel('test-channel'),

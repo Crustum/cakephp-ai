@@ -87,7 +87,7 @@ test('can fake reranking with custom response', function (): void {
 });
 
 test('can fake reranking with closure', function (): void {
-    Reranking::fake(fn(RerankingPrompt $prompt): array => (new Collection($prompt->documents))->map(fn($doc, $index): RankedDocument => new RankedDocument(
+    Reranking::fake(fn(RerankingPrompt $prompt): array => new Collection($prompt->documents)->map(fn($doc, $index): RankedDocument => new RankedDocument(
         index: $index,
         document: $doc,
         score: 1.0 - ($index * 0.1),

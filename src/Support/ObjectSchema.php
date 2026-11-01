@@ -26,7 +26,7 @@ class ObjectSchema extends Schema
         bool $strict = false,
     ) {
         parent::__construct(
-            schema: (new ObjectType($schema))->withoutAdditionalProperties(),
+            schema: new ObjectType($schema)->withoutAdditionalProperties(),
             name: $name,
             strict: $strict,
         );

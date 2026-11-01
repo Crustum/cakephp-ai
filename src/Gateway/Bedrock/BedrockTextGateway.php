@@ -339,12 +339,12 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
         $timestamp = time();
         $totalUsage = new TextUsage();
 
-        yield (new StreamStart(
+        yield new StreamStart(
             Text::uuid(),
             $provider->name(),
             $model,
             $timestamp,
-        ))->withInvocationId($invocationId);
+        )->withInvocationId($invocationId);
 
         $assistantText = '';
         $pendingToolCalls = [];
@@ -369,11 +369,11 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
 
             $textId = Text::uuid();
 
-            return (new TextStart(
+            return new TextStart(
                 Text::uuid(),
                 $textId,
                 $timestamp,
-            ))->withInvocationId($invocationId);
+            )->withInvocationId($invocationId);
         };
 
         $emitReasoningStart = function () use (&$reasoningId, $invocationId, $timestamp): ?StreamEvent {
@@ -383,11 +383,11 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
 
             $reasoningId = Text::uuid();
 
-            return (new ReasoningStart(
+            return new ReasoningStart(
                 Text::uuid(),
                 $reasoningId,
                 $timestamp,
-            ))->withInvocationId($invocationId);
+            )->withInvocationId($invocationId);
         };
 
         foreach ($stream as $event) {
@@ -424,12 +424,12 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
                         $assistantText .= $delta['text'];
                         $currentText .= $delta['text'];
 
-                        yield (new TextDelta(
+                        yield new TextDelta(
                             Text::uuid(),
                             $textId,
                             $delta['text'],
                             $timestamp,
-                        ))->withInvocationId($invocationId);
+                        )->withInvocationId($invocationId);
                     }
                 } elseif (isset($delta['reasoningContent']['text']) && $delta['reasoningContent']['text'] !== '') {
                     $currentBlockType = 'reasoning';
@@ -443,12 +443,12 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
 
                     $currentReasoningText .= $delta['reasoningContent']['text'];
 
-                    yield (new ReasoningDelta(
+                    yield new ReasoningDelta(
                         Text::uuid(),
                         $reasoningId,
                         $delta['reasoningContent']['text'],
                         $timestamp,
-                    ))->withInvocationId($invocationId);
+                    )->withInvocationId($invocationId);
                 } elseif (isset($delta['reasoningContent']['signature']) && $delta['reasoningContent']['signature'] !== '') {
                     $currentBlockType = 'reasoning';
                     $hasReasoningBlocks = true;
@@ -502,11 +502,11 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
                         ];
                     }
 
-                    yield (new ReasoningEnd(
+                    yield new ReasoningEnd(
                         Text::uuid(),
                         $reasoningId,
                         $timestamp,
-                    ))->withInvocationId($invocationId);
+                    )->withInvocationId($invocationId);
 
                     $currentReasoningText = '';
                     $currentReasoningSignature = '';
@@ -516,11 +516,11 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
                     $responseContent[$index] = ['text' => $currentText];
 
                     if ($textId !== '') {
-                        yield (new TextEnd(
+                        yield new TextEnd(
                             Text::uuid(),
                             $textId,
                             $timestamp,
-                        ))->withInvocationId($invocationId);
+                        )->withInvocationId($invocationId);
                     }
 
                     $currentText = '';
@@ -542,11 +542,11 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
                             ],
                         ];
 
-                        yield (new ToolCallEvent(
+                        yield new ToolCallEvent(
                             Text::uuid(),
                             $toolCall,
                             $timestamp,
-                        ))->withInvocationId($invocationId);
+                        )->withInvocationId($invocationId);
                     }
 
                     unset($pendingToolCalls[$index]);
@@ -569,12 +569,12 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
         }
 
         if ($structuredOutput !== null) {
-            yield (new TextDelta(
+            yield new TextDelta(
                 Text::uuid(),
                 $messageId,
                 $structuredOutput,
                 $timestamp,
-            ))->withInvocationId($invocationId);
+            )->withInvocationId($invocationId);
         }
 
         $finishReason = $this->extractFinishReason(['stopReason' => $stopReason]);
@@ -955,7 +955,7 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
      */
     protected function jsonInstruction(array $schema): string
     {
-        return "JSON schema:\n" . json_encode((new ObjectSchema($schema))->toArray())
+        return "JSON schema:\n" . json_encode(new ObjectSchema($schema)->toArray())
             . "\n\nYou must answer with only a JSON object that matches the JSON schema above. Do not wrap it in markdown fences or include any other text.";
     }
 
@@ -974,7 +974,7 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
                     'name' => self::STRUCTURED_OUTPUT_TOOL,
                     'description' => 'Return the response as a structured JSON object matching the provided schema.',
                     'inputSchema' => [
-                        'json' => (new ObjectSchema($schema))->toArray(),
+                        'json' => new ObjectSchema($schema)->toArray(),
                     ],
                 ],
             ],
@@ -1018,7 +1018,7 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
      */
     protected function formatMessages(array $messages): array
     {
-        return (new Collection($messages))->map(fn(AssistantMessage|ToolResultMessage|UserMessage|Message|array $message): array => match (true) {
+        return new Collection($messages)->map(fn(AssistantMessage|ToolResultMessage|UserMessage|Message|array $message): array => match (true) {
             $message instanceof AssistantMessage => $this->formatAssistantMessage($message),
             $message instanceof ToolResultMessage => $this->formatToolResultMessage($message),
             $message instanceof UserMessage => $this->formatUserMessage($message),
@@ -1138,14 +1138,14 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
      */
     protected function formatTools(array $tools): array
     {
-        return (new Collection($tools))
+        return new Collection($tools)
             ->filter(fn($tool): bool => $tool instanceof Tool)
             ->map(fn(Tool $tool): array => [
                 'toolSpec' => [
                     'name' => ToolNameResolver::resolve($tool),
                     'description' => (string)$tool->description(),
                     'inputSchema' => [
-                        'json' => (new ObjectSchema($tool->schema(new JsonSchemaTypeFactory())))->toArray(),
+                        'json' => new ObjectSchema($tool->schema(new JsonSchemaTypeFactory()))->toArray(),
                     ],
                 ],
             ])

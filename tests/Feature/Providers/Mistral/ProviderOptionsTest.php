@@ -18,7 +18,7 @@ beforeEach(function (): void {
 test('provider options are included in mistral request body', function (): void {
     aiHttpFake(['*' => $this->fakeTextResponse('Hello')]);
 
-    (new ProviderOptionsAgent())->prompt('Hello', provider: 'mistral');
+    new ProviderOptionsAgent()->prompt('Hello', provider: 'mistral');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -49,7 +49,7 @@ test('provider options are persisted in tool call follow up requests', function 
         ]),
     ]);
 
-    (new ProviderOptionsWithToolsAgent())->prompt('Give me a number', provider: 'mistral');
+    new ProviderOptionsWithToolsAgent()->prompt('Give me a number', provider: 'mistral');
 
     $requests = aiHttpRecorded(fn(AiHttpRequest $r): true => true);
 

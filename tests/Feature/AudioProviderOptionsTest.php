@@ -84,7 +84,7 @@ test('closure provider options survive queue serialization round-trip', function
     $payload = GenerateAudioJob::payload($pending, 'openai', 'gpt-4o-mini-tts');
     $payload = json_decode(json_encode($payload), true);
 
-    (new GenerateAudioJob())->run($payload);
+    new GenerateAudioJob()->run($payload);
 
     aiAssertHttpSent(fn(AiHttpRequest $request): bool => json_decode($request->body(), true)['speed'] === 0.8);
 });

@@ -85,7 +85,7 @@ test('does not leak the strategy parameter onto the tool search entry', function
 });
 
 test('forwards provider options onto the tool search entry', function (): void {
-    $search = (new ToolSearch(tools: [new DeferredTool()]))
+    $search = new ToolSearch(tools: [new DeferredTool()])
         ->withProviderOptions(['cache_control' => ['type' => 'ephemeral']]);
 
     $mapped = anthropicToolSearchMapper()->map([new NonStrictTool(), $search], anthropicToolSearchProvider());

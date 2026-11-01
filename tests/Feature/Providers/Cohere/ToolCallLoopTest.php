@@ -22,7 +22,7 @@ test('tool calls trigger follow up request', function (): void {
         ]),
     ]);
 
-    $response = (new ToolUsingAgent(fixed: true))->prompt('Generate a random number', provider: 'cohere');
+    $response = new ToolUsingAgent(fixed: true)->prompt('Generate a random number', provider: 'cohere');
 
     expect(aiHttpRecorded())->toHaveCount(2)
         ->and($response->text)->toBe('The random number generated is 72019.')
@@ -40,7 +40,7 @@ test('tool call arguments are decoded', function (): void {
         ]),
     ]);
 
-    $response = (new ToolUsingAgent())->prompt('Generate a random number', provider: 'cohere');
+    $response = new ToolUsingAgent()->prompt('Generate a random number', provider: 'cohere');
 
     expect($response->toolCalls->first()->arguments)->toBe(['min' => 1, 'max' => 10]);
 });
@@ -53,7 +53,7 @@ test('empty tool call arguments decode to an empty array', function (): void {
         ]),
     ]);
 
-    $response = (new ToolUsingAgent(fixed: true))->prompt('Generate a random number', provider: 'cohere');
+    $response = new ToolUsingAgent(fixed: true)->prompt('Generate a random number', provider: 'cohere');
 
     expect($response->toolCalls->first()->arguments)->toBe([]);
 });
@@ -66,7 +66,7 @@ test('multi step tool loop accumulates usage', function (): void {
         ]),
     ]);
 
-    $response = (new MultiStepToolAgent())->prompt('Generate a number', provider: 'cohere');
+    $response = new MultiStepToolAgent()->prompt('Generate a number', provider: 'cohere');
 
     expect($response->steps)->toHaveCount(2)
         ->and($response->usage->inputTokens)->toBe(1439 + 557)
@@ -76,5 +76,5 @@ test('multi step tool loop accumulates usage', function (): void {
 test('unregistered tool call throws', function (): void {
     aiHttpFake(['*' => $this->fakeToolCallResponse('UnknownTool', 'call_1')]);
 
-    (new ToolUsingAgent(fixed: true))->prompt('Generate a number', provider: 'cohere');
+    new ToolUsingAgent(fixed: true)->prompt('Generate a number', provider: 'cohere');
 })->throws(NoSuchToolException::class);

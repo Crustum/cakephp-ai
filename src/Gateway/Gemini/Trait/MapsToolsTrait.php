@@ -64,7 +64,7 @@ trait MapsToolsTrait
         ];
 
         if (Value::filled($schema)) {
-            $schemaArray = (new ObjectSchema($schema))->toSchema();
+            $schemaArray = new ObjectSchema($schema)->toSchema();
 
             $definition['parameters'] = $this->convertNullableTypes([
                 'type' => 'object',

@@ -68,7 +68,7 @@ class BedrockRerankingGateway implements RerankingGateway
             throw BedrockException::toAiException($throwable, $provider->name(), $model);
         }
 
-        $results = (new Collection($data['results'] ?? []))->map(
+        $results = new Collection($data['results'] ?? [])->map(
             fn(array $result): RankedDocument => new RankedDocument(
                 (int)$result['index'],
                 $documents[(int)$result['index']],

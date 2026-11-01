@@ -23,7 +23,7 @@ test('provider options are included in azure request body', function (): void {
         '*' => fakeAzureResponse('Hello'),
     ]);
 
-    (new ProviderOptionsAgent())->prompt('Hello', provider: 'azure');
+    new ProviderOptionsAgent()->prompt('Hello', provider: 'azure');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -57,7 +57,7 @@ test('provider options are persisted in tool call follow up requests', function 
         ]),
     ]);
 
-    (new ProviderOptionsWithToolsAgent())->prompt('Give me a number', provider: 'azure');
+    new ProviderOptionsWithToolsAgent()->prompt('Give me a number', provider: 'azure');
 
     $requests = aiHttpRecorded(fn(AiHttpRequest $r): true => true);
 

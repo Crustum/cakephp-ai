@@ -140,7 +140,7 @@ class BedrockImageGateway implements ImageGateway
             || str_starts_with($model, 'amazon.titan-image')
             || str_starts_with($model, 'amazon.nova-canvas')
         ) {
-            return (new Collection($result['images'] ?? []))
+            return new Collection($result['images'] ?? [])
                 ->map(fn($image): GeneratedImage => new GeneratedImage($image ?? '', 'image/png'));
         }
 

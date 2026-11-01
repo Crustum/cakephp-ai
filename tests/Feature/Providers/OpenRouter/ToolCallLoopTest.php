@@ -85,7 +85,7 @@ test('multi step tool loop returns accumulated response shape', function (): voi
         ]),
     ]);
 
-    $response = (new MultiStepToolAgent())->prompt('Generate numbers', provider: 'openrouter');
+    $response = new MultiStepToolAgent()->prompt('Generate numbers', provider: 'openrouter');
 
     expect((string)$response)->toBe('Done')
         ->and($response->messages)->toHaveCount(5)

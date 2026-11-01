@@ -13,7 +13,7 @@ test('tool parameters are not wrapped in schema definition', function (): void {
         'api.anthropic.com/*' => $this->fakeTextResponse('The number is 42'),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt(
+    new ToolUsingAgent(fixed: true)->prompt(
         'Generate a number',
         provider: 'anthropic',
     );
@@ -39,7 +39,7 @@ test('tool with a name() method emits the declared name', function (): void {
         'api.anthropic.com/*' => $this->fakeTextResponse('ok'),
     ]);
 
-    (new NamedToolAgent('aliased_tool'))->prompt('Search', provider: 'anthropic');
+    new NamedToolAgent('aliased_tool')->prompt('Search', provider: 'anthropic');
 
     aiAssertHttpSent(function ($request): bool {
         $names = collect($request->data()['tools'] ?? [])->extract('name')->toList();
@@ -53,7 +53,7 @@ test('web search tool sends allowed_domains', function (): void {
         'api.anthropic.com/*' => $this->fakeTextResponse('ok'),
     ]);
 
-    agent(tools: [(new WebSearch())->allow(['cakephp.org', 'php.net'])])
+    agent(tools: [new WebSearch()->allow(['cakephp.org', 'php.net'])])
         ->prompt('Search', provider: 'anthropic');
 
     aiAssertHttpSent(function ($request): bool {
@@ -69,7 +69,7 @@ test('web search tool forwards anthropic provider options into the tool payload'
     ]);
 
     agent(tools: [
-        (new WebSearch())->withProviderOptions(['blocked_domains' => ['spam.com']]),
+        new WebSearch()->withProviderOptions(['blocked_domains' => ['spam.com']]),
     ])->prompt('Search', provider: 'anthropic');
 
     aiAssertHttpSent(function ($request): bool {
@@ -84,7 +84,7 @@ test('web search tool sends user_location when location is set', function (): vo
         'api.anthropic.com/*' => $this->fakeTextResponse('ok'),
     ]);
 
-    agent(tools: [(new WebSearch())->location(city: 'Warsaw', country: 'PL')])
+    agent(tools: [new WebSearch()->location(city: 'Warsaw', country: 'PL')])
         ->prompt('Search', provider: 'anthropic');
 
     aiAssertHttpSent(function ($request): bool {
@@ -115,7 +115,7 @@ test('web fetch tool sends allowed_domains', function (): void {
         'api.anthropic.com/*' => $this->fakeTextResponse('ok'),
     ]);
 
-    agent(tools: [(new WebFetch())->allow(['cakephp.org', 'php.net'])])
+    agent(tools: [new WebFetch()->allow(['cakephp.org', 'php.net'])])
         ->prompt('Fetch', provider: 'anthropic');
 
     aiAssertHttpSent(function ($request): bool {
@@ -145,7 +145,7 @@ test('web fetch tool forwards provider options', function (): void {
         'api.anthropic.com/*' => $this->fakeTextResponse('ok'),
     ]);
 
-    $fetch = (new WebFetch())->withProviderOptions([
+    $fetch = new WebFetch()->withProviderOptions([
         'citations' => ['enabled' => true],
         'max_content_tokens' => 50000,
     ]);
@@ -197,7 +197,7 @@ test('web fetch tool result surfaces the fetched url as a citation', function ()
         ]),
     ]);
 
-    $response = agent(tools: [(new WebFetch())->withProviderOptions(['citations' => ['enabled' => true]])])
+    $response = agent(tools: [new WebFetch()->withProviderOptions(['citations' => ['enabled' => true]])])
         ->prompt('Fetch it', provider: 'anthropic');
 
     expect($response->meta->citations)->toHaveCount(1)
@@ -235,7 +235,7 @@ test('web fetch tool forwards a custom max_uses', function (): void {
         'api.anthropic.com/*' => $this->fakeTextResponse('ok'),
     ]);
 
-    agent(tools: [(new WebFetch())->max(3)])->prompt('Fetch', provider: 'anthropic');
+    agent(tools: [new WebFetch()->max(3)])->prompt('Fetch', provider: 'anthropic');
 
     aiAssertHttpSent(function ($request): bool {
         $tool = collect($request->data()['tools'] ?? [])->filter(fn($m): bool => ($m['name'] ?? null) === 'web_fetch')->first();
@@ -249,7 +249,7 @@ test('empty schema still includes input schema with type object', function (): v
         'api.anthropic.com/*' => $this->fakeTextResponse('The number is 42'),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt(
+    new ToolUsingAgent(fixed: true)->prompt(
         'Generate a number',
         provider: 'anthropic',
     );

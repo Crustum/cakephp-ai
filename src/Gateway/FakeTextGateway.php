@@ -127,52 +127,52 @@ class FakeTextGateway implements StepTextGateway
 
         $messageId = $this->generateUlid();
 
-        yield (new StreamStart($this->generateUlid(), $provider->name(), $model, time()))->withInvocationId($invocationId);
+        yield new StreamStart($this->generateUlid(), $provider->name(), $model, time())->withInvocationId($invocationId);
 
         if (!empty($step->reasoning)) {
             $reasoningId = $this->generateUlid();
 
-            yield (new ReasoningStart($this->generateUlid(), $reasoningId, time()))->withInvocationId($invocationId);
+            yield new ReasoningStart($this->generateUlid(), $reasoningId, time())->withInvocationId($invocationId);
 
             $words = explode(' ', $step->reasoning);
             foreach ($words as $index => $word) {
                 $throwIfStopped();
 
-                yield (new ReasoningDelta(
+                yield new ReasoningDelta(
                     $this->generateUlid(),
                     $reasoningId,
                     $index > 0 ? ' ' . $word : $word,
                     time(),
-                ))->withInvocationId($invocationId);
+                )->withInvocationId($invocationId);
             }
 
-            yield (new ReasoningEnd($this->generateUlid(), $reasoningId, time()))->withInvocationId($invocationId);
+            yield new ReasoningEnd($this->generateUlid(), $reasoningId, time())->withInvocationId($invocationId);
         }
 
         if (!empty($step->text)) {
-            yield (new TextStart($this->generateUlid(), $messageId, time()))->withInvocationId($invocationId);
+            yield new TextStart($this->generateUlid(), $messageId, time())->withInvocationId($invocationId);
 
             $words = explode(' ', $step->text);
             foreach ($words as $index => $word) {
                 $throwIfStopped();
 
-                yield (new TextDelta(
+                yield new TextDelta(
                     $this->generateUlid(),
                     $messageId,
                     $index > 0 ? ' ' . $word : $word,
                     time(),
-                ))->withInvocationId($invocationId);
+                )->withInvocationId($invocationId);
             }
 
-            yield (new TextEnd($this->generateUlid(), $messageId, time()))->withInvocationId($invocationId);
+            yield new TextEnd($this->generateUlid(), $messageId, time())->withInvocationId($invocationId);
         }
 
         foreach ($step->meta->citations as $citation) {
-            yield (new CitationEvent($this->generateUlid(), $messageId, $citation, time()))->withInvocationId($invocationId);
+            yield new CitationEvent($this->generateUlid(), $messageId, $citation, time())->withInvocationId($invocationId);
         }
 
         foreach ($step->toolCalls as $toolCall) {
-            yield (new ToolCallEvent($this->generateUlid(), $toolCall, time()))->withInvocationId($invocationId);
+            yield new ToolCallEvent($this->generateUlid(), $toolCall, time())->withInvocationId($invocationId);
         }
 
         return $step;

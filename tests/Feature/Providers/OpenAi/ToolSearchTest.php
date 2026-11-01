@@ -19,7 +19,7 @@ test('an agent with a ToolSearch tool emits a tool_search entry and defers its n
         '*' => fakeOpenAiResponse('ok'),
     ]);
 
-    (new OpenAiToolSearchAgent())->prompt('Hi');
+    new OpenAiToolSearchAgent()->prompt('Hi');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $tools = collect(Hash::get(json_decode($request->body(), true), 'tools'));
@@ -38,7 +38,7 @@ test('rejects a ToolSearch tool when response storage is disabled', function ():
 
     aiHttpFake(['*' => fakeOpenAiResponse('ok')]);
 
-    (new OpenAiToolSearchAgent())->prompt('Find the secret', provider: 'openai');
+    new OpenAiToolSearchAgent()->prompt('Find the secret', provider: 'openai');
 
     aiAssertHttpNothingSent();
 })->throws(LogicException::class, 'store=false');

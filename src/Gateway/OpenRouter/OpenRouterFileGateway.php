@@ -43,10 +43,10 @@ class OpenRouterFileGateway implements FileGateway
 
         $data = $response->getJson() ?? [];
 
-        return (new FileResponse(
+        return new FileResponse(
             id: (string)($data['id'] ?? $fileId),
             mimeType: $data['mime_type'] ?? null,
-        ))->withRawResponse($response);
+        )->withRawResponse($response);
     }
 
     /**
@@ -75,7 +75,7 @@ class OpenRouterFileGateway implements FileGateway
 
         $data = $response->getJson() ?? [];
 
-        return (new StoredFileResponse((string)($data['id'] ?? '')))->withRawResponse($response);
+        return new StoredFileResponse((string)($data['id'] ?? ''))->withRawResponse($response);
     }
 
     /**

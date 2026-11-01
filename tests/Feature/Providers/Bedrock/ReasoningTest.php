@@ -21,7 +21,7 @@ describe('reasoning capture', function (): void {
             'stopReason' => 'end_turn',
         ]);
 
-        $response = (new TextGenerationLoop($this->gatewayWithClient($client)))->generate(
+        $response = new TextGenerationLoop($this->gatewayWithClient($client))->generate(
             $this->bedrockProvider(),
             'anthropic.claude-opus-4-7-v1:0',
             null,
@@ -46,7 +46,7 @@ describe('reasoning capture', function (): void {
 
         $gateway = $this->gatewayWithClient($client);
 
-        $response = (new TextGenerationLoop($gateway))->generate(
+        $response = new TextGenerationLoop($gateway)->generate(
             $this->bedrockProvider(),
             'anthropic.claude-opus-4-7-v1:0',
             null,

@@ -36,7 +36,7 @@ test('runtime tools replace the tools the agent declares', function (): void {
         'Done.',
     ]);
 
-    $response = (new NamedToolAgent())
+    $response = new NamedToolAgent()
         ->withTools([new FixedNumberGenerator()])
         ->prompt('Generate a number');
 
@@ -50,7 +50,7 @@ test('a runtime tool closure receives the declared tools', function (): void {
         'Done.',
     ]);
 
-    $response = (new NamedToolAgent())
+    $response = new NamedToolAgent()
         ->withTools(fn(array $tools): array => [...$tools, new FixedNumberGenerator()])
         ->prompt('Use both tools');
 
@@ -78,7 +78,7 @@ test('runtime tools reach an agent that does not implement has tools', function 
 });
 
 test('runtime tools persist across invocations of the same instance', function (): void {
-    $agent = (new AssistantAgent())->withTools([new FixedNumberGenerator()]);
+    $agent = new AssistantAgent()->withTools([new FixedNumberGenerator()]);
 
     foreach (range(1, 2) as $attempt) {
         AssistantAgent::fake([
@@ -96,7 +96,7 @@ test('with tools is chainable and the last call wins', function (): void {
         'Done.',
     ]);
 
-    $response = (new NamedToolAgent())
+    $response = new NamedToolAgent()
         ->withTools([new FixedNumberGenerator()])
         ->withTools([new NamedTool()])
         ->prompt('Use the tool');
@@ -126,11 +126,11 @@ test('a paused approval resumes only when the runtime tools are re-applied', fun
         ]],
     ]);
 
-    expect(fn(): mixed => (new AssistantAgent())
+    expect(fn(): mixed => new AssistantAgent()
         ->withMessages($chat->history())
         ->prompt($chat, provider: 'anthropic'))->toThrow(NoSuchToolException::class);
 
-    $response = (new AssistantAgent())
+    $response = new AssistantAgent()
         ->withTools([new ApprovableNumberGenerator()])
         ->withMessages($chat->history())
         ->prompt($chat, provider: 'anthropic');
@@ -159,7 +159,7 @@ test('an ungated tool call in the resumed history is settled instead of executed
         ]],
     ]);
 
-    (new AssistantAgent())
+    new AssistantAgent()
         ->withTools([new FixedNumberGenerator(throwsException: true)])
         ->withMessages($chat->history())
         ->prompt($chat, provider: 'anthropic');

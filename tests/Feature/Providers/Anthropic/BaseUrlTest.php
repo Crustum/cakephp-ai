@@ -11,7 +11,7 @@ test('anthropic requests use the configured base url', function (): void {
         'custom-proxy.example.com/*' => $this->fakeTextResponse(),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'anthropic',
     );
@@ -24,7 +24,7 @@ test('anthropic requests fall back to the default base url', function (): void {
         'api.anthropic.com/*' => $this->fakeTextResponse(),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'anthropic',
     );

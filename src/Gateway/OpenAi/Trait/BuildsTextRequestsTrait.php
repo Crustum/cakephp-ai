@@ -221,7 +221,7 @@ trait BuildsTextRequestsTrait
      */
     protected function buildSchemaFormat(array $schema, bool $strict): array
     {
-        $schemaArray = (new ObjectSchema($schema, strict: $strict))->toSchema();
+        $schemaArray = new ObjectSchema($schema, strict: $strict)->toSchema();
         $schemaName = $schemaArray['name'] ?? 'schema_definition';
         $schemaBody = array_diff_key($schemaArray, ['name' => true]);
 

@@ -27,7 +27,7 @@ test('every weird MCP tool from the everything server works across providers', f
         expect($tools)->not->toBeEmpty();
 
         foreach ($tools as $tool) {
-            expect((new McpTool($tool))->schema(new JsonSchemaTypeFactory()))->toBeArray();
+            expect(new McpTool($tool)->schema(new JsonSchemaTypeFactory()))->toBeArray();
         }
 
         $response = agent(

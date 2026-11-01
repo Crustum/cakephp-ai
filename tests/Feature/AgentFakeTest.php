@@ -48,13 +48,13 @@ describe('prompt responses', function (): void {
             new TextResponse('Third response', new TextUsage(), new Meta()),
         ]);
 
-        $response = (new AssistantAgent())->prompt('First prompt');
+        $response = new AssistantAgent()->prompt('First prompt');
         expect($response->text)->toEqual('First response');
 
-        $response = (new AssistantAgent())->prompt('Second prompt');
+        $response = new AssistantAgent()->prompt('Second prompt');
         expect($response->text)->toEqual('Second response (Second prompt)');
 
-        $response = (new AssistantAgent())->prompt('Third prompt');
+        $response = new AssistantAgent()->prompt('Third prompt');
         expect($response->text)->toEqual('Third response');
 
         // Assertion tests...
@@ -74,19 +74,19 @@ describe('prompt responses', function (): void {
     test('agents can be faked with no predefined responses', function (): void {
         AssistantAgent::fake();
 
-        $response = (new AssistantAgent())->prompt('First prompt');
+        $response = new AssistantAgent()->prompt('First prompt');
         expect($response->text)->toEqual('Fake response for prompt: First prompt');
 
-        $response = (new AssistantAgent())->prompt('Second prompt');
+        $response = new AssistantAgent()->prompt('Second prompt');
         expect($response->text)->toEqual('Fake response for prompt: Second prompt');
     });
 
     test('fake responses may expose a raw http response', function (): void {
         AssistantAgent::fake([
-            (new TextResponse('Hello', new TextUsage(), new Meta()))->withRawResponse(new Response(200, ['X-RateLimit-Remaining-Requests' => '99'], '{}')),
+            new TextResponse('Hello', new TextUsage(), new Meta())->withRawResponse(new Response(200, ['X-RateLimit-Remaining-Requests' => '99'], '{}')),
         ]);
 
-        $response = (new AssistantAgent())->prompt('Hi');
+        $response = new AssistantAgent()->prompt('Hi');
 
         expect($response->raw)->toBeInstanceOf(Response::class)
             ->and($response->raw->getHeaderLine('X-RateLimit-Remaining-Requests'))->toBe('99');
@@ -95,17 +95,17 @@ describe('prompt responses', function (): void {
     test('agents can be faked with a single closure that is invoked for every prompt', function (): void {
         AssistantAgent::fake(fn(string $prompt): string => 'Fake response for prompt: ' . $prompt);
 
-        $response = (new AssistantAgent())->prompt('First prompt');
+        $response = new AssistantAgent()->prompt('First prompt');
         expect($response->text)->toEqual('Fake response for prompt: First prompt');
 
-        $response = (new AssistantAgent())->prompt('Second prompt');
+        $response = new AssistantAgent()->prompt('Second prompt');
         expect($response->text)->toEqual('Fake response for prompt: Second prompt');
     });
 
     test('agents can prevent stray prompts', function (): void {
         AssistantAgent::fake()->preventStrayPrompts();
 
-        (new AssistantAgent())->prompt('First prompt');
+        new AssistantAgent()->prompt('First prompt');
     })->throws(RuntimeException::class);
 
     test('agents with structured output can be faked', function (): void {
@@ -120,20 +120,20 @@ describe('prompt responses', function (): void {
             ),
         ]);
 
-        $response = (new StructuredAgent())->prompt('Gold prompt');
+        $response = new StructuredAgent()->prompt('Gold prompt');
         expect($response['symbol'])->toEqual('Au');
 
-        $response = (new StructuredAgent())->prompt('Silver prompt');
+        $response = new StructuredAgent()->prompt('Silver prompt');
         expect($response['symbol'])->toEqual('Ag (Silver prompt)');
 
-        $response = (new StructuredAgent())->prompt('Lead prompt');
+        $response = new StructuredAgent()->prompt('Lead prompt');
         expect($response['symbol'])->toEqual('Pb');
     });
 
     test('agents with structured output can be faked with no predefined responses', function (): void {
         StructuredAgent::fake();
 
-        $response = (new StructuredAgent())->prompt('Gold prompt');
+        $response = new StructuredAgent()->prompt('Gold prompt');
 
         expect($response['symbol'])->toBeString();
     });
@@ -141,7 +141,7 @@ describe('prompt responses', function (): void {
     test('agents with structured output faked with a string still return a structured response', function (): void {
         StructuredAgent::fake(['Plain text']);
 
-        $response = (new StructuredAgent())->prompt('Gold prompt');
+        $response = new StructuredAgent()->prompt('Gold prompt');
 
         expect($response)->toBeInstanceOf(StructuredAgentResponse::class)
             ->and($response->structured)->toBe([])
@@ -153,7 +153,7 @@ describe('prompt responses', function (): void {
             throw new Exception('Something went wrong');
         });
 
-        (new AssistantAgent())->prompt('Test prompt');
+        new AssistantAgent()->prompt('Test prompt');
     })->throws(Exception::class);
 
     test('structured agents with empty schemas fall back to a text response', function (): void {
@@ -161,7 +161,7 @@ describe('prompt responses', function (): void {
             new TextResponse('Hello', new TextUsage(), new Meta()),
         ]);
 
-        $response = (new EmptySchemaStructuredAgent())->prompt('Anything');
+        $response = new EmptySchemaStructuredAgent()->prompt('Anything');
 
         expect($response)->toBeInstanceOf(AgentResponse::class)
             ->and($response)->not->toBeInstanceOf(StructuredAgentResponse::class)
@@ -177,17 +177,17 @@ describe('stream responses', function (): void {
             new TextResponse('Third response', new TextUsage(), new Meta()),
         ]);
 
-        $response = (new AssistantAgent())->stream('First prompt');
+        $response = new AssistantAgent()->stream('First prompt');
         $response->each(fn(): true => true);
         expect($response->text)->toEqual('First response')
             ->and($response->events)->toHaveCount(6);
 
-        $response = (new AssistantAgent())->stream('Second prompt');
+        $response = new AssistantAgent()->stream('Second prompt');
         $response->each(fn(): true => true);
         expect($response->text)->toEqual('Second response (Second prompt)')
             ->and($response->events)->toHaveCount(8);
 
-        $response = (new AssistantAgent())->stream('Third prompt');
+        $response = new AssistantAgent()->stream('Third prompt');
         $response->each(fn(): true => true);
         expect($response->text)->toEqual('Third response')
             ->and($response->events)->toHaveCount(6);
@@ -198,7 +198,7 @@ describe('stream responses', function (): void {
             AgentResponse::fakeWithReasoning('They want the temperature.', 'It is 12°C.'),
         ]);
 
-        $response = (new AssistantAgent())->stream('How cold is it?');
+        $response = new AssistantAgent()->stream('How cold is it?');
         $response->each(fn(): true => true);
 
         expect($response->reasoning)->toBe('They want the temperature.')
@@ -210,7 +210,7 @@ describe('stream responses', function (): void {
     test('a faked stream reports no reasoning when the model did not reason', function (): void {
         AssistantAgent::fake(['It is 12°C.']);
 
-        $response = (new AssistantAgent())->stream('How cold is it?');
+        $response = new AssistantAgent()->stream('How cold is it?');
         $response->each(fn(): true => true);
 
         expect($response->reasoning)->toBe('')
@@ -224,7 +224,7 @@ describe('stream responses', function (): void {
             ])),
         ]);
 
-        $response = (new AssistantAgent())->stream('What does Crustum MCP do?');
+        $response = new AssistantAgent()->stream('What does Crustum MCP do?');
         $response->each(fn(): true => true);
 
         expect($response->events->filter(fn($event): bool => $event instanceof CitationEvent)->count())->toBe(1)
@@ -234,7 +234,7 @@ describe('stream responses', function (): void {
     test('a faked stream reports no sources when the answer cited nothing', function (): void {
         AssistantAgent::fake(['It is 12°C.']);
 
-        $response = (new AssistantAgent())->stream('How cold is it?');
+        $response = new AssistantAgent()->stream('How cold is it?');
         $response->each(fn(): true => true);
 
         expect($response->events->filter(fn($event): bool => $event instanceof CitationEvent)->isEmpty())->toBeTrue()
@@ -244,7 +244,7 @@ describe('stream responses', function (): void {
     test('faked stream events share the response invocation id', function (): void {
         AssistantAgent::fake(['Hello world']);
 
-        $response = (new AssistantAgent())->stream('First prompt');
+        $response = new AssistantAgent()->stream('First prompt');
 
         $response->each(fn(): true => true);
 
@@ -255,7 +255,7 @@ describe('stream responses', function (): void {
     test('faked empty response streams without text events', function (): void {
         AssistantAgent::fake(['']);
 
-        $response = (new AssistantAgent())->stream('First prompt');
+        $response = new AssistantAgent()->stream('First prompt');
         $response->each(fn(): true => true);
 
         expect($response->text)->toEqual('')
@@ -269,7 +269,7 @@ describe('stream responses', function (): void {
             'The number is 72019.',
         ]);
 
-        $response = (new MultiStepToolAgent())->stream('Generate a number');
+        $response = new MultiStepToolAgent()->stream('Generate a number');
         $response->each(fn(): true => true);
 
         $events = collect($response->events);
@@ -302,7 +302,7 @@ describe('stream responses', function (): void {
             ]),
         ]);
 
-        $response = (new ConversationalAgent())->stream('Delete config/app.php');
+        $response = new ConversationalAgent()->stream('Delete config/app.php');
         $response->each(fn(): true => true);
 
         $events = collect($response->events);
@@ -343,10 +343,10 @@ describe('approval resumes', function (): void {
 
         $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
 
-        $paused = (new RememberingApprovableAgent())->forUser($user)->stream('Generate a number');
+        $paused = new RememberingApprovableAgent()->forUser($user)->stream('Generate a number');
         $paused->each(fn(): true => true);
 
-        $resumed = (new RememberingApprovableAgent())
+        $resumed = new RememberingApprovableAgent()
             ->continue($paused->conversationId, $user)
             ->stream(Decisions::from(['call-1' => Decision::approve()]));
         $resumed->each(fn(): true => true);
@@ -379,10 +379,10 @@ describe('approval resumes', function (): void {
 
         $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
 
-        $paused = (new RememberingApprovableAgent())->forUser($user)->stream('Generate a number');
+        $paused = new RememberingApprovableAgent()->forUser($user)->stream('Generate a number');
         $paused->each(fn(): true => true);
 
-        $resumed = (new RememberingApprovableAgent())
+        $resumed = new RememberingApprovableAgent()
             ->continue($paused->conversationId, $user)
             ->stream(Decisions::from(['call-1' => Decision::approve()]));
         $resumed->each(fn(): true => true);
@@ -402,9 +402,9 @@ describe('approval resumes', function (): void {
 
         $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
 
-        $paused = (new RememberingApprovableAgent())->forUser($user)->prompt('Generate a number');
+        $paused = new RememberingApprovableAgent()->forUser($user)->prompt('Generate a number');
 
-        $resumed = (new RememberingApprovableAgent())
+        $resumed = new RememberingApprovableAgent()
             ->continue($paused->conversationId, $user)
             ->prompt(Decisions::from(['call-1' => Decision::approve()]));
 
@@ -435,9 +435,9 @@ describe('approval resumes', function (): void {
 
         $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
 
-        $paused = (new RememberingApprovableAgent())->forUser($user)->prompt('Generate a number');
+        $paused = new RememberingApprovableAgent()->forUser($user)->prompt('Generate a number');
 
-        expect(fn(): mixed => (new RememberingApprovableAgent())
+        expect(fn(): mixed => new RememberingApprovableAgent()
             ->continue($paused->conversationId, $user)
             ->prompt(Decisions::from(['call-9' => Decision::approve()])))
             ->toThrow(ApprovalMismatchException::class);
@@ -454,9 +454,9 @@ describe('approval resumes', function (): void {
 
         $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
 
-        $paused = (new RememberingApprovableAgent())->forUser($user)->prompt('Generate a number and delete config/app.php');
+        $paused = new RememberingApprovableAgent()->forUser($user)->prompt('Generate a number and delete config/app.php');
 
-        $resumed = (new RememberingApprovableAgent())
+        $resumed = new RememberingApprovableAgent()
             ->continue($paused->conversationId, $user)
             ->prompt(Decisions::from(['*' => true]));
 
@@ -475,9 +475,9 @@ describe('approval resumes', function (): void {
 
         $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
 
-        $paused = (new RememberingUngatedApprovableAgent())->forUser($user)->prompt('Generate a number');
+        $paused = new RememberingUngatedApprovableAgent()->forUser($user)->prompt('Generate a number');
 
-        $resumed = (new RememberingUngatedApprovableAgent())
+        $resumed = new RememberingUngatedApprovableAgent()
             ->continue($paused->conversationId, $user)
             ->prompt(Decisions::from(['call-1' => true]));
 
@@ -491,7 +491,7 @@ describe('queue responses', function (): void {
     test('queued agents can be faked', function (): void {
         AssistantAgent::fake();
 
-        (new AssistantAgent())->queue('First prompt');
+        new AssistantAgent()->queue('First prompt');
 
         AssistantAgent::assertQueued('First prompt');
         AssistantAgent::assertNotQueued('Second prompt');
@@ -532,7 +532,7 @@ describe('queue responses', function (): void {
 
         $GLOBALS['agentResponse'] = null;
 
-        (new AssistantAgent())->queue('First prompt')->then(function ($response): void {
+        new AssistantAgent()->queue('First prompt')->then(function ($response): void {
             $GLOBALS['agentResponse'] = $response;
         });
 
@@ -548,7 +548,7 @@ describe('queue responses', function (): void {
 
         $GLOBALS['agentResponse'] = null;
 
-        (new AssistantAgent())->queue('First prompt')->then(function ($response): void {
+        new AssistantAgent()->queue('First prompt')->then(function ($response): void {
             $GLOBALS['agentResponse'] = $response;
         });
 
@@ -564,7 +564,7 @@ describe('provider enum support', function (): void {
     test('queued agents accept ai provider enum', function (): void {
         AssistantAgent::fake();
 
-        (new AssistantAgent())->queue('Enum prompt', provider: Lab::OpenAI);
+        new AssistantAgent()->queue('Enum prompt', provider: Lab::OpenAI);
 
         AssistantAgent::assertQueued(fn(QueuedAgentPrompt $prompt): bool => $prompt->prompt === 'Enum prompt'
             && $prompt->provider === Lab::OpenAI);
@@ -573,7 +573,7 @@ describe('provider enum support', function (): void {
     test('prompt accepts ai provider enum', function (): void {
         AssistantAgent::fake();
 
-        (new AssistantAgent())->prompt('Enum prompt', provider: Lab::Anthropic);
+        new AssistantAgent()->prompt('Enum prompt', provider: Lab::Anthropic);
 
         AssistantAgent::assertPrompted(fn(AgentPrompt $prompt): bool => $prompt->prompt === 'Enum prompt');
     });
@@ -581,7 +581,7 @@ describe('provider enum support', function (): void {
     test('stream accepts ai provider enum', function (): void {
         AssistantAgent::fake();
 
-        $response = (new AssistantAgent())->stream('Enum stream', provider: Lab::Gemini);
+        $response = new AssistantAgent()->stream('Enum stream', provider: Lab::Gemini);
         $response->each(fn(): true => true);
 
         AssistantAgent::assertPrompted(fn(AgentPrompt $prompt): bool => $prompt->prompt === 'Enum stream');
@@ -594,7 +594,7 @@ describe('timeout handling', function (): void {
 
         $timeout = 120;
 
-        (new AssistantAgent())->prompt('Test prompt', timeout: $timeout);
+        new AssistantAgent()->prompt('Test prompt', timeout: $timeout);
 
         AssistantAgent::assertPrompted(fn(AgentPrompt $prompt): bool => $prompt->prompt === 'Test prompt'
             && $prompt->timeout === 120);
@@ -603,7 +603,7 @@ describe('timeout handling', function (): void {
     test('timeout defaults to sdk default when not provided', function (): void {
         AssistantAgent::fake();
 
-        (new AssistantAgent())->prompt('Test prompt');
+        new AssistantAgent()->prompt('Test prompt');
 
         AssistantAgent::assertPrompted(fn(AgentPrompt $prompt): bool => $prompt->prompt === 'Test prompt'
             && $prompt->timeout === 60);
@@ -614,7 +614,7 @@ describe('timeout handling', function (): void {
 
         $timeout = 120;
 
-        (new AssistantAgent())->stream('Test prompt', timeout: $timeout);
+        new AssistantAgent()->stream('Test prompt', timeout: $timeout);
 
         AssistantAgent::assertPrompted(fn(AgentPrompt $prompt): bool => $prompt->prompt === 'Test prompt'
             && $prompt->timeout === 120);
@@ -646,12 +646,12 @@ describe('timeout handling', function (): void {
             'Resumed',
         ]);
 
-        $response = (new ConversationalAgent())->prompt('Delete config/app.php');
+        $response = new ConversationalAgent()->prompt('Delete config/app.php');
 
         expect($response->hasPendingApprovals())->toBeTrue()
             ->and($response->pendingApprovals)->toHaveCount(1);
 
-        (new ConversationalAgent())->prompt(Decisions::from(['call-1' => true]));
+        new ConversationalAgent()->prompt(Decisions::from(['call-1' => true]));
 
         ConversationalAgent::assertPrompted(fn(AgentPrompt $prompt): bool => $prompt->approvalDecisions?->get('call-1')?->isApproved() === true);
     });
@@ -663,9 +663,9 @@ describe('timeout handling', function (): void {
 
         RememberingApprovableAgent::fake([AgentResponse::fakeWithPendingApprovals([$approval])]);
 
-        $response = (new RememberingApprovableAgent())->forUser((object)['id' => '00000000-0000-0000-0000-000000000001'])->prompt('Generate a number');
+        $response = new RememberingApprovableAgent()->forUser((object)['id' => '00000000-0000-0000-0000-000000000001'])->prompt('Generate a number');
 
-        expect((new DatabaseConversationStore())->pendingApprovalsFor($response->conversationId))->toEqual([$approval]);
+        expect(new DatabaseConversationStore()->pendingApprovalsFor($response->conversationId))->toEqual([$approval]);
     });
 
     test('revising a resume prompt is a no-op since it carries no prompt text', function (): void {

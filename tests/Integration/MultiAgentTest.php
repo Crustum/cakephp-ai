@@ -25,7 +25,7 @@ test('a parent agent delegates to a sub-agent and the sub-agent runs end-to-end'
         ToolInvoked::class,
     ]);
 
-    $response = (new DelegatingAgent())->prompt(
+    $response = new DelegatingAgent()->prompt(
         IntegrationPrompts::prompt('research'),
         provider: $provider,
         model: $model,

@@ -189,7 +189,7 @@ trait BuildsTextRequestsTrait
      */
     protected function buildResponseSchema(array $schema): array
     {
-        return (new ObjectSchema($schema))->toSchema();
+        return new ObjectSchema($schema)->toSchema();
     }
 
     /**

@@ -254,7 +254,7 @@ test('agent middleware can steer each generation step', function (string $provid
 
     $steps = [];
 
-    $response = (new AssistantAgent())
+    $response = new AssistantAgent()
         ->withTools([new FixedNumberGenerator()])
         ->withMiddleware([function (PendingStep $step, Closure $next) use (&$steps) {
             $steps[] = $step->number;
@@ -386,7 +386,7 @@ test('a throwing tool returns its failure to the model', function (string $provi
 
     $recorder = EventRecorder::start([InvokingTool::class, ToolFailed::class]);
 
-    $response = (new ToolUsingAgent(toolThrowsException: true))->prompt(
+    $response = new ToolUsingAgent(toolThrowsException: true)->prompt(
         'Can I have a random number between 1 and 1000?',
         provider: $provider,
         model: $model,

@@ -55,13 +55,13 @@ trait HandlesTextStreamingTrait
 
         foreach ($this->parseServerSentEvents($streamBody) as $data) {
             if (isset($data['error'])) {
-                yield (new Error(
+                yield new Error(
                     $this->generateEventId(),
                     $data['error']['code'] ?? 'unknown_error',
                     $data['error']['message'] ?? 'Unknown error',
                     false,
                     time(),
-                ))->withInvocationId($invocationId);
+                )->withInvocationId($invocationId);
 
                 return null;
             }
@@ -82,12 +82,12 @@ trait HandlesTextStreamingTrait
                 $streamStartEmitted = true;
                 $responseModel = $data['model'] ?? $model;
 
-                yield (new StreamStart(
+                yield new StreamStart(
                     $this->generateEventId(),
                     $provider->name(),
                     $data['model'] ?? $model,
                     time(),
-                ))->withInvocationId($invocationId);
+                )->withInvocationId($invocationId);
             }
 
             $reasoning = $delta['reasoning_content'] ?? $delta['reasoning'] ?? '';
@@ -96,27 +96,27 @@ trait HandlesTextStreamingTrait
                 if ($reasoningId === null) {
                     $reasoningId = $this->generateEventId();
 
-                    yield (new ReasoningStart(
+                    yield new ReasoningStart(
                         $this->generateEventId(),
                         $reasoningId,
                         time(),
-                    ))->withInvocationId($invocationId);
+                    )->withInvocationId($invocationId);
                 }
 
-                yield (new ReasoningDelta(
+                yield new ReasoningDelta(
                     $this->generateEventId(),
                     $reasoningId,
                     $reasoning,
                     time(),
-                ))->withInvocationId($invocationId);
+                )->withInvocationId($invocationId);
             }
 
             if ($reasoningId !== null && ((isset($delta['content']) && $delta['content'] !== '') || isset($delta['tool_calls']) || isset($delta['executed_tools']))) {
-                yield (new ReasoningEnd(
+                yield new ReasoningEnd(
                     $this->generateEventId(),
                     $reasoningId,
                     time(),
-                ))->withInvocationId($invocationId);
+                )->withInvocationId($invocationId);
 
                 $reasoningId = null;
             }
@@ -125,25 +125,25 @@ trait HandlesTextStreamingTrait
                 if (!$textStartEmitted) {
                     $textStartEmitted = true;
 
-                    yield (new TextStart(
+                    yield new TextStart(
                         $this->generateEventId(),
                         $messageId,
                         time(),
-                    ))->withInvocationId($invocationId);
+                    )->withInvocationId($invocationId);
                 }
 
                 $currentText .= $delta['content'];
 
-                yield (new TextDelta(
+                yield new TextDelta(
                     $this->generateEventId(),
                     $messageId,
                     $delta['content'],
                     time(),
-                ))->withInvocationId($invocationId);
+                )->withInvocationId($invocationId);
             }
 
             foreach ($delta['executed_tools'] ?? [] as $executedTool) {
-                yield (new ProviderToolEvent(
+                yield new ProviderToolEvent(
                     $this->generateEventId(),
                     (string)($executedTool['index'] ?? ''),
                     (string)($executedTool['name'] ?? $executedTool['type'] ?? ''),
@@ -151,7 +151,7 @@ trait HandlesTextStreamingTrait
                     isset($executedTool['output']) ? 'completed' : 'in_progress',
                     time(),
                     provider: $provider->name(),
-                ))->withInvocationId($invocationId);
+                )->withInvocationId($invocationId);
             }
 
             if (isset($delta['tool_calls'])) {
@@ -180,30 +180,30 @@ trait HandlesTextStreamingTrait
         }
 
         if ($reasoningId !== null) {
-            yield (new ReasoningEnd(
+            yield new ReasoningEnd(
                 $this->generateEventId(),
                 $reasoningId,
                 time(),
-            ))->withInvocationId($invocationId);
+            )->withInvocationId($invocationId);
         }
 
         if ($textStartEmitted) {
-            yield (new TextEnd(
+            yield new TextEnd(
                 $this->generateEventId(),
                 $messageId,
                 time(),
-            ))->withInvocationId($invocationId);
+            )->withInvocationId($invocationId);
         }
 
         if (Value::filled($pendingToolCalls) && $finishReason === 'tool_calls') {
             $toolCalls = $this->mapStreamToolCalls($pendingToolCalls);
 
             foreach ($toolCalls as $toolCall) {
-                yield (new ToolCallEvent(
+                yield new ToolCallEvent(
                     $this->generateEventId(),
                     $toolCall,
                     time(),
-                ))->withInvocationId($invocationId);
+                )->withInvocationId($invocationId);
             }
         }
 

@@ -62,7 +62,7 @@ test('it does not execute tool calls on the final generation step', function ():
         ),
     ]);
 
-    $response = (new TextGenerationLoop($gateway))->generate(
+    $response = new TextGenerationLoop($gateway)->generate(
         textGenerationLoopProvider(),
         'model',
         null,
@@ -98,7 +98,7 @@ test('it holds stream end until the streamed tool loop is complete', function ()
         ),
     ]);
 
-    $events = iterator_to_array((new TextGenerationLoop($gateway))->stream(
+    $events = iterator_to_array(new TextGenerationLoop($gateway)->stream(
         'invocation-1',
         textGenerationLoopProvider(),
         'model',
@@ -130,7 +130,7 @@ test('it does not execute streamed tool calls on the final step', function (): v
         ),
     ]);
 
-    $events = iterator_to_array((new TextGenerationLoop($gateway))->stream(
+    $events = iterator_to_array(new TextGenerationLoop($gateway)->stream(
         'invocation-1',
         textGenerationLoopProvider(),
         'model',
@@ -160,7 +160,7 @@ test('it clamps non-positive maxSteps to at least one turn', function (int $maxS
         ),
     ]);
 
-    $response = (new TextGenerationLoop($gateway))->generate(
+    $response = new TextGenerationLoop($gateway)->generate(
         textGenerationLoopProvider(),
         'model',
         null,
@@ -191,7 +191,7 @@ test('it accumulates streamed usage across multi-step turns', function (): void 
         ),
     ]);
 
-    $events = iterator_to_array((new TextGenerationLoop($gateway))->stream(
+    $events = iterator_to_array(new TextGenerationLoop($gateway)->stream(
         'invocation-1',
         textGenerationLoopProvider(),
         'model',
@@ -222,7 +222,7 @@ test('it throws when generation tool calls do not match local tools', function (
         ),
     ]);
 
-    expect(fn(): TextResponse => (new TextGenerationLoop($gateway))->generate(
+    expect(fn(): TextResponse => new TextGenerationLoop($gateway)->generate(
         textGenerationLoopProvider(),
         'model',
         null,
@@ -240,7 +240,7 @@ test('it throws when streaming tool calls do not match local tools', function ()
         ),
     ]);
 
-    expect(fn(): array => iterator_to_array((new TextGenerationLoop($gateway))->stream(
+    expect(fn(): array => iterator_to_array(new TextGenerationLoop($gateway)->stream(
         'invocation-1',
         textGenerationLoopProvider(),
         'model',
@@ -255,7 +255,7 @@ test('it throws when a turn completes without a step response', function (): voi
         textGenerationLoopStreamStep(events: [new TextDelta('text-delta', 'message-1', 'partial', time())]),
     ]);
 
-    expect(fn(): array => iterator_to_array((new TextGenerationLoop($gateway))->stream(
+    expect(fn(): array => iterator_to_array(new TextGenerationLoop($gateway)->stream(
         'invocation-1',
         textGenerationLoopProvider(),
         'model',
@@ -277,7 +277,7 @@ test('it yields the error and then throws it when a turn errors without a stream
 
     try {
         foreach (
-            (new TextGenerationLoop($gateway))->stream(
+            new TextGenerationLoop($gateway)->stream(
                 'invocation-1',
                 textGenerationLoopProvider(),
                 'model',
@@ -315,7 +315,7 @@ test('it pauses gated tool calls without executing them while running ungated ca
         new StepResponse('', [$gatedCall, $ungatedCall], FinishReason::ToolCalls, new TextUsage(), new Meta('fake', 'model')),
     ]);
 
-    $response = (new TextGenerationLoop($gateway))->generate(
+    $response = new TextGenerationLoop($gateway)->generate(
         textGenerationLoopProvider(),
         'model',
         null,
@@ -347,7 +347,7 @@ test('it resumes a mixed batch of approved, edited, and rejected calls', functio
         new StepResponse('done', [], FinishReason::Stop, new TextUsage(), new Meta('fake', 'model')),
     ]);
 
-    $response = (new TextGenerationLoop($gateway))->generate(
+    $response = new TextGenerationLoop($gateway)->generate(
         textGenerationLoopProvider(),
         'model',
         null,
@@ -378,7 +378,7 @@ test('mismatched or stale approval decisions are rejected', function (): void {
     $tool = new TextGenerationLoopApprovableTool();
     $pendingCall = new ToolCall('call-1', 'TextGenerationLoopApprovableTool', ['value' => 'pending'], 'call-1');
 
-    expect(fn(): TextResponse => (new TextGenerationLoop(new TextGenerationLoopFakeGateway()))->generate(
+    expect(fn(): TextResponse => new TextGenerationLoop(new TextGenerationLoopFakeGateway())->generate(
         textGenerationLoopProvider(),
         'model',
         null,
@@ -392,7 +392,7 @@ test('mismatched or stale approval decisions are rejected', function (): void {
 
     $settledCall = new ToolCall('call-1', 'TextGenerationLoopApprovableTool', ['value' => 'approved'], 'call-1');
 
-    expect(fn(): TextResponse => (new TextGenerationLoop(new TextGenerationLoopFakeGateway()))->generate(
+    expect(fn(): TextResponse => new TextGenerationLoop(new TextGenerationLoopFakeGateway())->generate(
         textGenerationLoopProvider(),
         'model',
         null,
@@ -420,7 +420,7 @@ test('it emits streamed approval requests without executing gated tools', functi
         ),
     ]);
 
-    $events = iterator_to_array((new TextGenerationLoop($gateway))->stream(
+    $events = iterator_to_array(new TextGenerationLoop($gateway)->stream(
         'invocation-1',
         textGenerationLoopProvider(),
         'model',
@@ -449,7 +449,7 @@ test('it resumes a paused step running only the still-pending gated call', funct
         new StepResponse('done', [], FinishReason::Stop, new TextUsage(), new Meta('fake', 'model')),
     ]);
 
-    $response = (new TextGenerationLoop($gateway))->generate(
+    $response = new TextGenerationLoop($gateway)->generate(
         textGenerationLoopProvider(),
         'model',
         null,
@@ -478,7 +478,7 @@ test('a bare rejection stops the loop without another model call', function (): 
     $toolCall = new ToolCall('call-1', 'TextGenerationLoopApprovableTool', ['value' => 'blocked'], 'call-1');
     $gateway = new TextGenerationLoopFakeGateway();
 
-    $response = (new TextGenerationLoop($gateway))->generate(
+    $response = new TextGenerationLoop($gateway)->generate(
         textGenerationLoopProvider(),
         'model',
         null,
@@ -497,14 +497,14 @@ test('a bare rejection stops the loop without another model call', function (): 
 });
 
 test('a gated tool with approval disabled executes without pausing', function (): void {
-    $tool = (new TextGenerationLoopApprovableTool())->withoutApproval();
+    $tool = new TextGenerationLoopApprovableTool()->withoutApproval();
     $toolCall = new ToolCall('call-1', 'TextGenerationLoopApprovableTool', ['value' => 'safe'], 'call-1');
     $gateway = new TextGenerationLoopFakeGateway([
         new StepResponse('', [$toolCall], FinishReason::ToolCalls, new TextUsage(), new Meta('fake', 'model')),
         new StepResponse('done', [], FinishReason::Stop, new TextUsage(), new Meta('fake', 'model')),
     ]);
 
-    $response = (new TextGenerationLoop($gateway))->generate(
+    $response = new TextGenerationLoop($gateway)->generate(
         textGenerationLoopProvider(),
         'model',
         null,
@@ -527,7 +527,7 @@ test('a bare rejection beside an approved call records the executed result and s
 
     $recorded = null;
 
-    $response = (new TextGenerationLoop($gateway))->generate(
+    $response = new TextGenerationLoop($gateway)->generate(
         textGenerationLoopProvider(),
         'model',
         null,
@@ -557,7 +557,7 @@ test('a streamed bare rejection stops the loop even beside an approved call', fu
     $secondCall = new ToolCall('call-2', 'TextGenerationLoopApprovableTool', ['value' => 'blocked'], 'call-2');
     $gateway = new TextGenerationLoopFakeGateway();
 
-    $events = iterator_to_array((new TextGenerationLoop($gateway))->stream(
+    $events = iterator_to_array(new TextGenerationLoop($gateway)->stream(
         'invocation-1',
         textGenerationLoopProvider(),
         'model',
@@ -581,13 +581,13 @@ test('a streamed bare rejection stops the loop even beside an approved call', fu
 });
 
 test('a relaxed gate with no decision fails closed instead of auto-running the tool', function (): void {
-    $tool = (new TextGenerationLoopApprovableTool())->withoutApproval();
+    $tool = new TextGenerationLoopApprovableTool()->withoutApproval();
     $toolCall = new ToolCall('call-1', 'TextGenerationLoopApprovableTool', ['value' => 'approved'], 'call-1');
     $gateway = new TextGenerationLoopFakeGateway([
         new StepResponse('done', [], FinishReason::Stop, new TextUsage(), new Meta('fake', 'model')),
     ]);
 
-    $response = (new TextGenerationLoop($gateway))->generate(
+    $response = new TextGenerationLoop($gateway)->generate(
         textGenerationLoopProvider(),
         'model',
         null,
@@ -612,7 +612,7 @@ test('a resumed mixed batch merges its results into the pause turn answering mes
         new StepResponse('done', [], FinishReason::Stop, new TextUsage(), new Meta('fake', 'model')),
     ]);
 
-    $response = (new TextGenerationLoop($gateway))->generate(
+    $response = new TextGenerationLoop($gateway)->generate(
         textGenerationLoopProvider(),
         'model',
         null,
@@ -646,7 +646,7 @@ test('a plain generation settles abandoned pauses before calling the model, each
         new StepResponse('Sure, moving on.', [], FinishReason::Stop, new TextUsage(), new Meta('fake', 'model')),
     ]);
 
-    $response = (new TextGenerationLoop($gateway))->generate(
+    $response = new TextGenerationLoop($gateway)->generate(
         textGenerationLoopProvider(),
         'model',
         null,
@@ -686,7 +686,7 @@ test('a default decision approves every gated call while an explicit decision ov
         new StepResponse('done', [], FinishReason::Stop, new TextUsage(), new Meta('fake', 'model')),
     ]);
 
-    $response = (new TextGenerationLoop($gateway))->generate(
+    $response = new TextGenerationLoop($gateway)->generate(
         textGenerationLoopProvider(),
         'model',
         null,
@@ -712,7 +712,7 @@ test('a default decision does not excuse decisions for unknown tool calls', func
     $tool = new TextGenerationLoopApprovableTool();
     $toolCall = new ToolCall('call-1', 'TextGenerationLoopApprovableTool', ['value' => 'pending'], 'call-1');
 
-    expect(fn(): TextResponse => (new TextGenerationLoop(new TextGenerationLoopFakeGateway()))->generate(
+    expect(fn(): TextResponse => new TextGenerationLoop(new TextGenerationLoopFakeGateway())->generate(
         textGenerationLoopProvider(),
         'model',
         null,
@@ -735,7 +735,7 @@ test('a streamed default rejection marks the tool results as unsuccessful', func
         ),
     ]);
 
-    $events = iterator_to_array((new TextGenerationLoop($gateway))->stream(
+    $events = iterator_to_array(new TextGenerationLoop($gateway)->stream(
         'invocation-1',
         textGenerationLoopProvider(),
         'model',
@@ -766,7 +766,7 @@ test('an approval resume settles an earlier abandoned pause', function (): void 
         new StepResponse('done', [], FinishReason::Stop, new TextUsage(), new Meta('fake', 'model')),
     ]);
 
-    $response = (new TextGenerationLoop($gateway))->generate(
+    $response = new TextGenerationLoop($gateway)->generate(
         textGenerationLoopProvider(),
         'model',
         null,
@@ -800,7 +800,7 @@ test('a gated tool call on the final step pauses instead of being exhausted', fu
         new StepResponse('', [$gatedCall, $ungatedCall], FinishReason::ToolCalls, new TextUsage(), new Meta('fake', 'model')),
     ]);
 
-    $response = (new TextGenerationLoop($gateway))->generate(
+    $response = new TextGenerationLoop($gateway)->generate(
         textGenerationLoopProvider(),
         'model',
         null,
@@ -853,13 +853,13 @@ test('a pre-validated streamed resume executes the approved tool exactly once', 
 });
 
 test('a gate that has relaxed since the pause can still be resumed', function (): void {
-    $tool = (new TextGenerationLoopApprovableTool())->withoutApproval();
+    $tool = new TextGenerationLoopApprovableTool()->withoutApproval();
     $toolCall = new ToolCall('call-1', 'TextGenerationLoopApprovableTool', ['value' => 'approved'], 'call-1');
     $gateway = new TextGenerationLoopFakeGateway([
         new StepResponse('done', [], FinishReason::Stop, new TextUsage(), new Meta('fake', 'model')),
     ]);
 
-    $response = (new TextGenerationLoop($gateway))->generate(
+    $response = new TextGenerationLoop($gateway)->generate(
         textGenerationLoopProvider(),
         'model',
         null,
@@ -883,7 +883,7 @@ test('it repairs missing generation tool calls for agents with the repair attrib
         new StepResponse('Done', [], FinishReason::Stop, new TextUsage(), new Meta('fake', 'model')),
     ]);
 
-    $response = (new TextGenerationLoop($gateway))->generate(
+    $response = new TextGenerationLoop($gateway)->generate(
         textGenerationLoopProvider(),
         'model',
         null,
@@ -908,7 +908,7 @@ test('it budgets an implicit step for a repaired tool call', function (): void {
         new StepResponse('Done', [], FinishReason::Stop, new TextUsage(), new Meta('fake', 'model')),
     ]);
 
-    $response = (new TextGenerationLoop($gateway))->generate(
+    $response = new TextGenerationLoop($gateway)->generate(
         textGenerationLoopProvider(),
         'model',
         null,
@@ -931,7 +931,7 @@ test('it reports no available tools while repairing missing tool calls', functio
         new StepResponse('Done', [], FinishReason::Stop, new TextUsage(), new Meta('fake', 'model')),
     ]);
 
-    $response = (new TextGenerationLoop($gateway))->generate(
+    $response = new TextGenerationLoop($gateway)->generate(
         textGenerationLoopProvider(),
         'model',
         null,
@@ -949,7 +949,7 @@ test('it preserves the exhausted result for unknown tools without the repair att
         new StepResponse('', [new ToolCall('call-1', 'MissingTool', [], 'call-1')], FinishReason::ToolCalls, new TextUsage(), new Meta('fake', 'model')),
     ]);
 
-    $response = (new TextGenerationLoop($gateway))->generate(
+    $response = new TextGenerationLoop($gateway)->generate(
         textGenerationLoopProvider(),
         'model',
         null,
@@ -968,7 +968,7 @@ test('it preserves the exhausted result for unknown tools without the repair att
 test('it throws when an approved tool is unavailable despite the repair attribute', function (): void {
     $toolCall = new ToolCall('call-1', 'MissingTool', [], 'call-1');
 
-    expect(fn(): TextResponse => (new TextGenerationLoop(new TextGenerationLoopFakeGateway()))->generate(
+    expect(fn(): TextResponse => new TextGenerationLoop(new TextGenerationLoopFakeGateway())->generate(
         textGenerationLoopProvider(),
         'model',
         null,
@@ -988,7 +988,7 @@ test('it sends the deferred tools as regular tools when the provider does not su
     $regular = new TextGenerationLoopCountingTool();
     $deferred = new TextGenerationLoopCountingTool();
 
-    (new TextGenerationLoop($gateway))->generate(
+    new TextGenerationLoop($gateway)->generate(
         textGenerationLoopProvider(),
         'model',
         null,
@@ -1009,7 +1009,7 @@ test('it sends the deferred tools as regular tools on a streamed generation when
     $regular = new TextGenerationLoopCountingTool();
     $deferred = new TextGenerationLoopCountingTool();
 
-    iterator_to_array((new TextGenerationLoop($gateway))->stream(
+    iterator_to_array(new TextGenerationLoop($gateway)->stream(
         'invocation-1',
         textGenerationLoopProvider(),
         'model',
@@ -1031,7 +1031,7 @@ test('it drops provider tools the provider does not support before calling the g
     $provider = Double::for(TextProvider::class, SupportsWebSearch::class);
     $provider->allows('name')->returns('fake');
 
-    (new TextGenerationLoop($gateway))->generate(
+    new TextGenerationLoop($gateway)->generate(
         $provider,
         'model',
         null,
@@ -1050,7 +1050,7 @@ test('it rejects more than one tool search wrapper on a supporting provider', fu
         new ToolSearch(tools: [new TextGenerationLoopCountingTool()]),
     ];
 
-    expect(fn(): TextResponse => (new TextGenerationLoop($gateway))->generate(
+    expect(fn(): TextResponse => new TextGenerationLoop($gateway)->generate(
         textGenerationLoopToolSearchProvider(),
         'model',
         null,
@@ -1066,7 +1066,7 @@ test('it allows a single tool search wrapper on a supporting provider', function
         new StepResponse('done', [], FinishReason::Stop, new TextUsage(), new Meta('fake', 'model')),
     ]);
 
-    $response = (new TextGenerationLoop($gateway))->generate(
+    $response = new TextGenerationLoop($gateway)->generate(
         textGenerationLoopToolSearchProvider(),
         'model',
         null,
@@ -1114,8 +1114,8 @@ function textGenerationLoopAgentTool(Closure|string $text = 'sub-agent result'):
     $agent->expects('stream')->times(minimum: 1)->resolves(fn(): StreamableAgentResponse => new StreamableAgentResponse(
         'sub-invocation',
         $text instanceof Closure ? $text : fn(): Generator => yield from [
-            (new TextDelta('sub-delta', 'sub-message', $text, time()))->withInvocationId('sub-invocation'),
-            (new StreamEnd('sub-end', FinishReason::Stop->value, new TextUsage(3, 4), time()))->withInvocationId('sub-invocation'),
+            new TextDelta('sub-delta', 'sub-message', $text, time())->withInvocationId('sub-invocation'),
+            new StreamEnd('sub-end', FinishReason::Stop->value, new TextUsage(3, 4), time())->withInvocationId('sub-invocation'),
         ],
         new Meta('fake', 'sub-model'),
     ));
@@ -1142,7 +1142,7 @@ function textGenerationLoopSubAgentStream(array $tools, array $toolCalls, int $m
         );
     }
 
-    return iterator_to_array((new TextGenerationLoop(new TextGenerationLoopFakeGateway(streams: $steps)))->stream(
+    return iterator_to_array(new TextGenerationLoop(new TextGenerationLoopFakeGateway(streams: $steps))->stream(
         'invocation-1',
         textGenerationLoopProvider(),
         'model',
@@ -1246,7 +1246,7 @@ test('a sub-agent runs synchronously through the non-streaming loop', function (
         new StepResponse('done', [], FinishReason::Stop, new TextUsage(), new Meta('fake', 'model')),
     ]);
 
-    $response = (new TextGenerationLoop($gateway))->generate(
+    $response = new TextGenerationLoop($gateway)->generate(
         textGenerationLoopProvider(),
         'model',
         null,

@@ -22,13 +22,13 @@ test('s3 document toArray reflects url bucket owner and mime', function (): void
 });
 
 test('s3 document name falls back to basename from s3 url', function (): void {
-    $array = (new S3Document('s3://my-bucket/path/report.pdf'))->toArray();
+    $array = new S3Document('s3://my-bucket/path/report.pdf')->toArray();
 
     expect($array['name'])->toBe('report.pdf');
 });
 
 test('s3 document content cannot be read directly', function (): void {
-    expect(fn(): string => (new S3Document('s3://my-bucket/path/report.pdf'))->content())
+    expect(fn(): string => new S3Document('s3://my-bucket/path/report.pdf')->content())
         ->toThrow(InvalidArgumentException::class, 'S3Document cannot be read directly.');
 });
 

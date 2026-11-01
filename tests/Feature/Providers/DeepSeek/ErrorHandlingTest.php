@@ -26,7 +26,7 @@ test('http error response throws request exception', function (): void {
         ], 400),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'deepseek',
     );
@@ -42,7 +42,7 @@ test('rate limit response throws rate limited exception', function (): void {
         ], 429),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'deepseek',
     );
@@ -58,7 +58,7 @@ test('overloaded response throws provider overloaded exception', function (): vo
         ], 503),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'deepseek',
     );
@@ -76,7 +76,7 @@ test('402 response throws insufficient credits exception', function (): void {
         ], 402),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'deepseek',
     );
@@ -92,7 +92,7 @@ test('error in 200 response throws ai exception', function (): void {
         ], 200),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'deepseek',
     );

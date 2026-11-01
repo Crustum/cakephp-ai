@@ -23,7 +23,7 @@ test('user message maps to groq format', function (): void {
         'api.groq.com/*' => fakeGroqResponse(),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         IntegrationPrompts::question('knowledge'),
         provider: 'groq',
     );
@@ -46,7 +46,7 @@ test('tool result follow up maps assistant and tool result messages', function (
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt(
+    new ToolUsingAgent(fixed: true)->prompt(
         'Generate a number',
         provider: 'groq',
     );

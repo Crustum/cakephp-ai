@@ -5,14 +5,14 @@ use Crustum\Ai\Responses\Data;
 use Crustum\Ai\Streaming\Event\ToolResult;
 
 test('a preliminary result flags itself while keeping the identity of the tool call it belongs to', function (): void {
-    $event = (new ToolResult(
+    $event = new ToolResult(
         'event-1',
         new Data\ToolResult('call-1', 'research_agent', ['task' => 'Research'], 'Working...'),
         true,
         null,
         100,
         preliminary: true,
-    ))->withInvocationId('parent-invocation');
+    )->withInvocationId('parent-invocation');
 
     expect($event->toArray())->toBe([
         'id' => 'event-1',

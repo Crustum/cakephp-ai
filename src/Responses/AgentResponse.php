@@ -77,7 +77,7 @@ class AgentResponse extends TextResponse
     {
         $pendingApprovals = is_array($pendingApprovals) ? $pendingApprovals : $pendingApprovals->toList();
 
-        return (new self('fake-invocation', '', new TextUsage(), new Meta()))
+        return new self('fake-invocation', '', new TextUsage(), new Meta())
             ->withPendingApprovals(collection($pendingApprovals));
     }
 

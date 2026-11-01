@@ -16,7 +16,7 @@ test('provider options are included in the generation config', function (): void
         'generativelanguage.googleapis.com/*' => $this->fakeTextResponse(),
     ]);
 
-    (new ProviderOptionsAgent())->prompt(
+    new ProviderOptionsAgent()->prompt(
         'Hi',
         provider: 'gemini',
     );
@@ -29,7 +29,7 @@ test('request body does not contain provider options when agent does not impleme
         'generativelanguage.googleapis.com/*' => $this->fakeTextResponse(),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'gemini',
     );
@@ -45,7 +45,7 @@ test('provider options are persisted in tool call follow up requests', function 
         ]),
     ]);
 
-    $response = (new ProviderOptionsWithToolsAgent())->prompt(
+    $response = new ProviderOptionsWithToolsAgent()->prompt(
         'Generate a random number',
         provider: 'gemini',
     );

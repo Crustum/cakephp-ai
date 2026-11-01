@@ -23,7 +23,7 @@ test('stream fails over to next provider when primary is rate limited', function
     aiConfigureGroqFailoverProviders();
     aiFakeGroqStreamFailoverHttp();
 
-    $response = (new AssistantAgent())->stream(
+    $response = new AssistantAgent()->stream(
         'Hello',
         provider: ['primary', 'backup'],
     );
@@ -62,7 +62,7 @@ test('stream retries a rate limited provider after its Retry-After delay before 
         ]),
     ]);
 
-    $response = (new AssistantAgent())->stream(
+    $response = new AssistantAgent()->stream(
         'Hello',
         provider: ['primary', 'backup'],
     );
@@ -85,7 +85,7 @@ test('stream throws last exception when all providers fail', function (): void {
         ]),
     ]);
 
-    $response = (new AssistantAgent())->stream(
+    $response = new AssistantAgent()->stream(
         'Hello',
         provider: ['primary', 'backup'],
     );
@@ -100,7 +100,7 @@ test('stream then callback is invoked after failover', function (): void {
     aiConfigureGroqFailoverProviders();
     aiFakeGroqStreamFailoverHttp();
 
-    $response = (new AssistantAgent())->stream(
+    $response = new AssistantAgent()->stream(
         'Hello',
         provider: ['primary', 'backup'],
     );
@@ -130,7 +130,7 @@ test('stream does not fail over when primary succeeds', function (): void {
         ),
     ]);
 
-    $response = (new AssistantAgent())->stream(
+    $response = new AssistantAgent()->stream(
         'Hello',
         provider: ['primary', 'backup'],
     );
@@ -156,7 +156,7 @@ test('single provider stream does not dispatch failover event when rate limited'
         '*' => $this->httpResponse(['error' => ['message' => 'Rate limited']], 429),
     ]);
 
-    $response = (new AssistantAgent())->stream(
+    $response = new AssistantAgent()->stream(
         'Hello',
         provider: 'primary',
     );
@@ -180,7 +180,7 @@ test('stream does not fail over when primary emits event then throws', function 
             fn($provider, $prompt): StreamableAgentResponse => new StreamableAgentResponse(
                 Str::uuid7(),
                 function () {
-                    yield (new TextDelta('m1', 'm1', 'partial', 0))->withInvocationId('inner-fail');
+                    yield new TextDelta('m1', 'm1', 'partial', 0)->withInvocationId('inner-fail');
 
                     throw RateLimitedException::forProvider('mid_stream_failing');
                 },
@@ -193,14 +193,14 @@ test('stream does not fail over when primary emits event then throws', function 
             fn($provider, $prompt): StreamableAgentResponse => new StreamableAgentResponse(
                 Str::uuid7(),
                 function () {
-                    yield (new TextDelta('m2', 'm2', 'World', 0))->withInvocationId('inner-success');
+                    yield new TextDelta('m2', 'm2', 'World', 0)->withInvocationId('inner-success');
                 },
                 new Meta($provider->name(), $prompt->model),
             ),
         ),
     ]);
 
-    $response = (new AssistantAgent())->stream(
+    $response = new AssistantAgent()->stream(
         'Hello',
         provider: ['primary', 'backup'],
     );
@@ -240,7 +240,7 @@ test('stream does not fail over when primary throws non failoverable exception',
                 return new StreamableAgentResponse(
                     Str::uuid7(),
                     function () {
-                        yield (new TextDelta('m2', 'm2', 'World', 0))->withInvocationId('inner-success');
+                        yield new TextDelta('m2', 'm2', 'World', 0)->withInvocationId('inner-success');
                     },
                     new Meta($provider->name(), $prompt->model),
                 );
@@ -248,7 +248,7 @@ test('stream does not fail over when primary throws non failoverable exception',
         ),
     ]);
 
-    $response = (new AssistantAgent())->stream(
+    $response = new AssistantAgent()->stream(
         'Hello',
         provider: ['primary', 'backup'],
     );
@@ -272,7 +272,7 @@ test('stream conversation state survives failover', function (): void {
     $user = (object)['id' => 'user-1'];
     $existingConversationId = 'existing-conv-1';
 
-    $response = (new RememberingAssistantAgent())
+    $response = new RememberingAssistantAgent()
         ->continue($existingConversationId, $user)
         ->stream('Hello', provider: ['primary', 'backup']);
 
@@ -300,7 +300,7 @@ test('first turn stream failover persists its reserved conversation', function (
     aiConfigureGroqFailoverProviders();
     aiFakeGroqStreamFailoverHttp();
 
-    $agent = (new RememberingAssistantAgent())->forUser((object)['id' => 'user-1']);
+    $agent = new RememberingAssistantAgent()->forUser((object)['id' => 'user-1']);
     $response = $agent->stream('Hello', provider: ['primary', 'backup']);
 
     foreach ($response as $_) {

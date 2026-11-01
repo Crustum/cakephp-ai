@@ -69,7 +69,7 @@ test('throws when response storage is disabled because hosted search requires st
 });
 
 test('forwards provider options onto the tool_search entry', function (): void {
-    $search = (new ToolSearch(tools: [new FixedNumberGenerator()]))
+    $search = new ToolSearch(tools: [new FixedNumberGenerator()])
         ->withProviderOptions(['foo' => 'bar']);
 
     $mapped = openAiToolSearchMapper()->map([new NonStrictTool(), $search], openAiToolSearchProvider());

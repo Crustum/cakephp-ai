@@ -32,7 +32,7 @@ test('a gated tool on a non-conversational agent throws when it pauses', functio
         ]),
     ]);
 
-    (new StatelessApprovableAgent())->prompt('Generate a number', provider: 'anthropic');
+    new StatelessApprovableAgent()->prompt('Generate a number', provider: 'anthropic');
 })->throws(ApprovalNotResumableException::class);
 
 test('a gated tool on a non-conversational agent throws before streaming a pause to the client', function (): void {
@@ -40,7 +40,7 @@ test('a gated tool on a non-conversational agent throws before streaming a pause
         new ToolCall('toolu_1', 'ApprovableNumberGenerator', [], 'result-1'),
     ]);
 
-    $stream = (new StatelessApprovableAgent())->stream('Generate a number');
+    $stream = new StatelessApprovableAgent()->stream('Generate a number');
 
     $events = [];
     $thrown = null;
@@ -75,7 +75,7 @@ test('a gated tool pauses instead of throwing when the client replays history, e
         ]),
     ]);
 
-    $paused = (new StatelessApprovableAgent())
+    $paused = new StatelessApprovableAgent()
         ->withMessages([])
         ->prompt('Generate a number', provider: 'anthropic');
 
@@ -105,7 +105,7 @@ test('a stateless pause resumes from client-replayed history when approved', fun
         ]],
     ]);
 
-    $response = (new StatelessApprovableAgent())
+    $response = new StatelessApprovableAgent()
         ->withMessages($chat->history())
         ->prompt($chat, provider: 'anthropic');
 
@@ -134,7 +134,7 @@ test('a gated tool on a conversational agent pauses ownerless instead of throwin
         ]),
     ]);
 
-    $paused = (new RememberingApprovableAgent())->prompt('Generate a number', provider: 'anthropic');
+    $paused = new RememberingApprovableAgent()->prompt('Generate a number', provider: 'anthropic');
 
     expect($paused->hasPendingApprovals())->toBeTrue()
         ->and($paused->conversationId)->not->toBeNull();
@@ -168,7 +168,7 @@ test('a non-resumable pause runs its step, then throws', function (): void {
         ]),
     ]);
 
-    expect(fn(): mixed => (new StatelessMixedToolsAgent())->prompt('Record and generate', provider: 'anthropic'))
+    expect(fn(): mixed => new StatelessMixedToolsAgent()->prompt('Record and generate', provider: 'anthropic'))
         ->toThrow(ApprovalNotResumableException::class)
         ->and(SideEffectRecorder::$invocations)->toBe(1);
 });

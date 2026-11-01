@@ -163,12 +163,12 @@ test('openai timeout is preserved in tool call follow up', function (): void {
     Configure::write('Ai.providers.openai.key', 'test-key');
 
     $spy = new SpyOpenAiGateway(EventManager::instance());
-    $provider = (new OpenAiProvider(Configure::read('Ai.providers.openai'), EventManager::instance()))
+    $provider = new OpenAiProvider(Configure::read('Ai.providers.openai'), EventManager::instance())
         ->useTextGateway($spy);
 
     aiRegisterTextProvider('openai', $provider);
 
-    (new TimeoutToolAgent())->prompt('Give me a number', provider: 'openai');
+    new TimeoutToolAgent()->prompt('Give me a number', provider: 'openai');
 
     expect($spy->capturedTimeouts)->toHaveCount(2)
         ->and($spy->capturedTimeouts[0])->toBe(300)
@@ -186,12 +186,12 @@ test('anthropic timeout is preserved in tool call follow up', function (): void 
     Configure::write('Ai.providers.anthropic.key', 'test-key');
 
     $spy = new SpyAnthropicGateway(EventManager::instance());
-    $provider = (new AnthropicProvider(Configure::read('Ai.providers.anthropic'), EventManager::instance()))
+    $provider = new AnthropicProvider(Configure::read('Ai.providers.anthropic'), EventManager::instance())
         ->useTextGateway($spy);
 
     aiRegisterTextProvider('anthropic', $provider);
 
-    (new TimeoutToolAgent())->prompt('Give me a number', provider: 'anthropic');
+    new TimeoutToolAgent()->prompt('Give me a number', provider: 'anthropic');
 
     expect($spy->capturedTimeouts)->toHaveCount(2)
         ->and($spy->capturedTimeouts[0])->toBe(300)
@@ -209,12 +209,12 @@ test('groq timeout is preserved in tool call follow up', function (): void {
     Configure::write('Ai.providers.groq.key', 'test-key');
 
     $spy = new SpyGroqGateway(EventManager::instance());
-    $provider = (new GroqProvider(Configure::read('Ai.providers.groq'), EventManager::instance()))
+    $provider = new GroqProvider(Configure::read('Ai.providers.groq'), EventManager::instance())
         ->useTextGateway($spy);
 
     aiRegisterTextProvider('groq', $provider);
 
-    (new TimeoutToolAgent())->prompt('Give me a number', provider: 'groq');
+    new TimeoutToolAgent()->prompt('Give me a number', provider: 'groq');
 
     expect($spy->capturedTimeouts)->toHaveCount(2)
         ->and($spy->capturedTimeouts[0])->toBe(300)
@@ -232,12 +232,12 @@ test('gemini timeout is preserved in tool call follow up', function (): void {
     Configure::write('Ai.providers.gemini.key', 'test-key');
 
     $spy = new SpyGeminiGateway(EventManager::instance());
-    $provider = (new GeminiProvider(Configure::read('Ai.providers.gemini'), EventManager::instance()))
+    $provider = new GeminiProvider(Configure::read('Ai.providers.gemini'), EventManager::instance())
         ->useTextGateway($spy);
 
     aiRegisterTextProvider('gemini', $provider);
 
-    (new TimeoutToolAgent())->prompt('Give me a number', provider: 'gemini');
+    new TimeoutToolAgent()->prompt('Give me a number', provider: 'gemini');
 
     expect($spy->capturedTimeouts)->toHaveCount(2)
         ->and($spy->capturedTimeouts[0])->toBe(300)

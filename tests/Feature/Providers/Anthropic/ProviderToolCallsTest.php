@@ -21,7 +21,7 @@ test('server tool use and result blocks land on the step keyed by the tool use',
         ]),
     ]);
 
-    $response = (new AssistantAgent())->prompt('Search', provider: 'anthropic');
+    $response = new AssistantAgent()->prompt('Search', provider: 'anthropic');
 
     expect(array_map(fn(ProviderToolCall $call): array => [$call->id, $call->type], $response->steps->first()->providerToolCalls))
         ->toBe([['srvtoolu_1', 'server_tool_use'], ['srvtoolu_1', 'web_search_tool_result']])
@@ -47,7 +47,7 @@ test('text before and after a server tool is separated by a blank line while cit
         ]),
     ]);
 
-    $response = (new AssistantAgent())->prompt('Search', provider: 'anthropic');
+    $response = new AssistantAgent()->prompt('Search', provider: 'anthropic');
 
     expect($response->text)->toBe("Let me check.\n\nThe latest stable version is CakePHP 5");
 });
@@ -69,7 +69,7 @@ test('text around a redacted thinking block is not separated', function (): void
         ]),
     ]);
 
-    $response = (new AssistantAgent())->prompt('Hello', provider: 'anthropic');
+    $response = new AssistantAgent()->prompt('Hello', provider: 'anthropic');
 
     expect($response->text)->toBe('FirstSecond');
 });
@@ -92,7 +92,7 @@ test('text after a server tool is not separated when the model already ended the
         ]),
     ]);
 
-    $response = (new AssistantAgent())->prompt('Search', provider: 'anthropic');
+    $response = new AssistantAgent()->prompt('Search', provider: 'anthropic');
 
     expect($response->text)->toBe("Let me check.\nDone");
 });

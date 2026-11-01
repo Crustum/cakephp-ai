@@ -18,7 +18,7 @@ test('http error response throws request exception', function (): void {
         ], 400),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'anthropic',
     );
@@ -35,7 +35,7 @@ test('rate limit response throws rate limited exception', function (): void {
         ], 429),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'anthropic',
     );
@@ -52,7 +52,7 @@ test('insufficient credit response throws insufficient credits exception', funct
         ], 400),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'anthropic',
     );
@@ -76,7 +76,7 @@ test('error in 200 response throws ai exception', function (): void {
         ], 200),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'anthropic',
     );
@@ -93,7 +93,7 @@ test('529 overloaded response throws provider overloaded exception', function ()
         ], 529),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'anthropic',
     );
@@ -110,7 +110,7 @@ test('transient upstream errors fail over as overloaded', function (int $status)
         ], $status),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'anthropic',
     );

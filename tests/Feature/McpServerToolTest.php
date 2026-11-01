@@ -51,5 +51,5 @@ test('mcp server tools expose their annotations', function (): void {
     $tool = new #[IsReadOnly] class extends FakeMcpServerTool {
     };
 
-    expect((new McpServerTool($tool))->annotations())->toBe(['readOnlyHint' => true]);
+    expect(new McpServerTool($tool)->annotations())->toBe(['readOnlyHint' => true]);
 });

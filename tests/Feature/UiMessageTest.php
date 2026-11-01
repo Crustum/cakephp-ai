@@ -204,7 +204,7 @@ describe('creating messages from UI messages', function (): void {
             'parts' => [['type' => 'text', 'text' => 'What about digital products?']],
         ]);
 
-        $response = (new RememberingAssistantAgent())
+        $response = new RememberingAssistantAgent()
             ->continue('conversation-123', $user)
             ->stream($message->content, $message->attachments->toList())
             ->usingVercelDataProtocol();
@@ -220,7 +220,7 @@ describe('creating messages from UI messages', function (): void {
     test('a streamed response renders as a v1 UI message stream', function (): void {
         AssistantAgent::fake(['Hello world']);
 
-        $response = (new AssistantAgent())
+        $response = new AssistantAgent()
             ->stream('Hi')
             ->usingVercelDataProtocol()
             ->toResponse();
@@ -349,7 +349,7 @@ describe('chat input from a useChat request', function (): void {
     test('a chat prompts an agent directly', function (): void {
         AssistantAgent::fake(['The creator.']);
 
-        (new AssistantAgent())->prompt(Vercel::chat(useChatMessages()));
+        new AssistantAgent()->prompt(Vercel::chat(useChatMessages()));
 
         AssistantAgent::assertPrompted(fn(AgentPrompt $prompt): bool => $prompt->prompt === 'Who made it?');
     });
@@ -510,7 +510,7 @@ describe('hydrating useChat from stored messages', function (): void {
         $ui = Vercel::toUiMessages([
             new UserMessage('Look at these', collection([
                 new RemoteImage('https://example.com/a.jpg', 'image/jpeg'),
-                (new Base64Image(base64_encode('fake-png'), 'image/png'))->as('red.png'),
+                new Base64Image(base64_encode('fake-png'), 'image/png')->as('red.png'),
             ])),
         ]);
 
@@ -530,8 +530,8 @@ describe('hydrating useChat from stored messages', function (): void {
         try {
             $ui = Vercel::toUiMessages([
                 new UserMessage('Look at this', [
-                    (new StoredImage('photo.png', 'attachments'))->withMimeType('image/png'),
-                    (new StoredImage('missing.png', 'attachments'))->withMimeType('image/png'),
+                    new StoredImage('photo.png', 'attachments')->withMimeType('image/png'),
+                    new StoredImage('missing.png', 'attachments')->withMimeType('image/png'),
                     new ProviderImage('file-123'),
                 ]),
             ]);

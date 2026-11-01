@@ -27,7 +27,7 @@ test('prompt cache attribute is ignored for Bedrock (no cache_control in body)',
 
     $gateway = $this->gatewayWithClient($client);
 
-    $response = (new TextGenerationLoop($gateway))->generate(
+    $response = new TextGenerationLoop($gateway)->generate(
         $this->bedrockProvider(),
         'us.anthropic.claude-sonnet-4-5-20250929-v1:0',
         'Hi',

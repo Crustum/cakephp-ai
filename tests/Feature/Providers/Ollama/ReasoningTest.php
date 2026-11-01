@@ -22,7 +22,7 @@ test('prompt reads the thinking off the response', function (): void {
         'eval_count' => 1,
     ])]);
 
-    $response = (new AssistantAgent())->prompt('Hi', provider: 'ollama');
+    $response = new AssistantAgent()->prompt('Hi', provider: 'ollama');
 
     expect($response->reasoning)->toBe('Let me think...')
         ->and($response->text)->toBe('Hello');

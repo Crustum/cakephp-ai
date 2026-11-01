@@ -35,7 +35,7 @@ class Text
         ?string $model = null,
         ?int $timeout = null,
     ): string {
-        return (new SummarizeAgent($sentences))
+        return new SummarizeAgent($sentences)
             ->prompt($value, provider: $provider, model: $model, timeout: $timeout)
             ->text;
     }

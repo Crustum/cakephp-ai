@@ -64,7 +64,7 @@ test('non-public or parameterized option methods are ignored', function (): void
 test('provider attribute is used when prompting', function (): void {
     AttributeAgent::fake();
 
-    (new AttributeAgent())->prompt('Hello');
+    new AttributeAgent()->prompt('Hello');
 
     AttributeAgent::assertPrompted(fn(AgentPrompt $prompt): bool => $prompt->provider->name() === Lab::Anthropic->value);
 });

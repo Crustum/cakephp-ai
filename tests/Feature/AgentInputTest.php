@@ -35,7 +35,7 @@ function agentInput(?UserMessage $message = null, ?Decisions $decisions = null):
 test('a user message may be given as the prompt', function (): void {
     AssistantAgent::fake(['Hello there.']);
 
-    $response = (new AssistantAgent())->prompt(
+    $response = new AssistantAgent()->prompt(
         new UserMessage('Hello', [new Base64Image(base64_encode('image'), 'image/png')]),
     );
 
@@ -49,7 +49,7 @@ test('a user message may be given as the prompt', function (): void {
 test('a user message may be given as the prompt when streaming', function (): void {
     AssistantAgent::fake(['Hello there.']);
 
-    iterator_to_array((new AssistantAgent())->stream(new UserMessage('Hello')));
+    iterator_to_array(new AssistantAgent()->stream(new UserMessage('Hello')));
 
     AssistantAgent::assertPrompted(fn(AgentPrompt $prompt): bool => $prompt->prompt === 'Hello');
 });
@@ -57,7 +57,7 @@ test('a user message may be given as the prompt when streaming', function (): vo
 test('agent input resolves to its user message', function (): void {
     AssistantAgent::fake(['Hello there.']);
 
-    (new AssistantAgent())->prompt(agentInput(message: new UserMessage('From agent input')));
+    new AssistantAgent()->prompt(agentInput(message: new UserMessage('From agent input')));
 
     AssistantAgent::assertPrompted(fn(AgentPrompt $prompt): bool => $prompt->prompt === 'From agent input');
 });
@@ -65,7 +65,7 @@ test('agent input resolves to its user message', function (): void {
 test('agent input resolves to its approval decisions before its user message', function (): void {
     AssistantAgent::fake();
 
-    (new AssistantAgent())->queue(agentInput(
+    new AssistantAgent()->queue(agentInput(
         message: new UserMessage('Ignored'),
         decisions: Decision::approveAll(),
     ));
@@ -76,7 +76,7 @@ test('agent input resolves to its approval decisions before its user message', f
 test('empty agent input is rejected', function (): void {
     AssistantAgent::fake();
 
-    (new AssistantAgent())->prompt(agentInput());
+    new AssistantAgent()->prompt(agentInput());
 })->throws(InvalidArgumentException::class, 'The agent input contains no user message or approval decisions.');
 
 test('ad-hoc message history is sent ahead of the prompt', function (): void {
@@ -87,7 +87,7 @@ test('ad-hoc message history is sent ahead of the prompt', function (): void {
         new AssistantMessage('Hi! How can I help you today?'),
     ];
 
-    (new AssistantAgent())->withMessages($history)->prompt('What is CakePHP?');
+    new AssistantAgent()->withMessages($history)->prompt('What is CakePHP?');
 
     AssistantAgent::assertPrompted(fn(AgentPrompt $prompt): bool => $prompt->messages === $history
         && $prompt->prompt === 'What is CakePHP?');
@@ -96,7 +96,7 @@ test('ad-hoc message history is sent ahead of the prompt', function (): void {
 test('ad-hoc message history may be given as raw arrays', function (): void {
     AssistantAgent::fake(['How can I help?']);
 
-    (new AssistantAgent())
+    new AssistantAgent()
         ->withMessages([['role' => 'user', 'content' => 'Hello']])
         ->prompt('What is CakePHP?');
 
@@ -107,7 +107,7 @@ test('ad-hoc message history may be given as raw arrays', function (): void {
 test('ad-hoc message history may be given as UI message arrays', function (): void {
     AssistantAgent::fake(['How can I help?']);
 
-    (new AssistantAgent())
+    new AssistantAgent()
         ->withMessages([['role' => 'user', 'parts' => [['type' => 'text', 'text' => 'Hello']]]])
         ->prompt('What is CakePHP?');
 
@@ -116,7 +116,7 @@ test('ad-hoc message history may be given as UI message arrays', function (): vo
 });
 
 test('ad-hoc message history may not be combined with a conversational agent', function (): void {
-    (new ConversationalAgent())->withMessages([new UserMessage('Hello')]);
+    new ConversationalAgent()->withMessages([new UserMessage('Hello')]);
 })->throws(LogicException::class);
 
 test('ad-hoc message history does not leak into a later prompt', function (): void {
@@ -137,7 +137,7 @@ test('ad-hoc message history does not leak into a later prompt', function (): vo
 test('agent input resolves to its approval decisions when broadcasting on the queue', function (): void {
     AssistantAgent::fake();
 
-    (new AssistantAgent())->broadcastOnQueue(agentInput(
+    new AssistantAgent()->broadcastOnQueue(agentInput(
         message: new UserMessage('Ignored'),
         decisions: Decision::approveAll(),
     ), new Channel('approvals'));
@@ -148,7 +148,7 @@ test('agent input resolves to its approval decisions when broadcasting on the qu
 test('a user message keeps its attachments when broadcasting on the queue', function (): void {
     AssistantAgent::fake();
 
-    (new AssistantAgent())->broadcastOnQueue(
+    new AssistantAgent()->broadcastOnQueue(
         new UserMessage('Hello', [new Base64Image(base64_encode('image'), 'image/png')]),
         new Channel('approvals'),
     );

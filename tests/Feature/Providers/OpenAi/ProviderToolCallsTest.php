@@ -25,7 +25,7 @@ test('provider tool output items land on the step', function (): void {
         ]),
     ]);
 
-    $response = (new OpenAiAgent())->prompt('Search');
+    $response = new OpenAiAgent()->prompt('Search');
 
     expect($response->steps->first()->providerToolCalls)->toHaveCount(1)
         ->and($response->steps->first()->providerToolCalls[0])->toBeInstanceOf(ProviderToolCall::class)
@@ -57,7 +57,7 @@ test('streamed provider tool items land on the step', function (): void {
         ),
     ]);
 
-    $streamEnd = collection(iterator_to_array((new OpenAiAgent())->stream('Search')))->filter(fn($event): bool => $event instanceof StreamEnd)->first();
+    $streamEnd = collection(iterator_to_array(new OpenAiAgent()->stream('Search')))->filter(fn($event): bool => $event instanceof StreamEnd)->first();
 
     expect(array_map(fn(ProviderToolCall $call): string => $call->id, $streamEnd->steps->first()->providerToolCalls))->toBe(['ws_1']);
 });

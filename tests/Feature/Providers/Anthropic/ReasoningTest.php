@@ -9,7 +9,7 @@ test('prompt reads thinking blocks off the response', function (): void {
         ['type' => 'text', 'text' => 'Hello'],
     ])]);
 
-    expect((new AssistantAgent())->prompt('Hi', provider: 'anthropic')->reasoning)->toBe('Let me think...');
+    expect(new AssistantAgent()->prompt('Hi', provider: 'anthropic')->reasoning)->toBe('Let me think...');
 });
 
 test('prompt separates each thinking block with a blank line', function (): void {
@@ -20,7 +20,7 @@ test('prompt separates each thinking block with a blank line', function (): void
         ['type' => 'text', 'text' => 'Hello'],
     ])]);
 
-    expect((new AssistantAgent())->prompt('Hi', provider: 'anthropic')->reasoning)->toBe("First.\n\nSecond.");
+    expect(new AssistantAgent()->prompt('Hi', provider: 'anthropic')->reasoning)->toBe("First.\n\nSecond.");
 });
 
 test('redacted thinking contributes no reasoning text', function (): void {
@@ -29,5 +29,5 @@ test('redacted thinking contributes no reasoning text', function (): void {
         ['type' => 'text', 'text' => 'Hello'],
     ])]);
 
-    expect((new AssistantAgent())->prompt('Hi', provider: 'anthropic')->reasoning)->toBe('');
+    expect(new AssistantAgent()->prompt('Hi', provider: 'anthropic')->reasoning)->toBe('');
 });

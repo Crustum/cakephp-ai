@@ -22,7 +22,7 @@ test('user message maps to deepseek format', function (): void {
         'api.deepseek.com/*' => fakeDeepSeekResponse(),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         IntegrationPrompts::question('knowledge'),
         provider: 'deepseek',
     );
@@ -44,7 +44,7 @@ test('tool result follow up maps assistant and tool result messages', function (
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt(
+    new ToolUsingAgent(fixed: true)->prompt(
         'Generate a number',
         provider: 'deepseek',
     );

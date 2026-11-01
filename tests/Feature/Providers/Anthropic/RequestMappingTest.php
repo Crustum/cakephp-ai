@@ -23,7 +23,7 @@ describe('request structure', function (): void {
             'api.anthropic.com/*' => $this->fakeTextResponse('CakePHP is great'),
         ]);
 
-        (new AssistantAgent())->prompt(
+        new AssistantAgent()->prompt(
             IntegrationPrompts::question('knowledge'),
             provider: 'anthropic',
             model: 'claude-sonnet-4-6',
@@ -44,7 +44,7 @@ describe('request structure', function (): void {
             'api.anthropic.com/*' => $this->fakeTextResponse(),
         ]);
 
-        (new AssistantAgent())->prompt(
+        new AssistantAgent()->prompt(
             'Hi',
             provider: 'anthropic',
         );
@@ -63,7 +63,7 @@ describe('request structure', function (): void {
             'api.anthropic.com/*' => $this->fakeTextResponse(),
         ]);
 
-        (new AssistantAgent())->prompt(
+        new AssistantAgent()->prompt(
             'Hi',
             provider: 'anthropic',
         );
@@ -76,7 +76,7 @@ describe('request structure', function (): void {
             'api.anthropic.com/*' => $this->fakeTextResponse(),
         ]);
 
-        (new AttributeAgent())->prompt(
+        new AttributeAgent()->prompt(
             'Hi',
             provider: 'anthropic',
             model: $model,
@@ -120,7 +120,7 @@ describe('request structure', function (): void {
             'api.anthropic.com/*' => $this->fakeTextResponse(),
         ]);
 
-        (new AttributeAgent())->prompt(
+        new AttributeAgent()->prompt(
             'Hi',
             provider: 'anthropic',
             model: $model,
@@ -139,7 +139,7 @@ describe('request structure', function (): void {
             'api.anthropic.com/*' => $this->fakeTextResponse(),
         ]);
 
-        (new AssistantAgent())->prompt(
+        new AssistantAgent()->prompt(
             'Hi',
             provider: 'anthropic',
         );
@@ -163,7 +163,7 @@ describe('request structure', function (): void {
             'api.anthropic.com/*' => $this->fakeTextResponse('The number is 42'),
         ]);
 
-        (new ToolUsingAgent(fixed: true))->prompt(
+        new ToolUsingAgent(fixed: true)->prompt(
             'Generate a number',
             provider: 'anthropic',
         );
@@ -182,7 +182,7 @@ describe('request structure', function (): void {
             'api.anthropic.com/*' => $this->fakeTextResponse(),
         ]);
 
-        (new AssistantAgent())->prompt(
+        new AssistantAgent()->prompt(
             'Hi',
             provider: 'anthropic',
         );
@@ -206,7 +206,7 @@ describe('request structure', function (): void {
             'api.anthropic.com/*' => $this->fakeTextResponse(),
         ]);
 
-        (new AssistantAgent())->prompt(
+        new AssistantAgent()->prompt(
             'Hi',
             provider: 'anthropic',
         );
@@ -226,7 +226,7 @@ describe('request structure', function (): void {
             'api.anthropic.com/*' => $this->fakeTextResponse(),
         ]);
 
-        (new AssistantAgent())->prompt(
+        new AssistantAgent()->prompt(
             'Hi',
             provider: 'anthropic',
         );
@@ -242,7 +242,7 @@ describe('structured output', function (): void {
             'api.anthropic.com/*' => $this->fakeStructuredResponse(['name' => 'Larry', 'age' => 30]),
         ]);
 
-        (new StructuredAgent())->prompt(
+        new StructuredAgent()->prompt(
             'Tell me about Larry',
             provider: 'anthropic',
         );
@@ -268,7 +268,7 @@ describe('structured output', function (): void {
             'api.anthropic.com/*' => $this->fakeStructuredResponse(['name' => 'Larry', 'age' => 30]),
         ]);
 
-        (new StructuredWithThinkingAgent())->prompt(
+        new StructuredWithThinkingAgent()->prompt(
             'Tell me about Larry',
             provider: 'anthropic',
         );
@@ -287,7 +287,7 @@ describe('structured output', function (): void {
             'api.anthropic.com/*' => $this->fakeStructuredResponse(['score' => 5, 'tags' => ['a']]),
         ]);
 
-        (new ConstrainedStructuredAgent())->prompt(
+        new ConstrainedStructuredAgent()->prompt(
             'Score this',
             provider: 'anthropic',
         );
@@ -320,7 +320,7 @@ describe('structured output', function (): void {
             'api.anthropic.com/*' => $this->fakeTextResponse(),
         ]);
 
-        (new StructuredAgent())->prompt(
+        new StructuredAgent()->prompt(
             'Tell me about Larry',
             provider: 'anthropic',
         );
@@ -353,7 +353,7 @@ describe('structured output', function (): void {
             'api.anthropic.com/*' => $this->fakeTextResponse(),
         ]);
 
-        (new StructuredWithThinkingAgent())->prompt(
+        new StructuredWithThinkingAgent()->prompt(
             'Tell me about Larry',
             provider: 'anthropic',
         );
@@ -380,7 +380,7 @@ describe('structured output', function (): void {
             'api.anthropic.com/*' => $this->fakeStructuredResponse(['name' => 'Larry', 'age' => 30]),
         ]);
 
-        $response = (new StructuredAgent())->prompt(
+        $response = new StructuredAgent()->prompt(
             'Tell me about Larry',
             provider: 'anthropic',
         );
@@ -398,7 +398,7 @@ describe('structured output', function (): void {
             'api.anthropic.com/*' => $this->fakeSyntheticStructuredResponse(['name' => 'Larry', 'age' => 30]),
         ]);
 
-        $response = (new StructuredAgent())->prompt(
+        $response = new StructuredAgent()->prompt(
             'Tell me about Larry',
             provider: 'anthropic',
         );
@@ -412,7 +412,7 @@ describe('response parsing', function (): void {
             'api.anthropic.com/*' => $this->fakeTextResponse('CakePHP is a PHP framework'),
         ]);
 
-        $response = (new AssistantAgent())->prompt(
+        $response = new AssistantAgent()->prompt(
             IntegrationPrompts::question('knowledge'),
             provider: 'anthropic',
         );
@@ -439,7 +439,7 @@ describe('response parsing', function (): void {
             ]),
         ]);
 
-        $response = (new AssistantAgent())->prompt(
+        $response = new AssistantAgent()->prompt(
             'Hi',
             provider: 'anthropic',
         );
@@ -469,7 +469,7 @@ describe('response parsing', function (): void {
             ]),
         ]);
 
-        $response = (new AssistantAgent())->prompt(
+        $response = new AssistantAgent()->prompt(
             'Hi',
             provider: 'anthropic',
         );
@@ -486,7 +486,7 @@ describe('tool choice', function (): void {
             'api.anthropic.com/*' => $this->fakeTextResponse('The number is 42'),
         ]);
 
-        (new ToolChoiceAgent('required'))->prompt('Generate a number', provider: 'anthropic');
+        new ToolChoiceAgent('required')->prompt('Generate a number', provider: 'anthropic');
 
         aiAssertHttpSent(fn($request): bool => $request->data()['tool_choice'] === ['type' => 'any']);
     });
@@ -496,7 +496,7 @@ describe('tool choice', function (): void {
             'api.anthropic.com/*' => $this->fakeTextResponse('The number is 42'),
         ]);
 
-        (new AttributeToolChoiceAgent())->prompt('Generate a number', provider: 'anthropic');
+        new AttributeToolChoiceAgent()->prompt('Generate a number', provider: 'anthropic');
 
         aiAssertHttpSent(fn($request): bool => $request->data()['tool_choice'] === ['type' => 'any']);
     });
@@ -506,7 +506,7 @@ describe('tool choice', function (): void {
             'api.anthropic.com/*' => $this->fakeTextResponse('The number is 42'),
         ]);
 
-        (new ToolChoiceAgent(['tool' => 'custom_named_tool']))->prompt('Generate a number', provider: 'anthropic');
+        new ToolChoiceAgent(['tool' => 'custom_named_tool'])->prompt('Generate a number', provider: 'anthropic');
 
         aiAssertHttpSent(fn($request): bool => $request->data()['tool_choice'] === ['type' => 'tool', 'name' => 'custom_named_tool']);
     });
@@ -516,7 +516,7 @@ describe('tool choice', function (): void {
             'api.anthropic.com/*' => $this->fakeTextResponse('Sure'),
         ]);
 
-        (new ToolChoiceAgent('none'))->prompt('Just talk', provider: 'anthropic');
+        new ToolChoiceAgent('none')->prompt('Just talk', provider: 'anthropic');
 
         aiAssertHttpSent(fn($request): bool => $request->data()['tool_choice'] === ['type' => 'none']);
     });
@@ -526,7 +526,7 @@ describe('tool choice', function (): void {
             'api.anthropic.com/*' => $this->fakeTextResponse('The number is 42'),
         ]);
 
-        expect(fn(): AgentResponse => (new ThinkingToolChoiceAgent())->prompt('Generate a number', provider: 'anthropic'))
+        expect(fn(): AgentResponse => new ThinkingToolChoiceAgent()->prompt('Generate a number', provider: 'anthropic'))
             ->toThrow(
                 InvalidArgumentException::class,
                 'Anthropic cannot force tool use while extended thinking is enabled.',

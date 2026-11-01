@@ -111,7 +111,7 @@ test('it refuses a half-matching participant', function (): void {
 });
 
 test('it refuses a conversation that does not exist', function (): void {
-    expect((new DatabaseConversationStore())->conversationBelongsTo(ConversationFixtures::MISSING_CONVERSATION, 'user', ConversationFixtures::PARTICIPANT))->toBeFalse();
+    expect(new DatabaseConversationStore()->conversationBelongsTo(ConversationFixtures::MISSING_CONVERSATION, 'user', ConversationFixtures::PARTICIPANT))->toBeFalse();
 });
 
 test('it matches an ownerless conversation only to a null participant', function (): void {
@@ -383,7 +383,7 @@ test('it stores one step per model round-trip from a remembered agent prompt', f
     $store = new DatabaseConversationStore();
     $conversationId = $store->storeConversation('user', $user->id, 'Tool conversation');
 
-    (new RememberingToolUsingAgent())
+    new RememberingToolUsingAgent()
         ->continue($conversationId, $user)
         ->prompt('Generate a random number', provider: 'gemini');
 
@@ -433,9 +433,9 @@ test('it preserves the gemini thought signature across a persisted tool conversa
     Configure::write('Ai.providers.gemini.key', 'test-key');
 
     $user = (object)['id' => ConversationFixtures::PARTICIPANT];
-    $conversationId = (new DatabaseConversationStore())->storeConversation('user', $user->id, 'Tool conversation');
+    $conversationId = new DatabaseConversationStore()->storeConversation('user', $user->id, 'Tool conversation');
 
-    (new RememberingToolUsingAgent())->continue($conversationId, $user)->prompt('Generate a random number', provider: 'gemini');
+    new RememberingToolUsingAgent()->continue($conversationId, $user)->prompt('Generate a random number', provider: 'gemini');
 
     /** @var \Crustum\Ai\Model\Table\ConversationMessagesTable $messagesTable */
     $messagesTable = $this->getTableLocator()->get('Crustum/Ai.ConversationMessages');
@@ -445,7 +445,7 @@ test('it preserves the gemini thought signature across a persisted tool conversa
     expect($storedCalls[0]['thought_signature'])->toBe('sig_persist_777')
         ->and($record->steps[0]['replay_blocks'])->toBe([]);
 
-    (new RememberingToolUsingAgent())->continue($conversationId, $user)->prompt('Generate another', provider: 'gemini');
+    new RememberingToolUsingAgent()->continue($conversationId, $user)->prompt('Generate another', provider: 'gemini');
 
     $recorded = aiHttpRecorded();
     $input = $recorded[count($recorded) - 1][0]->data()['input'];
@@ -535,7 +535,7 @@ test('it stores a tool result id on the call that made it', function (): void {
         'test-model',
     );
 
-    $response = (new AgentResponse('invocation-id', 'Wrote it.', new TextUsage(), new Meta('openai', 'gpt-5')))
+    $response = new AgentResponse('invocation-id', 'Wrote it.', new TextUsage(), new Meta('openai', 'gpt-5'))
         ->withSteps(collection([
             new Step(
                 'Wrote it.',
@@ -1135,7 +1135,7 @@ test('completing a turn stores no replay blocks and drops those of the paused ro
         approvalDecisions: Decisions::from(['call-1' => true]),
     );
 
-    $response = (new AgentResponse('invocation-id', 'Deleted b.', new TextUsage(), new Meta('anthropic')))
+    $response = new AgentResponse('invocation-id', 'Deleted b.', new TextUsage(), new Meta('anthropic'))
         ->withSteps(collection([
             new Step('Deleted b.', [], [], FinishReason::Stop, new TextUsage(), new Meta(), '', [['type' => 'thinking', 'signature' => 'sig-2'], ['type' => 'text', 'text' => 'Deleted b.']]),
         ]));
@@ -1173,7 +1173,7 @@ test('a turn that pauses again keeps the replay blocks of the rows it resumed', 
         approvalDecisions: Decisions::from(['call-1' => true]),
     );
 
-    $response = (new AgentResponse('invocation-id', '', new TextUsage(), new Meta('anthropic')))
+    $response = new AgentResponse('invocation-id', '', new TextUsage(), new Meta('anthropic'))
         ->withSteps(collection([
             new Step('', [new ToolCall('call-2', 'DeleteFile', ['path' => 'c'])], [], FinishReason::ToolCalls, new TextUsage(), new Meta(), '', [['type' => 'thinking', 'signature' => 'sig-2'], ['type' => 'tool_use', 'id' => 'call-2']]),
         ]))
@@ -1287,7 +1287,7 @@ test('it writes the steps of a paused turn with their replay blocks and keeps re
         'test-model',
     );
 
-    $response = (new AgentResponse('invocation-id', 'Let me think about that', new TextUsage(), new Meta('anthropic')))
+    $response = new AgentResponse('invocation-id', 'Let me think about that', new TextUsage(), new Meta('anthropic'))
         ->withSteps(collection([
             new Step('', [new ToolCall('call-0', 'ReadFile', ['path' => 'a'])], [new ToolResult('call-0', 'ReadFile', ['path' => 'a'], 'contents')], FinishReason::ToolCalls, new TextUsage(), new Meta(), '', [['type' => 'tool_use', 'id' => 'call-0']]),
             new Step('Let me think about that', [new ToolCall('call-1', 'DeleteFile', ['path' => 'config/app.php'])], [], FinishReason::ToolCalls, new TextUsage(), new Meta(), '', [['type' => 'thinking', 'signature' => 'sig-1']]),
@@ -1453,13 +1453,13 @@ test('a resume keeps the citations the paused half of the turn collected', funct
 
     insertAssistantTurn($conversationId, ConversationFixtures::MESSAGE_ONE, '', [
         assistantStep([['id' => 'call-1', 'name' => 'DeleteFile', 'arguments' => []]]),
-    ], ['call-1' => 'Deletes a file'], ['provider' => 'anthropic', 'model' => 'claude-sonnet-4-5', 'citations' => [(new UrlCitation('https://cakephp.org/docs/ai'))->toArray()]]);
+    ], ['call-1' => 'Deletes a file'], ['provider' => 'anthropic', 'model' => 'claude-sonnet-4-5', 'citations' => [new UrlCitation('https://cakephp.org/docs/ai')->toArray()]]);
 
     $prompt = new AgentPrompt(new ToolUsingAgent(), '', [], Double::for(TextProvider::class), 'test-model', approvalDecisions: Decisions::from(['call-1' => true]));
 
     $meta = new Meta('anthropic', 'claude-sonnet-4-6', [new UrlCitation('https://cakephp.org/docs/mcp')]);
 
-    $response = (new AgentResponse('invocation-id', 'Deleted.', new TextUsage(), $meta))->withSteps(collection([
+    $response = new AgentResponse('invocation-id', 'Deleted.', new TextUsage(), $meta)->withSteps(collection([
         new Step('Deleted.', [], [], FinishReason::Stop, new TextUsage(), $meta, '', []),
     ]));
 
@@ -1485,7 +1485,7 @@ test('a fold that recorded no result does not leave the row reporting a pending 
 
     $prompt = new AgentPrompt(new ToolUsingAgent(), '', [], Double::for(TextProvider::class), 'test-model', approvalDecisions: Decisions::from(['call-1' => true]));
 
-    $response = (new AgentResponse('invocation-id', 'Done.', new TextUsage(), new Meta()))->withSteps(collection([
+    $response = new AgentResponse('invocation-id', 'Done.', new TextUsage(), new Meta())->withSteps(collection([
         new Step('Done.', [], [], FinishReason::Stop, new TextUsage(), new Meta(), '', []),
     ]));
 
@@ -1537,7 +1537,7 @@ test('a resume folds into the paused row holding its decided call rather than th
 
     $prompt = new AgentPrompt(new ToolUsingAgent(), '', [], Double::for(TextProvider::class), 'test-model', approvalDecisions: Decisions::from(['call-1' => true]));
 
-    $response = (new AgentResponse('invocation-id', 'Deleted a.', new TextUsage(), new Meta('anthropic')))->withSteps(collection([
+    $response = new AgentResponse('invocation-id', 'Deleted a.', new TextUsage(), new Meta('anthropic'))->withSteps(collection([
         new Step('Deleted a.', [], [], FinishReason::Stop, new TextUsage(), new Meta(), '', []),
     ]));
 
@@ -1568,7 +1568,7 @@ test('it omits provider content blocks when the assistant turn is not paused', f
         'test-model',
     );
 
-    $response = (new AgentResponse('invocation-id', 'Deleted the file.', new TextUsage(), new Meta()))
+    $response = new AgentResponse('invocation-id', 'Deleted the file.', new TextUsage(), new Meta())
         ->withMessages(collection([
             new AssistantMessage('Deleted the file.', null, [['type' => 'thinking', 'signature' => 'sig-1']]),
         ]));
@@ -1711,7 +1711,7 @@ test('it records the reasoning a prompted turn produced onto the turn steps', fu
         'usage' => ['prompt_tokens' => 10, 'completion_tokens' => 5],
     ])]);
 
-    $response = (new RememberingAssistantAgent())
+    $response = new RememberingAssistantAgent()
         ->forUser((object)['id' => '00000000-0000-0000-0000-000000000001'])
         ->prompt('How cold is it?', provider: 'deepseek', model: 'deepseek-reasoner');
 
@@ -1867,7 +1867,7 @@ test('provider reasoning state is kept on the step replay blocks rather than cop
 
     $reasoningItem = ['type' => 'reasoning', 'id' => 'rs_1', 'summary' => [], 'encrypted_content' => 'enc-blob-1'];
 
-    $response = (new AgentResponse('invocation-1', 'Found it.', new TextUsage(), new Meta('openai', 'gpt-5')))
+    $response = new AgentResponse('invocation-1', 'Found it.', new TextUsage(), new Meta('openai', 'gpt-5'))
         ->withSteps(collection([new Step(
             'Found it.',
             [new ToolCall('fc_1', 'ReadFile', ['path' => 'a'], 'call_1', 'rs_1', [], 'enc-blob-1')],
@@ -1927,7 +1927,7 @@ test('provider tool calls are stored per step and exposed on the stored message 
     $search = new ProviderToolCall('ws-1', 'web_search_call', ['action' => ['query' => 'cakephp ai']]);
     $execution = new ProviderToolCall('ce-1', 'code_interpreter_call', ['code' => 'print(1)']);
 
-    $response = (new AgentResponse('invocation-1', 'Found it.', new TextUsage(), new Meta('openai', 'gpt-5')))
+    $response = new AgentResponse('invocation-1', 'Found it.', new TextUsage(), new Meta('openai', 'gpt-5'))
         ->withSteps(collection([
             new Step('', [], [], FinishReason::Stop, new TextUsage(), new Meta('openai', 'gpt-5'), '', [], [$search]),
             new Step('Found it.', [], [], FinishReason::Stop, new TextUsage(), new Meta('openai', 'gpt-5'), '', [], [$execution]),

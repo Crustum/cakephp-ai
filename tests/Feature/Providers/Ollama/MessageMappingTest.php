@@ -18,7 +18,7 @@ test('user message maps to ollama format', function (): void {
         '*' => $this->fakeTextResponse(),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         IntegrationPrompts::question('knowledge'),
         provider: 'ollama',
     );
@@ -41,7 +41,7 @@ test('tool result follow up uses tool_name not tool_call_id', function (): void 
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt(
+    new ToolUsingAgent(fixed: true)->prompt(
         'Generate a number',
         provider: 'ollama',
     );
@@ -69,7 +69,7 @@ test('assistant tool call message uses function format without type', function (
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt(
+    new ToolUsingAgent(fixed: true)->prompt(
         'Generate a number',
         provider: 'ollama',
     );

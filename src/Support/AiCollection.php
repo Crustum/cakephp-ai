@@ -96,7 +96,7 @@ final class AiCollection extends Collection
         ?string $model = null,
         ?int $timeout = null,
     ): mixed {
-        return (new CollectionChoice($this, $by, $describe))
+        return new CollectionChoice($this, $by, $describe)
             ->decide($question, $text, $threshold, $provider, $model, $timeout);
     }
 }

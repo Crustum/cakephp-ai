@@ -17,7 +17,7 @@ test('provider options are included in ollama options object', function (): void
         '*' => $this->fakeTextResponse('Hello'),
     ]);
 
-    (new ProviderOptionsAgent())->prompt('Hello', provider: 'ollama');
+    new ProviderOptionsAgent()->prompt('Hello', provider: 'ollama');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -48,7 +48,7 @@ test('provider options are persisted in tool call follow up requests', function 
         ]),
     ]);
 
-    (new ProviderOptionsWithToolsAgent())->prompt('Give me a number', provider: 'ollama');
+    new ProviderOptionsWithToolsAgent()->prompt('Give me a number', provider: 'ollama');
 
     $requests = aiHttpRecorded(fn(AiHttpRequest $r): true => true);
 
@@ -62,7 +62,7 @@ test('provider options are persisted in tool call follow up requests', function 
 test('top-level provider options are placed at the body root, not inside options', function (): void {
     aiHttpFake(['*' => $this->fakeTextResponse('Hello')]);
 
-    (new OllamaTopLevelOptionsAgent())->prompt('Hello', provider: 'ollama');
+    new OllamaTopLevelOptionsAgent()->prompt('Hello', provider: 'ollama');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -79,7 +79,7 @@ test('top-level provider options are placed at the body root, not inside options
 test('model parameters from provider options remain inside the options object', function (): void {
     aiHttpFake(['*' => $this->fakeTextResponse('Hello')]);
 
-    (new OllamaTopLevelOptionsAgent())->prompt('Hello', provider: 'ollama');
+    new OllamaTopLevelOptionsAgent()->prompt('Hello', provider: 'ollama');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -92,7 +92,7 @@ test('model parameters from provider options remain inside the options object', 
 test('structured output schema is not overwritten by a provider options format', function (): void {
     aiHttpFake(['*' => $this->fakeStructuredResponse('{"symbol": "Au"}')]);
 
-    (new OllamaStructuredProviderOptionsAgent())->prompt('What is the symbol for Gold?', provider: 'ollama');
+    new OllamaStructuredProviderOptionsAgent()->prompt('What is the symbol for Gold?', provider: 'ollama');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);

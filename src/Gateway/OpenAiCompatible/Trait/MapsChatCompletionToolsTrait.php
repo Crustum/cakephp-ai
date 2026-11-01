@@ -66,7 +66,7 @@ trait MapsChatCompletionToolsTrait
         $schema = $tool->schema(new JsonSchemaTypeFactory());
 
         $schemaArray = Value::filled($schema)
-            ? (new ObjectSchema($schema))->toSchema()
+            ? new ObjectSchema($schema)->toSchema()
             : [];
 
         return [

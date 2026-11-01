@@ -23,7 +23,7 @@ test('provider tool output items land on the step', function (): void {
         ]),
     ]);
 
-    $response = (new AssistantAgent())->prompt('Run it', provider: 'xai');
+    $response = new AssistantAgent()->prompt('Run it', provider: 'xai');
 
     expect(array_map(fn(ProviderToolCall $call): array => [$call->id, $call->type], $response->steps->first()->providerToolCalls))
         ->toBe([['ce_1', 'code_execution_call']]);

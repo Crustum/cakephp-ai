@@ -26,7 +26,7 @@ test('prompt reads the thinking chunks off the response', function (): void {
         ['type' => 'text', 'text' => 'Hello'],
     ])]);
 
-    $response = (new AssistantAgent())->prompt('Hi', provider: 'mistral');
+    $response = new AssistantAgent()->prompt('Hi', provider: 'mistral');
 
     expect($response->reasoning)->toBe('Let me think...')
         ->and($response->text)->toBe('Hello');
@@ -40,7 +40,7 @@ test('prompt separates each thinking chunk with a blank line', function (): void
         ['type' => 'text', 'text' => 'Hello'],
     ])]);
 
-    expect((new AssistantAgent())->prompt('Hi', provider: 'mistral')->reasoning)->toBe("First.\n\nSecond.");
+    expect(new AssistantAgent()->prompt('Hi', provider: 'mistral')->reasoning)->toBe("First.\n\nSecond.");
 });
 
 test('streaming emits reasoning events before the text', function (): void {

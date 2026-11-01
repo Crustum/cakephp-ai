@@ -19,7 +19,7 @@ test('agent returned from tools is invoked when called by parent agent', functio
 
     ResearchAgent::fake(['Research result']);
 
-    $response = (new DelegatingAgent())->prompt('Delegate research about CakePHP');
+    $response = new DelegatingAgent()->prompt('Delegate research about CakePHP');
 
     $this->assertAgentPrompted(DelegatingAgent::class, 'Delegate research about CakePHP');
     $this->assertSubAgentPrompted(
@@ -41,7 +41,7 @@ test('agent returned from tools is invoked when called by parent agent', functio
 test('research agent can be faked independently', function (): void {
     ResearchAgent::fake(['Research result']);
 
-    $response = (new ResearchAgent())->prompt('Research topic');
+    $response = new ResearchAgent()->prompt('Research topic');
 
     $this->assertAgentPrompted(ResearchAgent::class, 'Research topic');
     $this->assertAgentNeverPrompted(DelegatingAgent::class);
@@ -96,7 +96,7 @@ test('agent tool falls back to a generic description that does not leak instruct
 });
 
 test('framework wraps an agent in tools automatically when resolving', function (): void {
-    $tools = (new DelegatingAgent())->tools();
+    $tools = new DelegatingAgent()->tools();
 
     $resolved = array_map(
         fn($tool) => $tool instanceof Agent ? new AgentTool($tool) : $tool,
@@ -120,7 +120,7 @@ test('nested agent delegates through a middle manager to a research agent', func
 
     ResearchAgent::fake(['Deep research result']);
 
-    $response = (new OrchestratorAgent())->prompt('Do a deep dive on CakePHP caching');
+    $response = new OrchestratorAgent()->prompt('Do a deep dive on CakePHP caching');
 
     $this->assertAgentPrompted(OrchestratorAgent::class, 'Do a deep dive on CakePHP caching');
     $this->assertHandoffTo(

@@ -24,7 +24,7 @@ test('tool calls trigger follow up request', function (): void {
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt(
+    new ToolUsingAgent(fixed: true)->prompt(
         'Generate a random number',
         provider: 'deepseek',
     );
@@ -62,7 +62,7 @@ test('max steps limits tool call depth', function (): void {
         ]),
     ]);
 
-    (new ToolUsingAgent(fixed: true))->prompt(
+    new ToolUsingAgent(fixed: true)->prompt(
         'Generate numbers',
         provider: 'deepseek',
     );
@@ -81,7 +81,7 @@ test('multi step tool loop returns accumulated response shape', function (): voi
         ]),
     ]);
 
-    $response = (new MultiStepToolAgent())->prompt(
+    $response = new MultiStepToolAgent()->prompt(
         'Generate numbers',
         provider: 'deepseek',
     );
@@ -124,7 +124,7 @@ test('unknown tool call throws no such tool exception', function (): void {
         ]),
     ]);
 
-    expect(fn(): AgentResponse => (new MultiStepToolAgent())->prompt(
+    expect(fn(): AgentResponse => new MultiStepToolAgent()->prompt(
         'Generate numbers',
         provider: 'deepseek',
     ))->toThrow(NoSuchToolException::class);

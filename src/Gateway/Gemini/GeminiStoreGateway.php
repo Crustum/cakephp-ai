@@ -190,7 +190,7 @@ class GeminiStoreGateway implements StoreGateway
      */
     protected function formatMetadata(array $metadata): array
     {
-        return (new Collection($metadata))->map(fn(mixed $value, mixed $key): array => match (true) {
+        return new Collection($metadata)->map(fn(mixed $value, mixed $key): array => match (true) {
             is_numeric($value) => ['key' => $key, 'numericValue' => $value],
             is_array($value) => ['key' => $key, 'stringListValue' => ['values' => $value]],
             default => ['key' => $key, 'stringValue' => (string)$value],

@@ -25,7 +25,7 @@ test('code execution steps land on the step', function (): void {
         ])),
     ]);
 
-    $response = (new AssistantAgent())->prompt('Run it', provider: 'gemini');
+    $response = new AssistantAgent()->prompt('Run it', provider: 'gemini');
 
     expect(array_map(fn(ProviderToolCall $call): array => $call->data, $response->steps->first()->providerToolCalls))
         ->toBe([$call, $result])
@@ -43,7 +43,7 @@ test('google search steps are reported as provider tool calls', function (): voi
         ])),
     ]);
 
-    $response = (new AssistantAgent())->prompt('Who won?', provider: 'gemini');
+    $response = new AssistantAgent()->prompt('Who won?', provider: 'gemini');
 
     expect(array_map(fn(ProviderToolCall $call): string => $call->type, $response->steps->first()->providerToolCalls))
         ->toBe(['google_search', 'google_search']);

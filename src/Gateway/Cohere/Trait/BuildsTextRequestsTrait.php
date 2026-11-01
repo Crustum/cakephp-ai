@@ -79,7 +79,7 @@ trait BuildsTextRequestsTrait
         if (Value::filled($schema) && !$inlineSchema) {
             $body['response_format'] = [
                 'type' => 'json_object',
-                'json_schema' => array_diff_key((new ObjectSchema($schema))->toSchema(), ['name' => true]),
+                'json_schema' => array_diff_key(new ObjectSchema($schema)->toSchema(), ['name' => true]),
             ];
         }
 

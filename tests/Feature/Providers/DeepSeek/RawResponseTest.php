@@ -18,7 +18,7 @@ test('deepseek text responses expose the raw http response', function (): void {
         'api.deepseek.com/*' => fakeDeepSeekResponse('Hello there'),
     ]);
 
-    $response = (new AssistantAgent())->prompt(
+    $response = new AssistantAgent()->prompt(
         'Hi',
         provider: 'deepseek',
     );

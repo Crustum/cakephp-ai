@@ -50,7 +50,7 @@ test('user message maps to a user input step', function (): void {
         'generativelanguage.googleapis.com/*' => $this->fakeTextResponse(),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         IntegrationPrompts::question('knowledge'),
         provider: 'gemini',
     );
@@ -357,7 +357,7 @@ test('system instructions are not part of the input steps', function (): void {
         'generativelanguage.googleapis.com/*' => $this->fakeTextResponse(),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'gemini',
     );

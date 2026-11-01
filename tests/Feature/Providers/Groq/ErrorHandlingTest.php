@@ -25,7 +25,7 @@ test('http error response throws request exception', function (): void {
         ], 400),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'groq',
     );
@@ -41,7 +41,7 @@ test('rate limit response throws rate limited exception', function (): void {
         ], 429),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'groq',
     );
@@ -57,7 +57,7 @@ test('overloaded response throws provider overloaded exception', function (): vo
         ], 503),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'groq',
     );
@@ -73,7 +73,7 @@ test('flex tier capacity exceeded response throws provider overloaded exception'
         ], 498),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'groq',
     );
@@ -84,7 +84,7 @@ test('undocumented gateway status code does not fail over', function (): void {
         'api.groq.com/*' => aiHttpResponse('gateway timeout', 524),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'groq',
     );
@@ -100,7 +100,7 @@ test('error in 200 response throws ai exception', function (): void {
         ], 200),
     ]);
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'groq',
     );

@@ -66,7 +66,7 @@ function validationStubRunContext(EventManager $events, string $invocationId = '
 }
 
 test('tool request arguments can be validated', function (): void {
-    $validated = (new Request(['city' => 'Lisbon', 'extra' => 'ignored']))->validate([
+    $validated = new Request(['city' => 'Lisbon', 'extra' => 'ignored'])->validate([
         'city' => 'required|string',
     ]);
 
@@ -74,28 +74,28 @@ test('tool request arguments can be validated', function (): void {
 });
 
 test('invalid tool request arguments throw a validation exception', function (): void {
-    (new Request(['days' => 'tomorrow']))->validate(['days' => 'required|integer']);
+    new Request(['days' => 'tomorrow'])->validate(['days' => 'required|integer']);
 })->throws(ValidationException::class);
 
 test('tool request arguments can be validated with a cake validator', function (): void {
-    $validator = (new Validator())
+    $validator = new Validator()
         ->requirePresence('city', true)
         ->notEmptyString('city')
         ->integer('days')
         ->greaterThan('days', 0)
         ->lessThanOrEqual('days', 7);
 
-    $validated = (new Request(['city' => 'Lisbon', 'days' => 3, 'extra' => 'ignored']))->validate($validator);
+    $validated = new Request(['city' => 'Lisbon', 'days' => 3, 'extra' => 'ignored'])->validate($validator);
 
     expect($validated)->toBe(['city' => 'Lisbon', 'days' => 3]);
 });
 
 test('a cake validator failure throws a validation exception', function (): void {
-    $validator = (new Validator())
+    $validator = new Validator()
         ->requirePresence('city', true)
         ->notEmptyString('city');
 
-    (new Request([]))->validate($validator);
+    new Request([])->validate($validator);
 })->throws(ValidationException::class);
 
 test('a validation failure is returned to the model as the tool result', function (): void {

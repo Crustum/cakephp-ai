@@ -40,7 +40,7 @@ test('list files returns files and directories under a path', function (): void 
     Storage::filesystem()->put('docs/nested/b.txt', 'B');
     Storage::filesystem()->put('root.txt', 'R');
 
-    $result = (new ListFiles($this->fs))->handle(new Request(['path' => 'docs']));
+    $result = new ListFiles($this->fs)->handle(new Request(['path' => 'docs']));
 
     expect($result)->toContain('docs/a.txt')
         ->toContain('docs/nested')
@@ -51,7 +51,7 @@ test('list files can recurse into subdirectories', function (): void {
     Storage::filesystem()->put('docs/a.txt', 'A');
     Storage::filesystem()->put('docs/nested/b.txt', 'B');
 
-    $result = (new ListFiles($this->fs))->handle(new Request(['path' => 'docs', 'recursive' => true]));
+    $result = new ListFiles($this->fs)->handle(new Request(['path' => 'docs', 'recursive' => true]));
 
     expect($result)->toContain('docs/a.txt')->toContain('docs/nested/b.txt');
 });
@@ -59,13 +59,13 @@ test('list files can recurse into subdirectories', function (): void {
 test('read file returns text contents', function (): void {
     Storage::filesystem()->put('note.txt', 'Hello world');
 
-    $result = (new ReadFile($this->fs))->handle(new Request(['path' => 'note.txt']));
+    $result = new ReadFile($this->fs)->handle(new Request(['path' => 'note.txt']));
 
     expect($result)->toBe('Hello world');
 });
 
 test('read file reports a missing file', function (): void {
-    $result = (new ReadFile($this->fs))->handle(new Request(['path' => 'missing.txt']));
+    $result = new ReadFile($this->fs)->handle(new Request(['path' => 'missing.txt']));
 
     expect($result)->toBe('File [missing.txt] does not exist.');
 });
@@ -73,7 +73,7 @@ test('read file reports a missing file', function (): void {
 test('read file rejects an oversized file', function (): void {
     Storage::filesystem()->put('big.txt', str_repeat('a', 300 * 1024));
 
-    $result = (new ReadFile($this->fs))->handle(new Request(['path' => 'big.txt']));
+    $result = new ReadFile($this->fs)->handle(new Request(['path' => 'big.txt']));
 
     expect($result)->toContain('too large to read inline');
 });
@@ -81,7 +81,7 @@ test('read file rejects an oversized file', function (): void {
 test('read file rejects a binary file', function (): void {
     Storage::filesystem()->put('image.bin', "\xff\xfe\x00\x01binary");
 
-    $result = (new ReadFile($this->fs))->handle(new Request(['path' => 'image.bin']));
+    $result = new ReadFile($this->fs)->handle(new Request(['path' => 'image.bin']));
 
     expect($result)->toContain('appears to be binary');
 });
@@ -89,17 +89,17 @@ test('read file rejects a binary file', function (): void {
 test('file exists reports presence and absence', function (): void {
     Storage::filesystem()->put('there.txt', 'x');
 
-    expect((new FileExists($this->fs))->handle(new Request(['path' => 'there.txt'])))
+    expect(new FileExists($this->fs)->handle(new Request(['path' => 'there.txt'])))
         ->toBe('File [there.txt] exists.');
 
-    expect((new FileExists($this->fs))->handle(new Request(['path' => 'nope.txt'])))
+    expect(new FileExists($this->fs)->handle(new Request(['path' => 'nope.txt'])))
         ->toBe('File [nope.txt] does not exist.');
 });
 
 test('file exists does not report directories as files', function (): void {
     Storage::filesystem()->makeDirectory('docs');
 
-    $result = (new FileExists($this->fs))->handle(new Request(['path' => 'docs']));
+    $result = new FileExists($this->fs)->handle(new Request(['path' => 'docs']));
 
     expect($result)->toBe('File [docs] does not exist.');
 });
@@ -107,14 +107,14 @@ test('file exists does not report directories as files', function (): void {
 test('file metadata returns size and mime type', function (): void {
     Storage::filesystem()->put('data.txt', 'twelve bytes');
 
-    $metadata = json_decode((new GetFileMetadata($this->fs))->handle(new Request(['path' => 'data.txt'])), true);
+    $metadata = json_decode(new GetFileMetadata($this->fs)->handle(new Request(['path' => 'data.txt'])), true);
 
     expect($metadata['size'])->toBe(12)
         ->and($metadata)->toHaveKeys(['mime_type', 'last_modified', 'visibility']);
 });
 
 test('file metadata reports a missing file', function (): void {
-    $result = (new GetFileMetadata($this->fs))->handle(new Request(['path' => 'missing.txt']));
+    $result = new GetFileMetadata($this->fs)->handle(new Request(['path' => 'missing.txt']));
 
     expect($result)->toBe('File [missing.txt] does not exist.');
 });
@@ -122,13 +122,13 @@ test('file metadata reports a missing file', function (): void {
 test('file url returns a usable string and never throws', function (): void {
     Storage::filesystem()->put('pic.txt', 'x');
 
-    expect((new GetFileUrl($this->fs))->handle(new Request(['path' => 'pic.txt'])))->toContain('pic.txt');
+    expect(new GetFileUrl($this->fs)->handle(new Request(['path' => 'pic.txt'])))->toContain('pic.txt');
 
-    expect((new GetFileUrl($this->fs))->handle(new Request(['path' => 'pic.txt', 'expires_in_minutes' => 5])))->toContain('pic.txt');
+    expect(new GetFileUrl($this->fs)->handle(new Request(['path' => 'pic.txt', 'expires_in_minutes' => 5])))->toContain('pic.txt');
 });
 
 test('file url reports a missing file', function (): void {
-    $result = (new GetFileUrl($this->fs))->handle(new Request(['path' => 'missing.txt']));
+    $result = new GetFileUrl($this->fs)->handle(new Request(['path' => 'missing.txt']));
 
     expect($result)->toBe('File [missing.txt] does not exist.');
 });
@@ -136,13 +136,13 @@ test('file url reports a missing file', function (): void {
 test('file url does not generate urls for directories', function (): void {
     Storage::filesystem()->makeDirectory('docs');
 
-    $result = (new GetFileUrl($this->fs))->handle(new Request(['path' => 'docs']));
+    $result = new GetFileUrl($this->fs)->handle(new Request(['path' => 'docs']));
 
     expect($result)->toBe('File [docs] does not exist.');
 });
 
 test('write file creates a file', function (): void {
-    $result = (new WriteFile($this->fs))->handle(new Request(['path' => 'out.txt', 'contents' => 'written']));
+    $result = new WriteFile($this->fs)->handle(new Request(['path' => 'out.txt', 'contents' => 'written']));
 
     expect($result)->toContain('Wrote');
     Storage::filesystem()->assertExists('out.txt');
@@ -152,7 +152,7 @@ test('write file creates a file', function (): void {
 test('write file reports write failures', function (): void {
     Storage::filesystem()->makeDirectory('out.txt');
 
-    $result = (new WriteFile($this->fs))->handle(new Request(['path' => 'out.txt', 'contents' => 'written']));
+    $result = new WriteFile($this->fs)->handle(new Request(['path' => 'out.txt', 'contents' => 'written']));
 
     expect($result)->toBe('Unable to write [out.txt].');
 });
@@ -160,14 +160,14 @@ test('write file reports write failures', function (): void {
 test('delete file removes a file', function (): void {
     Storage::filesystem()->put('gone.txt', 'x');
 
-    $result = (new DeleteFile($this->fs))->handle(new Request(['path' => 'gone.txt']));
+    $result = new DeleteFile($this->fs)->handle(new Request(['path' => 'gone.txt']));
 
     expect($result)->toBe('Deleted [gone.txt].');
     Storage::filesystem()->assertMissing('gone.txt');
 });
 
 test('delete file reports a missing file', function (): void {
-    $result = (new DeleteFile($this->fs))->handle(new Request(['path' => 'missing.txt']));
+    $result = new DeleteFile($this->fs)->handle(new Request(['path' => 'missing.txt']));
 
     expect($result)->toBe('File [missing.txt] does not exist.');
 });
@@ -175,7 +175,7 @@ test('delete file reports a missing file', function (): void {
 test('delete file does not report directories as files', function (): void {
     Storage::filesystem()->makeDirectory('docs');
 
-    $result = (new DeleteFile($this->fs))->handle(new Request(['path' => 'docs']));
+    $result = new DeleteFile($this->fs)->handle(new Request(['path' => 'docs']));
 
     expect($result)->toBe('File [docs] does not exist.');
     Storage::filesystem()->assertExists('docs');
@@ -188,7 +188,7 @@ test('delete file reports delete failures', function (): void {
         UnableToDeleteFile::atLocation('gone.txt'),
     );
 
-    $result = (new DeleteFile($filesystem))->handle(new Request(['path' => 'gone.txt']));
+    $result = new DeleteFile($filesystem)->handle(new Request(['path' => 'gone.txt']));
 
     expect($result)->toBe('Unable to delete [gone.txt].');
 });
@@ -196,14 +196,14 @@ test('delete file reports delete failures', function (): void {
 test('copy file duplicates a file', function (): void {
     Storage::filesystem()->put('src.txt', 'data');
 
-    $result = (new CopyFile($this->fs))->handle(new Request(['from' => 'src.txt', 'to' => 'dst.txt']));
+    $result = new CopyFile($this->fs)->handle(new Request(['from' => 'src.txt', 'to' => 'dst.txt']));
 
     expect($result)->toBe('Copied [src.txt] to [dst.txt].');
     Storage::filesystem()->assertExists('dst.txt');
 });
 
 test('copy file reports a missing source', function (): void {
-    $result = (new CopyFile($this->fs))->handle(new Request(['from' => 'missing.txt', 'to' => 'dst.txt']));
+    $result = new CopyFile($this->fs)->handle(new Request(['from' => 'missing.txt', 'to' => 'dst.txt']));
 
     expect($result)->toBe('File [missing.txt] does not exist.');
 });
@@ -211,7 +211,7 @@ test('copy file reports a missing source', function (): void {
 test('copy file does not copy directories', function (): void {
     Storage::filesystem()->makeDirectory('photos');
 
-    $result = (new CopyFile($this->fs))->handle(new Request(['from' => 'photos', 'to' => 'archive/photos']));
+    $result = new CopyFile($this->fs)->handle(new Request(['from' => 'photos', 'to' => 'archive/photos']));
 
     expect($result)->toBe('File [photos] does not exist.');
     Storage::filesystem()->assertExists('photos');
@@ -225,7 +225,7 @@ test('copy file reports copy failures', function (): void {
         UnableToCopyFile::fromLocationTo('a.txt', 'b.txt'),
     );
 
-    $result = (new CopyFile($filesystem))->handle(new Request(['from' => 'a.txt', 'to' => 'b.txt']));
+    $result = new CopyFile($filesystem)->handle(new Request(['from' => 'a.txt', 'to' => 'b.txt']));
 
     expect($result)->toBe('Unable to copy [a.txt] to [b.txt]: Unable to copy file from a.txt to b.txt');
 });
@@ -233,7 +233,7 @@ test('copy file reports copy failures', function (): void {
 test('move file relocates a file', function (): void {
     Storage::filesystem()->put('src.txt', 'data');
 
-    $result = (new MoveFile($this->fs))->handle(new Request(['from' => 'src.txt', 'to' => 'dst.txt']));
+    $result = new MoveFile($this->fs)->handle(new Request(['from' => 'src.txt', 'to' => 'dst.txt']));
 
     expect($result)->toBe('Moved [src.txt] to [dst.txt].');
     Storage::filesystem()->assertMissing('src.txt');
@@ -241,7 +241,7 @@ test('move file relocates a file', function (): void {
 });
 
 test('move file reports a missing source', function (): void {
-    $result = (new MoveFile($this->fs))->handle(new Request(['from' => 'missing.txt', 'to' => 'dst.txt']));
+    $result = new MoveFile($this->fs)->handle(new Request(['from' => 'missing.txt', 'to' => 'dst.txt']));
 
     expect($result)->toBe('File [missing.txt] does not exist.');
 });
@@ -249,7 +249,7 @@ test('move file reports a missing source', function (): void {
 test('move file does not move directories', function (): void {
     Storage::filesystem()->makeDirectory('photos');
 
-    $result = (new MoveFile($this->fs))->handle(new Request(['from' => 'photos', 'to' => 'archive/photos']));
+    $result = new MoveFile($this->fs)->handle(new Request(['from' => 'photos', 'to' => 'archive/photos']));
 
     expect($result)->toBe('File [photos] does not exist.');
     Storage::filesystem()->assertExists('photos');
@@ -263,7 +263,7 @@ test('move file reports move failures', function (): void {
         UnableToMoveFile::fromLocationTo('a.txt', 'b.txt'),
     );
 
-    $result = (new MoveFile($filesystem))->handle(new Request(['from' => 'a.txt', 'to' => 'b.txt']));
+    $result = new MoveFile($filesystem)->handle(new Request(['from' => 'a.txt', 'to' => 'b.txt']));
 
     expect($result)->toBe('Unable to move [a.txt] to [b.txt]: Unable to move file from a.txt to b.txt');
 });
@@ -302,7 +302,7 @@ test('filesystem tool names resolve to class basenames', function (): void {
 });
 
 test('filesystem tool schemas build', function (): void {
-    $schema = (new CopyFile($this->fs))->schema(new JsonSchemaTypeFactory());
+    $schema = new CopyFile($this->fs)->schema(new JsonSchemaTypeFactory());
 
     expect($schema)->toHaveKeys(['from', 'to']);
 });
@@ -349,7 +349,7 @@ test('agent copies a file end to end', function (): void {
         ]),
     ]);
 
-    (new FileStorageAgent())->prompt('Copy photo1 into the wallpapers folder', provider: 'openai');
+    new FileStorageAgent()->prompt('Copy photo1 into the wallpapers folder', provider: 'openai');
 
     expect(aiHttpRecorded())->toHaveCount(2);
 
@@ -368,7 +368,7 @@ test('agent deletes a file end to end', function (): void {
         ]),
     ]);
 
-    (new FileStorageAgent())->prompt('Delete photo1', provider: 'openai');
+    new FileStorageAgent()->prompt('Delete photo1', provider: 'openai');
 
     Storage::filesystem()->assertMissing('photos/photo1.jpg');
     Storage::filesystem()->assertDirectoryEmpty('photos');

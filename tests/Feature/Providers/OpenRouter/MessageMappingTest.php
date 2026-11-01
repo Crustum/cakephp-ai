@@ -33,7 +33,7 @@ test('user message maps to chat completions format', function (): void {
 test('system instructions are sent as system role message', function (): void {
     aiHttpFake(['*' => fakeOpenRouterResponse('Hello')]);
 
-    (new AssistantAgent())->prompt('Hello', provider: 'openrouter');
+    new AssistantAgent()->prompt('Hello', provider: 'openrouter');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);

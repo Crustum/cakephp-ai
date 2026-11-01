@@ -15,7 +15,7 @@ test('text responses expose the raw http response', function (): void {
         'api.anthropic.com/*' => $this->fakeTextResponse('Hello there'),
     ]);
 
-    $response = (new AssistantAgent())->prompt(
+    $response = new AssistantAgent()->prompt(
         'Hi',
         provider: 'anthropic',
     );
@@ -29,7 +29,7 @@ test('structured responses expose the raw http response', function (): void {
         'api.anthropic.com/*' => $this->fakeStructuredResponse(['name' => 'Larry', 'age' => 30]),
     ]);
 
-    $response = (new StructuredAgent())->prompt(
+    $response = new StructuredAgent()->prompt(
         'Tell me about Larry',
         provider: 'anthropic',
     );
@@ -46,7 +46,7 @@ test('tool call loops expose the raw http response of the final step', function 
         ]),
     ]);
 
-    $response = (new ToolUsingAgent(fixed: true))->prompt(
+    $response = new ToolUsingAgent(fixed: true)->prompt(
         'Generate a random number',
         provider: 'anthropic',
     );
@@ -63,7 +63,7 @@ test('each step exposes the raw http response of its own request', function (): 
         ]),
     ]);
 
-    $response = (new ToolUsingAgent(fixed: true))->prompt(
+    $response = new ToolUsingAgent(fixed: true)->prompt(
         'Generate a random number',
         provider: 'anthropic',
     );
@@ -88,7 +88,7 @@ test('agent prompted event exposes the raw http response', function (): void {
         $raw = $event->response->raw;
     });
 
-    (new AssistantAgent())->prompt(
+    new AssistantAgent()->prompt(
         'Hi',
         provider: 'anthropic',
     );
@@ -133,7 +133,7 @@ test('responses discard the raw http response when serialized', function (): voi
         ]),
     ]);
 
-    $response = (new ToolUsingAgent(fixed: true))->prompt(
+    $response = new ToolUsingAgent(fixed: true)->prompt(
         'Generate a random number',
         provider: 'anthropic',
     );

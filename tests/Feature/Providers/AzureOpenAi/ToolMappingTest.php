@@ -109,7 +109,7 @@ test('web search tool forwards azure provider options into the tool payload', fu
     ]);
 
     agent(tools: [
-        (new WebSearch())->withProviderOptions([
+        new WebSearch()->withProviderOptions([
             'external_web_access' => false,
             'search_context_size' => 'high',
         ]),
@@ -130,7 +130,7 @@ test('web search tool ignores provider options keyed to another provider', funct
     ]);
 
     agent(tools: [
-        (new WebSearch())->withProviderOptions(fn(Lab|string $provider): array => $provider === Lab::Anthropic
+        new WebSearch()->withProviderOptions(fn(Lab|string $provider): array => $provider === Lab::Anthropic
             ? ['external_web_access' => false]
             : []),
     ])->prompt('Search', provider: 'azure');
@@ -148,7 +148,7 @@ test('web search tool sends allowed_domains filter', function (): void {
         '*' => fakeAzureResponse('result'),
     ]);
 
-    agent(tools: [(new WebSearch())->allow(['example.com', 'docs.example.com'])])
+    agent(tools: [new WebSearch()->allow(['example.com', 'docs.example.com'])])
         ->prompt('Search', provider: 'azure');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
@@ -165,7 +165,7 @@ test('web search tool sends blocked_domains via provider options', function (): 
     ]);
 
     agent(tools: [
-        (new WebSearch())->withProviderOptions([
+        new WebSearch()->withProviderOptions([
             'filters' => ['blocked_domains' => ['spam.com', 'ads.example.com']],
         ]),
     ])->prompt('Search', provider: 'azure');
@@ -184,7 +184,7 @@ test('web search tool merges allow() with blocked_domains provider option', func
     ]);
 
     agent(tools: [
-        (new WebSearch())
+        new WebSearch()
             ->allow(['good.com'])
             ->withProviderOptions(['filters' => ['blocked_domains' => ['bad.com']]]),
     ])->prompt('Search', provider: 'azure');
@@ -218,7 +218,7 @@ test('web search tool sends user_location when location is set', function (): vo
         '*' => fakeAzureResponse('result'),
     ]);
 
-    agent(tools: [(new WebSearch())->location(city: 'Warsaw', country: 'PL')])
+    agent(tools: [new WebSearch()->location(city: 'Warsaw', country: 'PL')])
         ->prompt('Search', provider: 'azure');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
@@ -264,7 +264,7 @@ test('code execution tool sends type code_interpreter with auto container', func
 test('tool search emits a tool_search entry with azure options and defers its nested tools', function (): void {
     aiHttpFake(['*' => fakeAzureResponse('ok')]);
 
-    $search = (new ToolSearch(tools: [new DeferredTool()]))
+    $search = new ToolSearch(tools: [new DeferredTool()])
         ->withProviderOptions(fn(Lab|string $lab): array => $lab === Lab::Azure ? ['execution' => 'client'] : []);
 
     agent(tools: [$search])->prompt('Hi', provider: 'azure');

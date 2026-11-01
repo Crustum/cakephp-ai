@@ -15,13 +15,13 @@ beforeEach(function (): void {
 test('http error response throws request exception', function (): void {
     aiHttpFake(['openrouter.ai/*' => aiHttpResponse(['error' => ['message' => 'Bad request']], 400)]);
 
-    (new AssistantAgent())->prompt('Hello', provider: 'openrouter');
+    new AssistantAgent()->prompt('Hello', provider: 'openrouter');
 })->throws(RequestException::class);
 
 test('rate limit response throws rate limited exception', function (): void {
     aiHttpFake(['openrouter.ai/*' => aiHttpResponse(['error' => ['message' => 'Rate limited']], 429)]);
 
-    (new AssistantAgent())->prompt('Hello', provider: 'openrouter');
+    new AssistantAgent()->prompt('Hello', provider: 'openrouter');
 })->throws(RateLimitedException::class);
 
 test('overloaded response throws provider overloaded exception', function (): void {
@@ -34,7 +34,7 @@ test('overloaded response throws provider overloaded exception', function (): vo
         ], 503),
     ]);
 
-    (new AssistantAgent())->prompt('Hello', provider: 'openrouter');
+    new AssistantAgent()->prompt('Hello', provider: 'openrouter');
 })->throws(ProviderOverloadedException::class);
 
 test('402 response throws insufficient credits exception', function (): void {
@@ -47,7 +47,7 @@ test('402 response throws insufficient credits exception', function (): void {
         ], 402),
     ]);
 
-    (new AssistantAgent())->prompt('Hello', provider: 'openrouter');
+    new AssistantAgent()->prompt('Hello', provider: 'openrouter');
 })->throws(InsufficientCreditsException::class);
 
 test('error in 200 response throws ai exception', function (): void {
@@ -58,5 +58,5 @@ test('error in 200 response throws ai exception', function (): void {
         ],
     ])]);
 
-    (new AssistantAgent())->prompt('Hello', provider: 'openrouter');
+    new AssistantAgent()->prompt('Hello', provider: 'openrouter');
 })->throws(AiException::class, 'OpenRouter Error');

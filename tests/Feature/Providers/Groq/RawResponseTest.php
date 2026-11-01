@@ -18,7 +18,7 @@ test('groq text responses expose the raw http response', function (): void {
         '*' => fakeGroqResponse('Hello there'),
     ]);
 
-    $response = (new AssistantAgent())->prompt(
+    $response = new AssistantAgent()->prompt(
         'Hi',
         provider: 'groq',
     );

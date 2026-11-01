@@ -15,7 +15,7 @@ test('openrouter text responses expose the raw http response', function (): void
         'openrouter.ai/*' => fakeOpenRouterResponse('Hello there'),
     ]);
 
-    $response = (new AssistantAgent())->prompt(
+    $response = new AssistantAgent()->prompt(
         'Hi',
         provider: 'openrouter',
     );

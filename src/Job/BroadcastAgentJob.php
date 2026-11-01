@@ -45,13 +45,13 @@ class BroadcastAgentJob implements AiJobInterface
             ? $data['invocationId']
             : Text::uuid();
 
-        (new Error(
+        new Error(
             id: Text::uuid(),
             type: 'stream_failed',
             message: 'The stream failed.',
             recoverable: false,
             timestamp: time(),
-        ))->withInvocationId($invocationId)
+        )->withInvocationId($invocationId)
             ->broadcastNow($channels);
     }
 

@@ -60,13 +60,13 @@ trait HandlesTextStreamingTrait
             $type = $data['type'] ?? '';
 
             if ($type === 'error') {
-                yield (new Error(
+                yield new Error(
                     $this->generateEventId(),
                     $data['error']['code'] ?? 'unknown_error',
                     $data['error']['message'] ?? 'Unknown error',
                     false,
                     time(),
-                ))->withInvocationId($invocationId);
+                )->withInvocationId($invocationId);
 
                 return null;
             }
@@ -75,12 +75,12 @@ trait HandlesTextStreamingTrait
                 $streamStartEmitted = true;
                 $responseId = $data['response']['id'] ?? null;
 
-                yield (new StreamStart(
+                yield new StreamStart(
                     $this->generateEventId(),
                     $provider->name(),
                     $data['response']['model'] ?? $model,
                     time(),
-                ))->withInvocationId($invocationId);
+                )->withInvocationId($invocationId);
 
                 continue;
             }
@@ -92,32 +92,32 @@ trait HandlesTextStreamingTrait
                     if (!$textStartEmitted) {
                         $textStartEmitted = true;
 
-                        yield (new TextStart(
+                        yield new TextStart(
                             $this->generateEventId(),
                             $messageId,
                             time(),
-                        ))->withInvocationId($invocationId);
+                        )->withInvocationId($invocationId);
                     }
 
                     $currentText .= $textDelta;
 
-                    yield (new TextDelta(
+                    yield new TextDelta(
                         $this->generateEventId(),
                         $messageId,
                         $textDelta,
                         time(),
-                    ))->withInvocationId($invocationId);
+                    )->withInvocationId($invocationId);
                 }
 
                 continue;
             }
 
             if ($type === 'response.output_text.done' && $textStartEmitted) {
-                yield (new TextEnd(
+                yield new TextEnd(
                     $this->generateEventId(),
                     $messageId,
                     time(),
-                ))->withInvocationId($invocationId);
+                )->withInvocationId($invocationId);
 
                 $textStartEmitted = false;
                 $lastTextMessageId = $messageId;
@@ -133,19 +133,19 @@ trait HandlesTextStreamingTrait
                     if ($reasoningId === '') {
                         $reasoningId = $this->generateEventId();
 
-                        yield (new ReasoningStart(
+                        yield new ReasoningStart(
                             $this->generateEventId(),
                             $reasoningId,
                             time(),
-                        ))->withInvocationId($invocationId);
+                        )->withInvocationId($invocationId);
                     }
 
-                    yield (new ReasoningDelta(
+                    yield new ReasoningDelta(
                         $this->generateEventId(),
                         $reasoningId,
                         $delta,
                         time(),
-                    ))->withInvocationId($invocationId);
+                    )->withInvocationId($invocationId);
                 }
 
                 continue;
@@ -158,11 +158,11 @@ trait HandlesTextStreamingTrait
                 ];
 
                 if ($reasoningId !== '') {
-                    yield (new ReasoningEnd(
+                    yield new ReasoningEnd(
                         $this->generateEventId(),
                         $reasoningId,
                         time(),
-                    ))->withInvocationId($invocationId);
+                    )->withInvocationId($invocationId);
 
                     $reasoningId = '';
                 }
@@ -174,7 +174,7 @@ trait HandlesTextStreamingTrait
                 $itemType = $data['item']['type'] ?? '';
 
                 if ($itemType !== 'function_call' && str_ends_with((string)$itemType, '_call')) {
-                    yield (new ProviderToolEvent(
+                    yield new ProviderToolEvent(
                         $this->generateEventId(),
                         $data['item']['id'] ?? '',
                         $itemType,
@@ -182,14 +182,14 @@ trait HandlesTextStreamingTrait
                         'completed',
                         time(),
                         provider: $provider->name(),
-                    ))->withInvocationId($invocationId);
+                    )->withInvocationId($invocationId);
 
                     continue;
                 }
             }
 
             if (preg_match('/^response\.([a-z_]+_call)(_code)?\.(.+)$/', (string)$type, $matches) === 1) {
-                yield (new ProviderToolEvent(
+                yield new ProviderToolEvent(
                     $this->generateEventId(),
                     $data['item_id'] ?? '',
                     $matches[1],
@@ -197,7 +197,7 @@ trait HandlesTextStreamingTrait
                     $matches[2] === '' ? $matches[3] : 'code_' . $matches[3],
                     time(),
                     provider: $provider->name(),
-                ))->withInvocationId($invocationId);
+                )->withInvocationId($invocationId);
 
                 continue;
             }
@@ -261,11 +261,11 @@ trait HandlesTextStreamingTrait
 
                         $toolCalls[] = $toolCall;
 
-                        yield (new ToolCallEvent(
+                        yield new ToolCallEvent(
                             $this->generateEventId(),
                             $toolCall,
                             time(),
-                        ))->withInvocationId($invocationId);
+                        )->withInvocationId($invocationId);
 
                         break;
                     }
@@ -283,12 +283,12 @@ trait HandlesTextStreamingTrait
                 $usage = $this->extractUsage($response);
 
                 foreach ($this->extractCitations($response['output'] ?? []) as $citation) {
-                    yield (new Citation(
+                    yield new Citation(
                         $this->generateEventId(),
                         $lastTextMessageId ?? $messageId,
                         $citation,
                         time(),
-                    ))->withInvocationId($invocationId);
+                    )->withInvocationId($invocationId);
                 }
             }
         }

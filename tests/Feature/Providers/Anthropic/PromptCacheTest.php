@@ -152,7 +152,7 @@ test('the synthetic structured output tool receives the breakpoint', function ()
         'usage' => ['input_tokens' => 10, 'output_tokens' => 5],
     ])]);
 
-    (new PromptCacheStructuredAgent())->prompt('Iron', provider: 'anthropic');
+    new PromptCacheStructuredAgent()->prompt('Iron', provider: 'anthropic');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -168,7 +168,7 @@ test('the synthetic structured output tool receives the breakpoint', function ()
 test('an agent without cache attributes leaves the payload untouched', function (): void {
     aiHttpFake(['*' => fakeAnthropicResponse('Hello')]);
 
-    (new AssistantAgent())->prompt('Hi', provider: 'anthropic');
+    new AssistantAgent()->prompt('Hi', provider: 'anthropic');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -275,7 +275,7 @@ test('breakpoints survive provider options that override the same keys', functio
 test('the tools target is a no-op when the request carries no tools', function (): void {
     aiHttpFake(['*' => fakeAnthropicResponse('Hello')]);
 
-    (new PromptCacheStructuredAgent())->prompt('Iron', provider: 'anthropic');
+    new PromptCacheStructuredAgent()->prompt('Iron', provider: 'anthropic');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);

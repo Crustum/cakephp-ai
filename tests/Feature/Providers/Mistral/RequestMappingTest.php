@@ -37,7 +37,7 @@ test('request includes model and messages', function (): void {
 test('system instructions are sent as system message', function (): void {
     aiHttpFake(['*' => $this->fakeTextResponse('Hello')]);
 
-    (new AssistantAgent())->prompt('Hello', provider: 'mistral');
+    new AssistantAgent()->prompt('Hello', provider: 'mistral');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -51,7 +51,7 @@ test('system instructions are sent as system message', function (): void {
 test('temperature and max tokens are included when set via attributes', function (): void {
     aiHttpFake(['*' => $this->fakeTextResponse('Hello')]);
 
-    (new AttributeAgent())->prompt('Hello', provider: 'mistral');
+    new AttributeAgent()->prompt('Hello', provider: 'mistral');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -104,7 +104,7 @@ test('request without tools excludes tool fields', function (): void {
 test('required tool choice forces the model to call a tool', function (): void {
     aiHttpFake(['*' => $this->fakeTextResponse('42')]);
 
-    (new ToolChoiceAgent('required'))->prompt('Give me a number', provider: 'mistral');
+    new ToolChoiceAgent('required')->prompt('Give me a number', provider: 'mistral');
 
     aiAssertHttpSent(fn(AiHttpRequest $request): bool => json_decode($request->body(), true)['tool_choice'] === 'required');
 });
@@ -112,7 +112,7 @@ test('required tool choice forces the model to call a tool', function (): void {
 test('required tool choice can be set via attribute', function (): void {
     aiHttpFake(['*' => $this->fakeTextResponse('42')]);
 
-    (new AttributeToolChoiceAgent())->prompt('Give me a number', provider: 'mistral');
+    new AttributeToolChoiceAgent()->prompt('Give me a number', provider: 'mistral');
 
     aiAssertHttpSent(fn(AiHttpRequest $request): bool => json_decode($request->body(), true)['tool_choice'] === 'required');
 });
@@ -120,7 +120,7 @@ test('required tool choice can be set via attribute', function (): void {
 test('named tool choice forces a specific function', function (): void {
     aiHttpFake(['*' => $this->fakeTextResponse('42')]);
 
-    (new ToolChoiceAgent(['tool' => 'custom_named_tool']))->prompt('Give me a number', provider: 'mistral');
+    new ToolChoiceAgent(['tool' => 'custom_named_tool'])->prompt('Give me a number', provider: 'mistral');
 
     aiAssertHttpSent(fn(AiHttpRequest $request): bool => json_decode($request->body(), true)['tool_choice'] === [
         'type' => 'function',
@@ -131,7 +131,7 @@ test('named tool choice forces a specific function', function (): void {
 test('none tool choice prevents tool calls', function (): void {
     aiHttpFake(['*' => $this->fakeTextResponse('Sure')]);
 
-    (new ToolChoiceAgent('none'))->prompt('Just talk', provider: 'mistral');
+    new ToolChoiceAgent('none')->prompt('Just talk', provider: 'mistral');
 
     aiAssertHttpSent(fn(AiHttpRequest $request): bool => json_decode($request->body(), true)['tool_choice'] === 'none');
 });
@@ -139,7 +139,7 @@ test('none tool choice prevents tool calls', function (): void {
 test('structured output includes json schema response format', function (): void {
     aiHttpFake(['*' => $this->fakeStructuredResponse('{"symbol": "Au"}')]);
 
-    (new StructuredAgent())->prompt('What is the symbol for Gold?', provider: 'mistral');
+    new StructuredAgent()->prompt('What is the symbol for Gold?', provider: 'mistral');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -155,7 +155,7 @@ test('structured output includes json schema response format', function (): void
 test('structured output without Strict attribute sends strict false in response format', function (): void {
     aiHttpFake(['*' => $this->fakeTextResponse('{"elements": []}')]);
 
-    (new NestedStructuredAgent())->prompt('List elements.', provider: 'mistral');
+    new NestedStructuredAgent()->prompt('List elements.', provider: 'mistral');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -246,7 +246,7 @@ test('response usage reports cached prompt tokens', function (): void {
 test('structured response is correctly parsed', function (): void {
     aiHttpFake(['*' => $this->fakeStructuredResponse('{"symbol": "Au"}')]);
 
-    $response = (new StructuredAgent())->prompt('What is the symbol for Gold?', provider: 'mistral');
+    $response = new StructuredAgent()->prompt('What is the symbol for Gold?', provider: 'mistral');
 
     expect($response->structured['symbol'])->toBe('Au');
 });

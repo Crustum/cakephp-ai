@@ -20,7 +20,7 @@ test('provider options are included in deepseek request body', function (): void
         '*' => fakeDeepSeekResponse('Hello'),
     ]);
 
-    (new ProviderOptionsAgent())->prompt('Hello', provider: 'deepseek');
+    new ProviderOptionsAgent()->prompt('Hello', provider: 'deepseek');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -53,7 +53,7 @@ test('provider options are persisted in tool call follow up requests', function 
         ]),
     ]);
 
-    (new ProviderOptionsWithToolsAgent())->prompt('Give me a number', provider: 'deepseek');
+    new ProviderOptionsWithToolsAgent()->prompt('Give me a number', provider: 'deepseek');
 
     $requests = aiHttpRecorded(fn(AiHttpRequest $r): true => true);
 

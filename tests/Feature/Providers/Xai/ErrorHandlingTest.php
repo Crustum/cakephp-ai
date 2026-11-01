@@ -25,7 +25,7 @@ test('http error response throws request exception', function (): void {
         ], 401),
     ]);
 
-    (new AssistantAgent())->prompt('Hi', provider: 'xai');
+    new AssistantAgent()->prompt('Hi', provider: 'xai');
 })->throws(RequestException::class);
 
 test('rate limit response throws rate limited exception', function (): void {
@@ -38,7 +38,7 @@ test('rate limit response throws rate limited exception', function (): void {
         ], 429),
     ]);
 
-    (new AssistantAgent())->prompt('Hi', provider: 'xai');
+    new AssistantAgent()->prompt('Hi', provider: 'xai');
 })->throws(RateLimitedException::class);
 
 test('overloaded response throws provider overloaded exception', function (): void {
@@ -51,7 +51,7 @@ test('overloaded response throws provider overloaded exception', function (): vo
         ], 503),
     ]);
 
-    (new AssistantAgent())->prompt('Hi', provider: 'xai');
+    new AssistantAgent()->prompt('Hi', provider: 'xai');
 })->throws(ProviderOverloadedException::class);
 
 test('error in 200 response throws ai exception', function (): void {
@@ -64,7 +64,7 @@ test('error in 200 response throws ai exception', function (): void {
         ], 200),
     ]);
 
-    (new AssistantAgent())->prompt('Hi', provider: 'xai');
+    new AssistantAgent()->prompt('Hi', provider: 'xai');
 })->throws(AiException::class, 'xAI Error');
 
 test('failed status response throws ai exception', function (): void {
@@ -82,5 +82,5 @@ test('failed status response throws ai exception', function (): void {
         ], 200),
     ]);
 
-    (new AssistantAgent())->prompt('Hi', provider: 'xai');
+    new AssistantAgent()->prompt('Hi', provider: 'xai');
 })->throws(AiException::class, 'The response failed.');

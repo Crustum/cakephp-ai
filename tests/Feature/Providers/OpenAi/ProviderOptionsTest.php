@@ -17,7 +17,7 @@ test('provider options are included in openai request body', function (): void {
         '*' => fakeOpenAiResponse('Hello'),
     ]);
 
-    (new ProviderOptionsAgent())->prompt('Hello', provider: 'openai');
+    new ProviderOptionsAgent()->prompt('Hello', provider: 'openai');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);
@@ -52,7 +52,7 @@ test('provider options are persisted in tool call follow up requests', function 
         ]),
     ]);
 
-    (new ProviderOptionsWithToolsAgent())->prompt('Give me a number', provider: 'openai');
+    new ProviderOptionsWithToolsAgent()->prompt('Give me a number', provider: 'openai');
 
     $requests = aiHttpRecorded(fn(AiHttpRequest $r): true => true);
 
@@ -70,7 +70,7 @@ test('structured output keeps its format when provider options set text', functi
         '*' => fakeOpenAiResponse('{"name":"Larry","age":30}'),
     ]);
 
-    (new StructuredWithThinkingAgent())->prompt('Tell me about Larry', provider: 'openai');
+    new StructuredWithThinkingAgent()->prompt('Tell me about Larry', provider: 'openai');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
         $body = json_decode($request->body(), true);

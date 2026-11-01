@@ -51,7 +51,7 @@ function agentUserInteractionProtocolEvents(array|Closure $events, ?string $thre
 {
     $stream = $events instanceof Closure ? $events : fn() => yield from $events;
 
-    return agentUserInteractionEvents((new StreamableAgentResponse('invocation-1', $stream, new Data\Meta('anthropic', 'claude-sonnet-4-6')))
+    return agentUserInteractionEvents(new StreamableAgentResponse('invocation-1', $stream, new Data\Meta('anthropic', 'claude-sonnet-4-6'))
         ->usingAgentUserInteractionProtocol($threadId, $runId)
         ->toResponse());
 }
@@ -160,7 +160,7 @@ test('a multi step run combines the usage of every step', function (): void {
 });
 
 test('the response is served as an unbuffered event stream', function (): void {
-    $response = (new StreamableAgentResponse('invocation-1', fn() => yield from [], new Data\Meta('anthropic', 'claude-sonnet-4-6')))
+    $response = new StreamableAgentResponse('invocation-1', fn() => yield from [], new Data\Meta('anthropic', 'claude-sonnet-4-6'))
         ->usingProtocol(new AgentUserInteractionProtocol())
         ->toResponse();
 
@@ -177,7 +177,7 @@ test('a first turn stream emits the thread id the conversation is stored under',
         public int $id = 1;
     };
 
-    $agent = (new RememberingAssistantAgent())->forUser($user);
+    $agent = new RememberingAssistantAgent()->forUser($user);
 
     $events = agentUserInteractionEvents($agent->stream('Hello')->usingProtocol(new AgentUserInteractionProtocol())->toResponse());
 
@@ -195,7 +195,7 @@ test('a remembered stream reports the assistant row it wrote', function (): void
         public int $id = 1;
     };
 
-    $response = (new RememberingAssistantAgent())->forUser($user)->stream('Hello');
+    $response = new RememberingAssistantAgent()->forUser($user)->stream('Hello');
 
     $events = agentUserInteractionEvents($response->usingProtocol(new AgentUserInteractionProtocol())->toResponse());
     $finished = end($events);
@@ -216,7 +216,7 @@ test('a stored run reports the row it wrote for the prompt', function (): void {
         public int $id = 1;
     };
 
-    $response = (new RememberingAssistantAgent())->forUser($user)->stream('Hello');
+    $response = new RememberingAssistantAgent()->forUser($user)->stream('Hello');
 
     $events = agentUserInteractionEvents($response->usingProtocol(new AgentUserInteractionProtocol())->toResponse());
 
@@ -234,7 +234,7 @@ test('a stored run also reports its message ids in the run finished metadata', f
         public int $id = 1;
     };
 
-    $response = (new RememberingAssistantAgent())->forUser($user)->stream('Hello');
+    $response = new RememberingAssistantAgent()->forUser($user)->stream('Hello');
 
     $events = agentUserInteractionEvents($response->usingProtocol(new AgentUserInteractionProtocol())->toResponse());
     $finished = end($events);
@@ -278,10 +278,10 @@ test('an ownerless approval stream persists the thread id it emits', function ()
 });
 
 test('a run without an explicit identity falls back to the conversation and invocation ids', function (): void {
-    $response = (new StreamableAgentResponse('invocation-1', fn() => yield from [
+    $response = new StreamableAgentResponse('invocation-1', fn() => yield from [
         new StreamStart('msg-1', 'anthropic', 'claude-sonnet-4-6', time()),
         new StreamEnd('event-1', 'stop', new TextUsage(), time()),
-    ], new Data\Meta('anthropic', 'claude-sonnet-4-6')))
+    ], new Data\Meta('anthropic', 'claude-sonnet-4-6'))
         ->withinConversation('conversation-1')
         ->usingProtocol(new AgentUserInteractionProtocol());
 
@@ -293,10 +293,10 @@ test('a run without an explicit identity falls back to the conversation and invo
 });
 
 test('rendering the same response twice emits the same run', function (): void {
-    $response = (new StreamableAgentResponse('invocation-1', fn() => yield from [
+    $response = new StreamableAgentResponse('invocation-1', fn() => yield from [
         new ToolResult('event-1', new Data\ToolResult('call-1', 'DeleteFile', ['path' => 'a.txt'], 'deleted'), true, null, time()),
         new StreamEnd('event-2', 'stop', new TextUsage(), time()),
-    ], new Data\Meta('anthropic', 'claude-sonnet-4-6')))->usingProtocol(new AgentUserInteractionProtocol());
+    ], new Data\Meta('anthropic', 'claude-sonnet-4-6'))->usingProtocol(new AgentUserInteractionProtocol());
 
     $render = fn(): array => agentUserInteractionEvents($response->toResponse());
 
@@ -554,7 +554,7 @@ test('a resume the store rejects mid-stream ends the real stream with the mismat
             ]),
         ]);
 
-        $paused = (new RememberingApprovableAgent())->forUser((object)['id' => '00000000-0000-0000-0000-000000000001'])
+        $paused = new RememberingApprovableAgent()->forUser((object)['id' => '00000000-0000-0000-0000-000000000001'])
             ->prompt('Generate a number', provider: 'anthropic');
 
         Ai::manager()->setConversationStore(new class extends DatabaseConversationStore {
@@ -564,7 +564,7 @@ test('a resume the store rejects mid-stream ends the real stream with the mismat
             }
         });
 
-        $events = agentUserInteractionEvents((new RememberingApprovableAgent())
+        $events = agentUserInteractionEvents(new RememberingApprovableAgent()
             ->continue($paused->conversationId, (object)['id' => '00000000-0000-0000-0000-000000000001'])
             ->stream(Decisions::from(['toolu_1' => true]), provider: 'anthropic')
             ->usingAgentUserInteractionProtocol('thread-1', 'run-1')
@@ -854,7 +854,7 @@ test('a faked multi step agent stream emits a well formed run', function (): voi
         'The number is 72019.',
     ]);
 
-    $response = (new MultiStepToolAgent())->stream('Generate a number')
+    $response = new MultiStepToolAgent()->stream('Generate a number')
         ->usingProtocol(new AgentUserInteractionProtocol('thread-1', 'run-1'))
         ->toResponse();
 

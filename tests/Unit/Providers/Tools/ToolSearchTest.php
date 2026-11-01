@@ -7,7 +7,7 @@ use Crustum\Ai\Test\Fixtures\Tools\TextGenerationLoopCountingTool;
 
 test('withTools returns a new instance preserving the strategy and provider options', function (): void {
     $tool = new TextGenerationLoopCountingTool();
-    $original = (new ToolSearch(strategy: 'bm25'))
+    $original = new ToolSearch(strategy: 'bm25')
         ->withProviderOptions(['cache_control' => ['type' => 'ephemeral']]);
 
     $updated = $original->withTools([$tool]);
@@ -20,7 +20,7 @@ test('withTools returns a new instance preserving the strategy and provider opti
 });
 
 test('carries provider options for a specific provider', function (): void {
-    $search = (new ToolSearch())->withProviderOptions(
+    $search = new ToolSearch()->withProviderOptions(
         fn(Lab $provider): ?array => $provider === Lab::Anthropic ? ['cache_control' => ['type' => 'ephemeral']] : null,
     );
 
