@@ -33,7 +33,7 @@ class ConversationMessage extends Entity
     /**
      * @var array<string, bool>
      */
-    protected array $_accessible = [
+    protected array $patchable = [
         'id' => true,
         'conversation_id' => true,
         'participant_id' => true,
@@ -54,7 +54,7 @@ class ConversationMessage extends Entity
     /**
      * @var list<string>
      */
-    protected array $_virtual = ['tool_calls', 'tool_results', 'provider_tool_calls'];
+    protected array $virtual = ['tool_calls', 'tool_results', 'provider_tool_calls'];
 
     /**
      * The tool calls made across every step of the turn, in step order.

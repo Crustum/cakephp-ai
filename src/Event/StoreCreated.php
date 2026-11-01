@@ -20,7 +20,7 @@ class StoreCreated extends AiEvent
      *
      * @param string $invocationId Invocation identifier
      * @param \Crustum\Ai\Providers\Provider $provider Provider instance
-     * @param string $name Store name
+     * @param string $storeName Store name
      * @param string|null $description Store description
      * @param \Cake\Collection\Collection<int, string> $fileIds File identifiers
      * @param \DateInterval|null $expiresWhenIdleFor Idle expiration interval
@@ -29,7 +29,7 @@ class StoreCreated extends AiEvent
     public function __construct(
         public string $invocationId,
         public Provider $provider,
-        public string $name,
+        public string $storeName,
         public ?string $description,
         public Collection $fileIds,
         public ?DateInterval $expiresWhenIdleFor,
@@ -38,7 +38,8 @@ class StoreCreated extends AiEvent
         parent::__construct([
             'invocationId' => $invocationId,
             'provider' => $provider,
-            'name' => $name,
+            'storeName' => $storeName,
+            'name' => $storeName,
             'description' => $description,
             'fileIds' => $fileIds,
             'expiresWhenIdleFor' => $expiresWhenIdleFor,

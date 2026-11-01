@@ -56,7 +56,7 @@ trait InteractsWithFakeTranscriptionsTrait
      * @param \Crustum\Ai\Prompts\TranscriptionPrompt|\Crustum\Ai\Prompts\QueuedTranscriptionPrompt $prompt The prompt
      * @return $this
      */
-    public function recordTranscriptionGeneration(TranscriptionPrompt|QueuedTranscriptionPrompt $prompt)
+    public function recordTranscriptionGeneration(TranscriptionPrompt|QueuedTranscriptionPrompt $prompt): static
     {
         if ($prompt instanceof QueuedTranscriptionPrompt) {
             $this->recordedQueuedTranscriptionGenerations[] = $prompt;
@@ -73,7 +73,7 @@ trait InteractsWithFakeTranscriptionsTrait
      * @param \Closure $callback Truth test callback
      * @return $this
      */
-    public function assertTranscriptionGenerated(Closure $callback)
+    public function assertTranscriptionGenerated(Closure $callback): static
     {
         PHPUnit::assertTrue(
             collection($this->recordedTranscriptionGenerations)->some(fn(TranscriptionPrompt $prompt) => $callback($prompt)),
@@ -89,7 +89,7 @@ trait InteractsWithFakeTranscriptionsTrait
      * @param \Closure $callback Truth test callback
      * @return $this
      */
-    public function assertTranscriptionNotGenerated(Closure $callback)
+    public function assertTranscriptionNotGenerated(Closure $callback): static
     {
         PHPUnit::assertFalse(
             collection($this->recordedTranscriptionGenerations)->some(fn(TranscriptionPrompt $prompt) => $callback($prompt)),
@@ -104,7 +104,7 @@ trait InteractsWithFakeTranscriptionsTrait
      *
      * @return $this
      */
-    public function assertNoTranscriptionsGenerated()
+    public function assertNoTranscriptionsGenerated(): static
     {
         PHPUnit::assertEmpty(
             $this->recordedTranscriptionGenerations,
@@ -120,7 +120,7 @@ trait InteractsWithFakeTranscriptionsTrait
      * @param \Closure $callback Truth test callback
      * @return $this
      */
-    public function assertTranscriptionQueued(Closure $callback)
+    public function assertTranscriptionQueued(Closure $callback): static
     {
         PHPUnit::assertTrue(
             collection($this->recordedQueuedTranscriptionGenerations)->some(fn(QueuedTranscriptionPrompt $prompt) => $callback($prompt)),
@@ -136,7 +136,7 @@ trait InteractsWithFakeTranscriptionsTrait
      * @param \Closure $callback Truth test callback
      * @return $this
      */
-    public function assertTranscriptionNotQueued(Closure $callback)
+    public function assertTranscriptionNotQueued(Closure $callback): static
     {
         PHPUnit::assertFalse(
             collection($this->recordedQueuedTranscriptionGenerations)->some(fn(QueuedTranscriptionPrompt $prompt) => $callback($prompt)),
@@ -151,7 +151,7 @@ trait InteractsWithFakeTranscriptionsTrait
      *
      * @return $this
      */
-    public function assertNoTranscriptionsQueued()
+    public function assertNoTranscriptionsQueued(): static
     {
         PHPUnit::assertEmpty(
             $this->recordedQueuedTranscriptionGenerations,

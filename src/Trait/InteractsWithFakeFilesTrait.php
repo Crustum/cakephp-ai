@@ -50,7 +50,7 @@ trait InteractsWithFakeFilesTrait
      * @param \Crustum\Ai\Contracts\Files\StorableFile $file The file
      * @return $this
      */
-    public function recordFileUpload(StorableFile $file)
+    public function recordFileUpload(StorableFile $file): static
     {
         $this->recordedFileUploads[] = [
             'file' => $file,
@@ -65,7 +65,7 @@ trait InteractsWithFakeFilesTrait
      * @param string $fileId File ID
      * @return $this
      */
-    public function recordFileDeletion(string $fileId)
+    public function recordFileDeletion(string $fileId): static
     {
         $this->recordedFileDeletions[] = $fileId;
 
@@ -78,7 +78,7 @@ trait InteractsWithFakeFilesTrait
      * @param \Closure $callback Truth test callback
      * @return $this
      */
-    public function assertFileUploaded(Closure $callback)
+    public function assertFileUploaded(Closure $callback): static
     {
         PHPUnit::assertTrue(
             collection($this->recordedFileUploads)->some(fn(array $upload) => $callback($upload['file'])),
@@ -94,7 +94,7 @@ trait InteractsWithFakeFilesTrait
      * @param \Closure $callback Truth test callback
      * @return $this
      */
-    public function assertFileNotUploaded(Closure $callback)
+    public function assertFileNotUploaded(Closure $callback): static
     {
         PHPUnit::assertFalse(
             collection($this->recordedFileUploads)->some(fn(array $upload) => $callback($upload['file'])),
@@ -109,7 +109,7 @@ trait InteractsWithFakeFilesTrait
      *
      * @return $this
      */
-    public function assertNoFilesUploaded()
+    public function assertNoFilesUploaded(): static
     {
         PHPUnit::assertEmpty(
             $this->recordedFileUploads,
@@ -125,7 +125,7 @@ trait InteractsWithFakeFilesTrait
      * @param \Closure|string $callback Truth test callback or file ID
      * @return $this
      */
-    public function assertFileDeleted(Closure|string $callback)
+    public function assertFileDeleted(Closure|string $callback): static
     {
         if (is_string($callback)) {
             $fileId = $callback;
@@ -146,7 +146,7 @@ trait InteractsWithFakeFilesTrait
      * @param \Closure|string $callback Truth test callback or file ID
      * @return $this
      */
-    public function assertFileNotDeleted(Closure|string $callback)
+    public function assertFileNotDeleted(Closure|string $callback): static
     {
         if (is_string($callback)) {
             $fileId = $callback;
@@ -166,7 +166,7 @@ trait InteractsWithFakeFilesTrait
      *
      * @return $this
      */
-    public function assertNoFilesDeleted()
+    public function assertNoFilesDeleted(): static
     {
         PHPUnit::assertEmpty(
             $this->recordedFileDeletions,

@@ -53,7 +53,7 @@ trait InteractsWithFakeAudioTrait
      * @param \Crustum\Ai\Prompts\AudioPrompt|\Crustum\Ai\Prompts\QueuedAudioPrompt $prompt The prompt
      * @return $this
      */
-    public function recordAudioGeneration(AudioPrompt|QueuedAudioPrompt $prompt)
+    public function recordAudioGeneration(AudioPrompt|QueuedAudioPrompt $prompt): static
     {
         if ($prompt instanceof QueuedAudioPrompt) {
             $this->recordedQueuedAudioGenerations[] = $prompt;
@@ -70,7 +70,7 @@ trait InteractsWithFakeAudioTrait
      * @param \Closure $callback Truth test callback
      * @return $this
      */
-    public function assertAudioGenerated(Closure $callback)
+    public function assertAudioGenerated(Closure $callback): static
     {
         PHPUnit::assertTrue(
             collection($this->recordedAudioGenerations)->some(fn(AudioPrompt $prompt) => $callback($prompt)),
@@ -86,7 +86,7 @@ trait InteractsWithFakeAudioTrait
      * @param \Closure $callback Truth test callback
      * @return $this
      */
-    public function assertAudioNotGenerated(Closure $callback)
+    public function assertAudioNotGenerated(Closure $callback): static
     {
         PHPUnit::assertFalse(
             collection($this->recordedAudioGenerations)->some(fn(AudioPrompt $prompt) => $callback($prompt)),
@@ -101,7 +101,7 @@ trait InteractsWithFakeAudioTrait
      *
      * @return $this
      */
-    public function assertNoAudioGenerated()
+    public function assertNoAudioGenerated(): static
     {
         PHPUnit::assertEmpty(
             $this->recordedAudioGenerations,
@@ -117,7 +117,7 @@ trait InteractsWithFakeAudioTrait
      * @param \Closure $callback Truth test callback
      * @return $this
      */
-    public function assertAudioQueued(Closure $callback)
+    public function assertAudioQueued(Closure $callback): static
     {
         PHPUnit::assertTrue(
             collection($this->recordedQueuedAudioGenerations)->some(fn(QueuedAudioPrompt $prompt) => $callback($prompt)),
@@ -133,7 +133,7 @@ trait InteractsWithFakeAudioTrait
      * @param \Closure $callback Truth test callback
      * @return $this
      */
-    public function assertAudioNotQueued(Closure $callback)
+    public function assertAudioNotQueued(Closure $callback): static
     {
         PHPUnit::assertFalse(
             collection($this->recordedQueuedAudioGenerations)->some(fn(QueuedAudioPrompt $prompt) => $callback($prompt)),
@@ -148,7 +148,7 @@ trait InteractsWithFakeAudioTrait
      *
      * @return $this
      */
-    public function assertNoAudioQueued()
+    public function assertNoAudioQueued(): static
     {
         PHPUnit::assertEmpty(
             $this->recordedQueuedAudioGenerations,

@@ -45,7 +45,7 @@ trait InteractsWithFakeRerankingTrait
      * @param \Crustum\Ai\Prompts\RerankingPrompt $prompt The prompt
      * @return $this
      */
-    public function recordReranking(RerankingPrompt $prompt)
+    public function recordReranking(RerankingPrompt $prompt): static
     {
         $this->recordedRerankings[] = $prompt;
 
@@ -58,7 +58,7 @@ trait InteractsWithFakeRerankingTrait
      * @param \Closure $callback Truth test callback
      * @return $this
      */
-    public function assertReranked(Closure $callback)
+    public function assertReranked(Closure $callback): static
     {
         PHPUnit::assertTrue(
             collection($this->recordedRerankings)->some(fn(RerankingPrompt $prompt) => $callback($prompt)),
@@ -74,7 +74,7 @@ trait InteractsWithFakeRerankingTrait
      * @param \Closure $callback Truth test callback
      * @return $this
      */
-    public function assertNotReranked(Closure $callback)
+    public function assertNotReranked(Closure $callback): static
     {
         PHPUnit::assertFalse(
             collection($this->recordedRerankings)->some(fn(RerankingPrompt $prompt) => $callback($prompt)),
@@ -89,7 +89,7 @@ trait InteractsWithFakeRerankingTrait
      *
      * @return $this
      */
-    public function assertNothingReranked()
+    public function assertNothingReranked(): static
     {
         PHPUnit::assertEmpty(
             $this->recordedRerankings,

@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Command;
 
-use Cake\Console\Arguments;
 use Override;
 
 /**
@@ -41,7 +40,7 @@ class BakeToolCommand extends BakeAiCommand
     /**
      * @inheritDoc
      */
-    protected function templateName(Arguments $args): string
+    protected function templateName(): string
     {
         return 'Tool/tool';
     }

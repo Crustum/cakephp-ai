@@ -10,13 +10,12 @@
         }
     ],
     "require": {
-        "php": ">=8.4",
-        "cakephp/cakephp": "^5.4",
-        "cakephp/chronos": "^3.5",
-        "crustum/cakephp-queue": "^1.4",
-        "crustum/broadcasting": "^1.4",
+        "php": ">=8.5",
+        "cakephp/cakephp": "6.x-dev",
+        "crustum/cakephp-queue": "2.x-dev",
+        "crustum/broadcasting": "2.x-dev",
         "crustum/json-schema": "^1.0",
-        "crustum/mcp": "^1.0",
+        "crustum/mcp": "2.x-dev",
         "enqueue/enqueue": "^0.10.27",
         "enqueue/simple-client": "^0.10.27",
         "enqueue/dsn": "^0.10.27",
@@ -35,17 +34,16 @@
     "require-dev": {
         "aws/aws-sdk-php": "^3.393",
         "boundwize/structarmed": "^0.15.44",
-        "cakedc/cakephp-phpstan": "^4.3",
-        "cakephp/bake": "^3.8",
-        "crustum/essentia": "^1.0.2",
-        "crustum/plugin-manifest": "^1.2",
-        "phpunit/phpunit": "^12.5.33",
-        "pestphp/pest": "^4.7",
-        "pestphp/pest-plugin-type-coverage": "^4.0",
-        "cakephp/cakephp-codesniffer": "^5.3",
-        "phpstan/phpstan": "^2.2",
-        "rector/rector": "^2.6",
-        "jasonmccreary/double": "^1.0"
+        "cakedc/cakephp-phpstan": "5.next-cake6-dev",
+        "cakephp/bake": "4.x-dev",
+        "cakephp/cakephp-codesniffer": "6.x-dev",
+        "crustum/plugin-manifest": "2.x-dev",
+        "jasonmccreary/double": "^1.0",
+        "phpunit/phpunit": "^13.0",
+        "pestphp/pest": "^4.7 | ^5.0",
+        "pestphp/pest-plugin-type-coverage": "^4.0 | ^5.0",
+        "phpstan/phpstan": "^2.3",
+        "rector/rector": "^2.8"
     },
     "autoload": {
         "psr-4": {
@@ -103,6 +101,12 @@
     },
     "minimum-stability": "dev",
     "prefer-stable": true,
+    "repositories": [
+        {
+            "type": "vcs",
+            "url": "git@github.com:skie/cakephp-queue.git"
+        }
+    ],
     "config": {
         "allow-plugins": {
             "dealerdirect/phpcodesniffer-composer-installer": true,

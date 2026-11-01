@@ -26,13 +26,13 @@ class HasConversationsBehavior extends Behavior
     {
         parent::initialize($config);
 
-        if (!$this->_table->hasAssociation('Conversations')) {
-            $this->_table->hasMany('Conversations', [
+        if (!$this->table->hasAssociation('Conversations')) {
+            $this->table->hasMany('Conversations', [
                 'className' => 'Crustum/Ai.Conversations',
                 'foreignKey' => 'participant_id',
-                'bindingKey' => $this->_table->getPrimaryKey(),
+                'bindingKey' => $this->table->getPrimaryKey(),
                 'conditions' => [
-                    'Conversations.participant_type' => $this->_table->getEntityClass(),
+                    'Conversations.participant_type' => $this->table->getEntityClass(),
                 ],
                 'propertyName' => 'conversations',
             ]);

@@ -16,6 +16,8 @@
         <exclude name="CakePHP.Commenting.FunctionComment.MissingParamComment"/>
         <exclude name="Generic.Files.LineEndings.InvalidEOLChar"/>
         <exclude name="Generic.Files.LineLength.TooLong"/>
+        <exclude name="SlevomatCodingStandard.Namespaces.ReferenceUsedNamesOnly.PartialUse"/>
+        <exclude name="CakePHP.NamingConventions.ValidEnumName.InvalidEnumName"/>
     </rule>
     <rule ref="SlevomatCodingStandard.TypeHints.ReturnTypeHint.MissingNativeTypeHint">
         <exclude-pattern>*/src/Controller/*</exclude-pattern>

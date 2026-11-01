@@ -79,7 +79,7 @@ trait InteractsWithFakeStoresTrait
         ?string $description = null,
         ?CollectionInterface $fileIds = null,
         ?DateInterval $expiresWhenIdleFor = null,
-    ) {
+    ): static {
         $this->recordedStoreCreations[] = [
             'name' => $name,
             'description' => $description,
@@ -96,7 +96,7 @@ trait InteractsWithFakeStoresTrait
      * @param string $storeId Store ID
      * @return $this
      */
-    public function recordStoreDeletion(string $storeId)
+    public function recordStoreDeletion(string $storeId): static
     {
         $this->recordedStoreDeletions[] = $storeId;
 
@@ -115,7 +115,7 @@ trait InteractsWithFakeStoresTrait
         string $storeId,
         string $fileId,
         StorableFile|UploadedFile|HasProviderId|string $file,
-    ) {
+    ): static {
         $this->recordedFileAdditions[] = [
             'storeId' => $storeId,
             'fileId' => $fileId,
@@ -132,7 +132,7 @@ trait InteractsWithFakeStoresTrait
      * @param string $fileId File ID
      * @return $this
      */
-    public function recordFileRemoval(string $storeId, string $fileId)
+    public function recordFileRemoval(string $storeId, string $fileId): static
     {
         $this->recordedFileRemovals[] = [
             'storeId' => $storeId,
@@ -148,7 +148,7 @@ trait InteractsWithFakeStoresTrait
      * @param \Closure|string $callback Truth test callback or store name
      * @return $this
      */
-    public function assertStoreCreated(Closure|string $callback)
+    public function assertStoreCreated(Closure|string $callback): static
     {
         if (is_string($callback)) {
             $name = $callback;
@@ -174,7 +174,7 @@ trait InteractsWithFakeStoresTrait
      * @param \Closure|string $callback Truth test callback or store name
      * @return $this
      */
-    public function assertStoreNotCreated(Closure|string $callback)
+    public function assertStoreNotCreated(Closure|string $callback): static
     {
         if (is_string($callback)) {
             $name = $callback;
@@ -199,7 +199,7 @@ trait InteractsWithFakeStoresTrait
      *
      * @return $this
      */
-    public function assertNoStoresCreated()
+    public function assertNoStoresCreated(): static
     {
         PHPUnit::assertEmpty(
             $this->recordedStoreCreations,
@@ -215,7 +215,7 @@ trait InteractsWithFakeStoresTrait
      * @param \Closure|string $callback Truth test callback or store ID
      * @return $this
      */
-    public function assertStoreDeleted(Closure|string $callback)
+    public function assertStoreDeleted(Closure|string $callback): static
     {
         if (is_string($callback)) {
             $storeId = $callback;
@@ -236,7 +236,7 @@ trait InteractsWithFakeStoresTrait
      * @param \Closure|string $callback Truth test callback or store ID
      * @return $this
      */
-    public function assertStoreNotDeleted(Closure|string $callback)
+    public function assertStoreNotDeleted(Closure|string $callback): static
     {
         if (is_string($callback)) {
             $storeId = $callback;
@@ -256,7 +256,7 @@ trait InteractsWithFakeStoresTrait
      *
      * @return $this
      */
-    public function assertNoStoresDeleted()
+    public function assertNoStoresDeleted(): static
     {
         PHPUnit::assertEmpty(
             $this->recordedStoreDeletions,
@@ -273,7 +273,7 @@ trait InteractsWithFakeStoresTrait
      * @param \Closure|string|null $fileId File ID
      * @return $this
      */
-    public function assertFileAddedToStore(Closure|string $storeId, Closure|string|null $fileId = null)
+    public function assertFileAddedToStore(Closure|string $storeId, Closure|string|null $fileId = null): static
     {
         $callback = $this->fileMatchingCallback($storeId, $fileId);
 
@@ -292,7 +292,7 @@ trait InteractsWithFakeStoresTrait
      * @param \Closure|string|null $fileId File ID
      * @return $this
      */
-    public function assertFileNotAddedToStore(Closure|string $storeId, Closure|string|null $fileId = null)
+    public function assertFileNotAddedToStore(Closure|string $storeId, Closure|string|null $fileId = null): static
     {
         $callback = $this->fileMatchingCallback($storeId, $fileId);
 
@@ -311,7 +311,7 @@ trait InteractsWithFakeStoresTrait
      * @param \Closure|string|null $fileId File ID
      * @return $this
      */
-    public function assertFileRemovedFromStore(Closure|string $storeId, Closure|string|null $fileId = null)
+    public function assertFileRemovedFromStore(Closure|string $storeId, Closure|string|null $fileId = null): static
     {
         $callback = $this->fileMatchingCallback($storeId, $fileId);
 
@@ -330,7 +330,7 @@ trait InteractsWithFakeStoresTrait
      * @param \Closure|string|null $fileId File ID
      * @return $this
      */
-    public function assertFileNotRemovedFromStore(Closure|string $storeId, Closure|string|null $fileId = null)
+    public function assertFileNotRemovedFromStore(Closure|string $storeId, Closure|string|null $fileId = null): static
     {
         $callback = $this->fileMatchingCallback($storeId, $fileId);
 

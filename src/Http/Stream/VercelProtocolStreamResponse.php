@@ -36,10 +36,10 @@ class VercelProtocolStreamResponse extends AbstractStreamResponse
      */
     protected function applyStreamingHeaders(): void
     {
-        $this->_setHeader('Content-Type', 'text/event-stream');
-        $this->_setHeader('Cache-Control', 'no-cache, no-transform');
-        $this->_setHeader('x-vercel-ai-ui-message-stream', 'v1');
-        $this->_setHeader('X-Accel-Buffering', 'no');
+        $this->setHeader('Content-Type', 'text/event-stream');
+        $this->setHeader('Cache-Control', 'no-cache, no-transform');
+        $this->setHeader('x-vercel-ai-ui-message-stream', 'v1');
+        $this->setHeader('X-Accel-Buffering', 'no');
     }
 
     /**

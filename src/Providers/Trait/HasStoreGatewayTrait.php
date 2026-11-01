@@ -28,7 +28,7 @@ trait HasStoreGatewayTrait
      * @param \Crustum\Ai\Contracts\Gateway\StoreGateway $gateway Store gateway
      * @return $this
      */
-    public function useStoreGateway(StoreGateway $gateway)
+    public function useStoreGateway(StoreGateway $gateway): static
     {
         $this->storeGateway = $gateway;
 

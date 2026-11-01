@@ -28,7 +28,7 @@ trait HasRerankingGatewayTrait
      * @param \Crustum\Ai\Contracts\Gateway\RerankingGateway $gateway Reranking gateway
      * @return $this
      */
-    public function useRerankingGateway(RerankingGateway $gateway)
+    public function useRerankingGateway(RerankingGateway $gateway): static
     {
         $this->rerankingGateway = $gateway;
 

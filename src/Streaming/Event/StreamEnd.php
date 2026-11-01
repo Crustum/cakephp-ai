@@ -42,8 +42,8 @@ class StreamEnd extends StreamEvent
     {
         $events = is_array($events) ? collection($events) : $events;
 
-        return $events->filter(fn($event): bool => $event instanceof StreamEnd)
-            ->map(fn(StreamEnd $event): TextUsage => $event->usage)
+        return $events->filter(fn($event): bool => $event instanceof self)
+            ->map(fn(self $event): TextUsage => $event->usage)
             ->reduce(fn($a, $b) => $a->add($b), new TextUsage());
     }
 

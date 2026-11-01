@@ -66,7 +66,7 @@ class TextDelta extends StreamEvent
             $text = '';
 
             foreach ($step as $event) {
-                if ($event instanceof TextDelta) {
+                if ($event instanceof self) {
                     $text .= $event->delta;
                 }
             }

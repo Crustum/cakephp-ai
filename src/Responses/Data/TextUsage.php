@@ -61,9 +61,9 @@ readonly class TextUsage extends Usage
      * @param \Crustum\Ai\Responses\Data\TextUsage $usage The usage to add.
      * @return \Crustum\Ai\Responses\Data\TextUsage A new combined usage instance.
      */
-    public function add(TextUsage $usage): TextUsage
+    public function add(self $usage): self
     {
-        return new TextUsage(
+        return new self(
             $this->inputTokens + $usage->inputTokens,
             $this->outputTokens + $usage->outputTokens,
             static::sum($this->cacheReadInputTokens, $usage->cacheReadInputTokens),

@@ -21,7 +21,7 @@ trait ConditionableTrait
      * @return $this
      * @phpstan-return static
      */
-    public function when(bool|Closure $condition, callable $callback, ?callable $default = null)
+    public function when(bool|Closure $condition, callable $callback, ?callable $default = null): static
     {
         $condition = $condition instanceof Closure ? $condition($this) : $condition;
         if ($condition) {
@@ -44,7 +44,7 @@ trait ConditionableTrait
      * @return $this
      * @phpstan-return static
      */
-    public function unless(bool|Closure $condition, callable $callback, ?callable $default = null)
+    public function unless(bool|Closure $condition, callable $callback, ?callable $default = null): static
     {
         $condition = $condition instanceof Closure ? $condition($this) : $condition;
         if (!$condition) {

@@ -45,9 +45,9 @@ class ReasoningDelta extends StreamEvent
 
         /** @var \Cake\Collection\CollectionInterface<int, string> $texts */
         $texts = $events
-            ->filter(fn($event): bool => $event instanceof ReasoningDelta)
-            ->groupBy(fn(ReasoningDelta $event): string => $event->reasoningId)
-            ->map(fn(array $deltas): string => implode('', collection($deltas)->map(fn(ReasoningDelta $event): string => $event->delta)->toList()));
+            ->filter(fn($event): bool => $event instanceof self)
+            ->groupBy(fn(self $event): string => $event->reasoningId)
+            ->map(fn(array $deltas): string => implode('', collection($deltas)->map(fn(self $event): string => $event->delta)->toList()));
 
         return static::joinReasoning($texts->toList());
     }

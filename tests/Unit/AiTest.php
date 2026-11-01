@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Test\Unit;
 
-use Cake\Core\Container;
+use Cake\Container\Container;
 use Crustum\Ai\Ai;
 use Crustum\Ai\AiManager;
 use Crustum\Ai\AiPlugin;

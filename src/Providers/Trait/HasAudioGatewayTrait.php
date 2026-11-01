@@ -28,7 +28,7 @@ trait HasAudioGatewayTrait
      * @param \Crustum\Ai\Contracts\Gateway\AudioGateway $gateway Audio gateway
      * @return $this
      */
-    public function useAudioGateway(AudioGateway $gateway)
+    public function useAudioGateway(AudioGateway $gateway): static
     {
         $this->audioGateway = $gateway;
 

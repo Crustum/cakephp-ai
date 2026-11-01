@@ -31,7 +31,7 @@ trait HasTextGatewayTrait
      * @param \Crustum\Ai\Contracts\Gateway\StepTextGateway $gateway Text gateway
      * @return $this
      */
-    public function useTextGateway(StepTextGateway $gateway)
+    public function useTextGateway(StepTextGateway $gateway): static
     {
         $this->textGateway = $gateway;
         $this->textGenerationLoop = null;

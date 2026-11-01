@@ -139,7 +139,7 @@ class AgentPrompt extends Prompt
      * @param string $prompt The text to prepend
      * @return self
      */
-    public function prepend(string $prompt): AgentPrompt
+    public function prepend(string $prompt): self
     {
         return $this->revise($prompt . PHP_EOL . PHP_EOL . $this->prompt);
     }
@@ -150,7 +150,7 @@ class AgentPrompt extends Prompt
      * @param string $prompt The text to append
      * @return self
      */
-    public function append(string $prompt): AgentPrompt
+    public function append(string $prompt): self
     {
         return $this->revise($this->prompt . PHP_EOL . PHP_EOL . $prompt);
     }
@@ -162,7 +162,7 @@ class AgentPrompt extends Prompt
      * @param \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Files\File|\Laminas\Diactoros\UploadedFile>|array<int, \Crustum\Ai\Files\File|\Laminas\Diactoros\UploadedFile>|null $attachments The new attachments
      * @return self
      */
-    public function revise(string $prompt, CollectionInterface|array|null $attachments = null): AgentPrompt
+    public function revise(string $prompt, CollectionInterface|array|null $attachments = null): self
     {
         if ($this->hasApprovalDecisions()) {
             return $this;
@@ -196,7 +196,7 @@ class AgentPrompt extends Prompt
      * @param (\Closure(): bool)|null $stopCheck Stop predicate polled while streaming
      * @return self
      */
-    public function withStopCheck(?Closure $stopCheck): AgentPrompt
+    public function withStopCheck(?Closure $stopCheck): self
     {
         if ($this->hasApprovalDecisions()) {
             return $this;
@@ -226,7 +226,7 @@ class AgentPrompt extends Prompt
      * @param iterable<int, \Crustum\Ai\Contracts\Tool|\Crustum\Ai\Providers\Tools\ProviderTool|\Crustum\Ai\Contracts\Agent> $tools Runtime tools
      * @return self
      */
-    public function withTools(iterable $tools): AgentPrompt
+    public function withTools(iterable $tools): self
     {
         if ($this->hasApprovalDecisions()) {
             return $this;
@@ -256,7 +256,7 @@ class AgentPrompt extends Prompt
      * @param \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Files\File|\Laminas\Diactoros\UploadedFile>|array<int, \Crustum\Ai\Files\File|\Laminas\Diactoros\UploadedFile> $attachments The attachments
      * @return self
      */
-    public function withAttachments(CollectionInterface|array $attachments): AgentPrompt
+    public function withAttachments(CollectionInterface|array $attachments): self
     {
         return $this->revise($this->prompt, $attachments);
     }

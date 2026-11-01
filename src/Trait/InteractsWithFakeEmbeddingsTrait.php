@@ -53,7 +53,7 @@ trait InteractsWithFakeEmbeddingsTrait
      * @param \Crustum\Ai\Prompts\EmbeddingsPrompt|\Crustum\Ai\Prompts\QueuedEmbeddingsPrompt $prompt The prompt
      * @return $this
      */
-    public function recordEmbeddingsGeneration(EmbeddingsPrompt|QueuedEmbeddingsPrompt $prompt)
+    public function recordEmbeddingsGeneration(EmbeddingsPrompt|QueuedEmbeddingsPrompt $prompt): static
     {
         if ($prompt instanceof QueuedEmbeddingsPrompt) {
             $this->recordedQueuedEmbeddingsGenerations[] = $prompt;
@@ -70,7 +70,7 @@ trait InteractsWithFakeEmbeddingsTrait
      * @param \Closure $callback Truth test callback
      * @return $this
      */
-    public function assertEmbeddingsGenerated(Closure $callback)
+    public function assertEmbeddingsGenerated(Closure $callback): static
     {
         PHPUnit::assertTrue(
             collection($this->recordedEmbeddingsGenerations)->some(fn(EmbeddingsPrompt $prompt) => $callback($prompt)),
@@ -86,7 +86,7 @@ trait InteractsWithFakeEmbeddingsTrait
      * @param \Closure $callback Truth test callback
      * @return $this
      */
-    public function assertEmbeddingsNotGenerated(Closure $callback)
+    public function assertEmbeddingsNotGenerated(Closure $callback): static
     {
         PHPUnit::assertFalse(
             collection($this->recordedEmbeddingsGenerations)->some(fn(EmbeddingsPrompt $prompt) => $callback($prompt)),
@@ -101,7 +101,7 @@ trait InteractsWithFakeEmbeddingsTrait
      *
      * @return $this
      */
-    public function assertNoEmbeddingsGenerated()
+    public function assertNoEmbeddingsGenerated(): static
     {
         PHPUnit::assertEmpty(
             $this->recordedEmbeddingsGenerations,
@@ -117,7 +117,7 @@ trait InteractsWithFakeEmbeddingsTrait
      * @param \Closure $callback Truth test callback
      * @return $this
      */
-    public function assertEmbeddingsQueued(Closure $callback)
+    public function assertEmbeddingsQueued(Closure $callback): static
     {
         PHPUnit::assertTrue(
             collection($this->recordedQueuedEmbeddingsGenerations)->some(fn(QueuedEmbeddingsPrompt $prompt) => $callback($prompt)),
@@ -133,7 +133,7 @@ trait InteractsWithFakeEmbeddingsTrait
      * @param \Closure $callback Truth test callback
      * @return $this
      */
-    public function assertEmbeddingsNotQueued(Closure $callback)
+    public function assertEmbeddingsNotQueued(Closure $callback): static
     {
         PHPUnit::assertFalse(
             collection($this->recordedQueuedEmbeddingsGenerations)->some(fn(QueuedEmbeddingsPrompt $prompt) => $callback($prompt)),
@@ -148,7 +148,7 @@ trait InteractsWithFakeEmbeddingsTrait
      *
      * @return $this
      */
-    public function assertNoEmbeddingsQueued()
+    public function assertNoEmbeddingsQueued(): static
     {
         PHPUnit::assertEmpty(
             $this->recordedQueuedEmbeddingsGenerations,

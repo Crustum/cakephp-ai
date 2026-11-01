@@ -43,7 +43,7 @@ abstract class File implements HasName, HasProviderOptions
      * @param array<string, mixed> $data The serialized file data.
      * @return \Crustum\Ai\Files\File|null The reconstructed file or null if type is invalid.
      */
-    public static function fromArray(array $data): ?File
+    public static function fromArray(array $data): ?self
     {
         $type = $data['type'] ?? null;
 
@@ -146,7 +146,7 @@ abstract class File implements HasName, HasProviderOptions
      * @param \Closure((\Crustum\Ai\Enums\Lab|string)): ?array<string, string>|array<string, string> $headers The request headers.
      * @return $this
      */
-    public function withHeaders(array|Closure $headers)
+    public function withHeaders(array|Closure $headers): static
     {
         $this->headers = $headers instanceof Closure
             ? new SerializableClosure($headers)
@@ -161,7 +161,7 @@ abstract class File implements HasName, HasProviderOptions
      * @param \Closure((\Crustum\Ai\Enums\Lab|string)): ?array<string, mixed>|array<string, mixed> $options The provider options.
      * @return $this
      */
-    public function withProviderOptions(array|Closure $options)
+    public function withProviderOptions(array|Closure $options): static
     {
         $this->providerOptions = $options instanceof Closure
             ? new SerializableClosure($options)

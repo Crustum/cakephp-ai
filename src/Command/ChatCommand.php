@@ -4,8 +4,6 @@ declare(strict_types=1);
 namespace Crustum\Ai\Command;
 
 use Cake\Command\Command;
-use Cake\Console\Arguments;
-use Cake\Console\ConsoleIo;
 use Cake\Console\ConsoleOptionParser;
 use Crustum\Ai\AnonymousAgent;
 use Crustum\Ai\Contracts\Agent;
@@ -64,27 +62,23 @@ class ChatCommand extends Command
     /**
      * @inheritDoc
      */
-    public function execute(Arguments $args, ConsoleIo $io): ?int
+    public function execute(): ?int
     {
-        $instructions = (string)$args->getOption('instructions');
+        $instructions = (string)$this->args->getOption('instructions');
         $agent = new AnonymousAgent($instructions, [], []);
-
-        $single = $args->getOption('prompt');
-
+        $single = $this->args->getOption('prompt');
         if (is_string($single) && $single !== '') {
-            return $this->runPrompt($agent, $single, $io);
+            return $this->runPrompt($agent, $single);
         }
-
-        $io->out('Type a prompt, or "exit" / "quit" to stop.');
-
+        $this->io->out('Type a prompt, or "exit" / "quit" to stop.');
         while (true) {
-            $prompt = $io->ask('Prompt');
+            $prompt = $this->io->ask('Prompt');
 
             if ($prompt === '' || in_array(strtolower($prompt), ['exit', 'quit'], true)) {
                 return static::CODE_SUCCESS;
             }
 
-            $result = $this->runPrompt($agent, $prompt, $io);
+            $result = $this->runPrompt($agent, $prompt);
 
             if ($result !== static::CODE_SUCCESS) {
                 return $result;
@@ -97,28 +91,27 @@ class ChatCommand extends Command
      *
      * @param \Crustum\Ai\Contracts\Agent $agent Agent instance
      * @param string $prompt User prompt
-     * @param \Cake\Console\ConsoleIo $io Console IO
      * @return int
      */
-    protected function runPrompt(Agent $agent, string $prompt, ConsoleIo $io): int
+    protected function runPrompt(Agent $agent, string $prompt): int
     {
-        $io->out('Thinking...');
+        $this->io->out('Thinking...');
 
         try {
             $response = $agent->prompt($prompt);
         } catch (Throwable $throwable) {
-            $io->err($throwable->getMessage());
+            $this->io->err($throwable->getMessage());
 
             return static::CODE_ERROR;
         }
 
         if ($response instanceof StructuredAgentResponse) {
-            $io->out((string)json_encode($response->structured, JSON_PRETTY_PRINT));
+            $this->io->out((string)json_encode($response->structured, JSON_PRETTY_PRINT));
         } else {
-            $io->out((string)$response);
+            $this->io->out((string)$response);
         }
 
-        $io->out('');
+        $this->io->out('');
 
         return static::CODE_SUCCESS;
     }

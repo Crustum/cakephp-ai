@@ -28,7 +28,7 @@ trait HasImageGatewayTrait
      * @param \Crustum\Ai\Contracts\Gateway\ImageGateway $gateway Image gateway
      * @return $this
      */
-    public function useImageGateway(ImageGateway $gateway)
+    public function useImageGateway(ImageGateway $gateway): static
     {
         $this->imageGateway = $gateway;
 

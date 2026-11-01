@@ -35,7 +35,7 @@ trait ResolvesProviderOptionsTrait
      * @param \Closure(\Crustum\Ai\Contracts\Providers\Provider): ?array<string, string>|array<string, string> $headers Request headers
      * @return $this
      */
-    public function withHeaders(array|Closure $headers)
+    public function withHeaders(array|Closure $headers): static
     {
         $this->headers = $headers instanceof Closure
             ? new SerializableClosure($headers)
@@ -50,7 +50,7 @@ trait ResolvesProviderOptionsTrait
      * @param \Closure(\Crustum\Ai\Contracts\Providers\Provider): ?array<string, mixed>|array<string, mixed> $options Provider options
      * @return $this
      */
-    public function withProviderOptions(array|Closure $options)
+    public function withProviderOptions(array|Closure $options): static
     {
         $this->providerOptions = $options instanceof Closure
             ? new SerializableClosure($options)

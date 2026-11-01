@@ -46,7 +46,7 @@ class Citation extends StreamEvent
         $citations = [];
 
         foreach ($events as $event) {
-            if ($event instanceof Citation) {
+            if ($event instanceof self) {
                 $citations[] = $event->citation;
             }
         }

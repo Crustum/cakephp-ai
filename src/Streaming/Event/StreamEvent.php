@@ -81,7 +81,7 @@ abstract class StreamEvent implements Stringable
      * @param string $id The invocation ID
      * @return $this
      */
-    public function withInvocationId(string $id)
+    public function withInvocationId(string $id): static
     {
         $this->invocationId = $id;
 

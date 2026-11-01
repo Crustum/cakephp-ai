@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 namespace Crustum\Ai;
 
-use Cake\Core\ContainerInterface;
-use League\Container\ReflectionContainer;
+use Cake\Container\ContainerInterface;
+use Cake\Container\ReflectionContainer;
 use RuntimeException;
 
 /**
@@ -13,7 +13,7 @@ use RuntimeException;
  * CakePHP has no Container::getInstance(); bootstrap must call setContainer().
  * Prefer injecting AiManager in application code.
  *
- * Agent::make() uses League ReflectionContainer (Cake 5.3 DI stack) for
+ * Agent::make() uses Cake ReflectionContainer (Cake 6 DI stack) for
  * auto-wiring and named constructor args — not a hand-rolled resolver.
  *
  * @see \Crustum\Ai\AiManager
@@ -41,7 +41,7 @@ class Ai
      * Does not attach ReflectionContainer as a container delegate — Cake's
      * Application already delegates one; stacking another causes infinite resolve.
      *
-     * @param \Cake\Core\ContainerInterface $container Container instance
+     * @param \Cake\Container\ContainerInterface $container Container instance
      * @return void
      */
     public static function setContainer(ContainerInterface $container): void
@@ -54,7 +54,7 @@ class Ai
     /**
      * Get the bound application container.
      *
-     * @return \Cake\Core\ContainerInterface
+     * @return \Cake\Container\ContainerInterface
      * @throws \RuntimeException When setContainer() was not called
      */
     public static function container(): ContainerInterface

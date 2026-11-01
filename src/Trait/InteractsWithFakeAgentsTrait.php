@@ -90,7 +90,7 @@ trait InteractsWithFakeAgentsTrait
      * @param \Crustum\Ai\Prompts\AgentPrompt|\Crustum\Ai\Prompts\QueuedAgentPrompt $prompt The prompt
      * @return $this
      */
-    public function recordPrompt(AgentPrompt|QueuedAgentPrompt $prompt)
+    public function recordPrompt(AgentPrompt|QueuedAgentPrompt $prompt): static
     {
         if ($prompt instanceof QueuedAgentPrompt) {
             $this->recordedQueuedPrompts[$prompt->agent::class][] = $prompt;
@@ -115,7 +115,7 @@ trait InteractsWithFakeAgentsTrait
         Closure|string $callback,
         ?array $prompts = null,
         ?string $message = null,
-    ) {
+    ): static {
         $callback = is_string($callback)
             ? fn($prompt): bool => $prompt->prompt === $callback
             : $callback;
@@ -135,7 +135,7 @@ trait InteractsWithFakeAgentsTrait
      * @param int $times Expected number of prompts
      * @return $this
      */
-    public function assertAgentWasPromptedTimes(string $agent, int $times = 1)
+    public function assertAgentWasPromptedTimes(string $agent, int $times = 1): static
     {
         $count = count($this->recordedPrompts[$agent] ?? []);
 
@@ -161,7 +161,7 @@ trait InteractsWithFakeAgentsTrait
      * @param \Closure|string $callback Truth test callback or prompt text
      * @return $this
      */
-    public function assertAgentWasQueued(string $agent, Closure|string $callback)
+    public function assertAgentWasQueued(string $agent, Closure|string $callback): static
     {
         return $this->assertAgentWasPrompted(
             $agent,
@@ -185,7 +185,7 @@ trait InteractsWithFakeAgentsTrait
         Closure|string $callback,
         ?array $prompts = null,
         ?string $message = null,
-    ) {
+    ): static {
         $callback = is_string($callback)
             ? fn($prompt): bool => $prompt->prompt === $callback
             : $callback;
@@ -205,7 +205,7 @@ trait InteractsWithFakeAgentsTrait
      * @param \Closure|string $callback Truth test callback or prompt text
      * @return $this
      */
-    public function assertAgentNotQueued(string $agent, Closure|string $callback)
+    public function assertAgentNotQueued(string $agent, Closure|string $callback): static
     {
         return $this->assertAgentNotPrompted(
             $agent,
@@ -221,7 +221,7 @@ trait InteractsWithFakeAgentsTrait
      * @param string $agent Agent class name
      * @return $this
      */
-    public function assertAgentNeverPrompted(string $agent)
+    public function assertAgentNeverPrompted(string $agent): static
     {
         PHPUnit::assertEmpty(
             $this->recordedPrompts[$agent] ?? [],
@@ -237,7 +237,7 @@ trait InteractsWithFakeAgentsTrait
      * @param string $agent Agent class name
      * @return $this
      */
-    public function assertAgentNeverQueued(string $agent)
+    public function assertAgentNeverQueued(string $agent): static
     {
         PHPUnit::assertEmpty(
             $this->recordedQueuedPrompts[$agent] ?? [],

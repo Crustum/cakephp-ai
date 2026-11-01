@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Command;
 
-use Cake\Console\Arguments;
 use Cake\Console\ConsoleOptionParser;
 use Override;
 
@@ -43,9 +42,9 @@ class BakeAgentCommand extends BakeAiCommand
     /**
      * @inheritDoc
      */
-    protected function templateName(Arguments $args): string
+    protected function templateName(): string
     {
-        if ($args->getOption('structured')) {
+        if ($this->args->getOption('structured')) {
             return 'Agent/structured_agent';
         }
 

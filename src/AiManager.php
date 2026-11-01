@@ -613,6 +613,7 @@ class AiManager
         }
 
         if (Ai::hasContainer() && Ai::container()->has(ConversationStore::class)) {
+            /** @var mixed $store */
             $store = Ai::container()->get(ConversationStore::class);
             if ($store instanceof ConversationStore) {
                 return $this->conversationStore = $store;

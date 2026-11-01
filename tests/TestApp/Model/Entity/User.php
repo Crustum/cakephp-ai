@@ -19,7 +19,7 @@ class User extends Entity
     /**
      * @var array<string, bool>
      */
-    protected array $_accessible = [
+    protected array $patchable = [
         'name' => true,
         'created' => true,
         'modified' => true,

@@ -413,7 +413,7 @@ trait PromptableTrait
      * @return $this
      * @throws \LogicException When combined with a conversational agent
      */
-    public function withMessages(iterable $messages)
+    public function withMessages(iterable $messages): static
     {
         if ($this instanceof Conversational) {
             throw new LogicException('Ad-hoc message history may not be combined with a conversational agent.');
@@ -454,7 +454,7 @@ trait PromptableTrait
      * @param \Closure(array<int, \Crustum\Ai\Contracts\Agent|\Crustum\Ai\Contracts\Tool|\Crustum\Ai\Providers\Tools\ProviderTool>): iterable<int, \Crustum\Ai\Contracts\Agent|\Crustum\Ai\Contracts\Tool|\Crustum\Ai\Providers\Tools\ProviderTool>|iterable<int, \Crustum\Ai\Contracts\Agent|\Crustum\Ai\Contracts\Tool|\Crustum\Ai\Providers\Tools\ProviderTool> $tools Runtime tools
      * @return $this
      */
-    public function withTools(Closure|iterable $tools)
+    public function withTools(Closure|iterable $tools): static
     {
         if (!$tools instanceof Closure) {
             $replacements = [...$tools];

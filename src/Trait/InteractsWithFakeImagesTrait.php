@@ -53,7 +53,7 @@ trait InteractsWithFakeImagesTrait
      * @param \Crustum\Ai\Prompts\ImagePrompt|\Crustum\Ai\Prompts\QueuedImagePrompt $prompt The prompt
      * @return $this
      */
-    public function recordImageGeneration(ImagePrompt|QueuedImagePrompt $prompt)
+    public function recordImageGeneration(ImagePrompt|QueuedImagePrompt $prompt): static
     {
         if ($prompt instanceof QueuedImagePrompt) {
             $this->recordedQueuedImageGenerations[] = $prompt;
@@ -70,7 +70,7 @@ trait InteractsWithFakeImagesTrait
      * @param \Closure $callback Truth test callback
      * @return $this
      */
-    public function assertImageGenerated(Closure $callback)
+    public function assertImageGenerated(Closure $callback): static
     {
         PHPUnit::assertTrue(
             collection($this->recordedImageGenerations)->some(fn(ImagePrompt $prompt) => $callback($prompt)),
@@ -86,7 +86,7 @@ trait InteractsWithFakeImagesTrait
      * @param \Closure $callback Truth test callback
      * @return $this
      */
-    public function assertImageNotGenerated(Closure $callback)
+    public function assertImageNotGenerated(Closure $callback): static
     {
         PHPUnit::assertFalse(
             collection($this->recordedImageGenerations)->some(fn(ImagePrompt $prompt) => $callback($prompt)),
@@ -101,7 +101,7 @@ trait InteractsWithFakeImagesTrait
      *
      * @return $this
      */
-    public function assertNoImagesGenerated()
+    public function assertNoImagesGenerated(): static
     {
         PHPUnit::assertEmpty(
             $this->recordedImageGenerations,
@@ -117,7 +117,7 @@ trait InteractsWithFakeImagesTrait
      * @param \Closure $callback Truth test callback
      * @return $this
      */
-    public function assertImageQueued(Closure $callback)
+    public function assertImageQueued(Closure $callback): static
     {
         PHPUnit::assertTrue(
             collection($this->recordedQueuedImageGenerations)->some(fn(QueuedImagePrompt $prompt) => $callback($prompt)),
@@ -133,7 +133,7 @@ trait InteractsWithFakeImagesTrait
      * @param \Closure $callback Truth test callback
      * @return $this
      */
-    public function assertImageNotQueued(Closure $callback)
+    public function assertImageNotQueued(Closure $callback): static
     {
         PHPUnit::assertFalse(
             collection($this->recordedQueuedImageGenerations)->some(fn(QueuedImagePrompt $prompt) => $callback($prompt)),
@@ -148,7 +148,7 @@ trait InteractsWithFakeImagesTrait
      *
      * @return $this
      */
-    public function assertNoImagesQueued()
+    public function assertNoImagesQueued(): static
     {
         PHPUnit::assertEmpty(
             $this->recordedQueuedImageGenerations,

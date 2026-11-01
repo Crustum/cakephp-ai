@@ -48,8 +48,8 @@ if (is_dir($crustumQueuePath)) {
 }
 
 use Cake\Cache\Cache;
+use Cake\Container\Container;
 use Cake\Core\Configure;
-use Cake\Core\Container;
 use Cake\Core\Plugin;
 use Cake\Database\Connection;
 use Cake\Database\Driver\Sqlite;

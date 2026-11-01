@@ -28,7 +28,7 @@ trait HasFileGatewayTrait
      * @param \Crustum\Ai\Contracts\Gateway\FileGateway $gateway File gateway
      * @return $this
      */
-    public function useFileGateway(FileGateway $gateway)
+    public function useFileGateway(FileGateway $gateway): static
     {
         $this->fileGateway = $gateway;
 

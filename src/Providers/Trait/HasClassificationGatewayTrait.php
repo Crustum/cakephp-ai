@@ -28,7 +28,7 @@ trait HasClassificationGatewayTrait
      * @param \Crustum\Ai\Contracts\Gateway\ClassificationGateway $gateway Classification gateway
      * @return $this
      */
-    public function useClassificationGateway(ClassificationGateway $gateway)
+    public function useClassificationGateway(ClassificationGateway $gateway): static
     {
         $this->classificationGateway = $gateway;
 

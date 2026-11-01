@@ -28,7 +28,7 @@ trait HasEmbeddingGatewayTrait
      * @param \Crustum\Ai\Contracts\Gateway\EmbeddingGateway $gateway Embedding gateway
      * @return $this
      */
-    public function useEmbeddingGateway(EmbeddingGateway $gateway)
+    public function useEmbeddingGateway(EmbeddingGateway $gateway): static
     {
         $this->embeddingGateway = $gateway;
 

@@ -28,7 +28,7 @@ trait HasTranscriptionGatewayTrait
      * @param \Crustum\Ai\Contracts\Gateway\TranscriptionGateway $gateway Transcription gateway
      * @return $this
      */
-    public function useTranscriptionGateway(TranscriptionGateway $gateway)
+    public function useTranscriptionGateway(TranscriptionGateway $gateway): static
     {
         $this->transcriptionGateway = $gateway;
 

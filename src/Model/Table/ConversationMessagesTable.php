@@ -5,7 +5,6 @@ namespace Crustum\Ai\Model\Table;
 
 use ArrayObject;
 use Cake\Core\Configure;
-use Cake\Database\Schema\TableSchemaInterface;
 use Cake\Database\Type\EnumType;
 use Cake\Event\EventInterface;
 use Cake\ORM\Table;
@@ -103,20 +102,5 @@ class ConversationMessagesTable extends Table
         foreach (['attachments', 'steps', 'usage_data', 'meta'] as $field) {
             $data[$field] ??= [];
         }
-    }
-
-    /**
-     * @param \Cake\Database\Schema\TableSchemaInterface $schema Table schema.
-     * @return \Cake\Database\Schema\TableSchemaInterface
-     */
-    protected function _initializeSchema(TableSchemaInterface $schema): TableSchemaInterface
-    {
-        $schema->setColumnType('attachments', 'json');
-        $schema->setColumnType('steps', 'json');
-        $schema->setColumnType('usage_data', 'json');
-        $schema->setColumnType('meta', 'json');
-        $schema->setColumnType('status', EnumType::from(MessageStatus::class));
-
-        return $schema;
     }
 }

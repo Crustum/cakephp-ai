@@ -5,7 +5,6 @@ namespace Crustum\Ai\Command;
 
 use Bake\Command\BakeCommand;
 use Bake\Utility\TemplateRenderer;
-use Cake\Console\Arguments;
 use Cake\Console\ConsoleIo;
 use Cake\Console\ConsoleOptionParser;
 use Cake\Core\Configure;
@@ -26,10 +25,9 @@ abstract class BakeAiCommand extends BakeCommand
     /**
      * TemplateRenderer path under Crustum/Ai (e.g. Agent/agent).
      *
-     * @param \Cake\Console\Arguments $args CLI arguments
      * @return string
      */
-    abstract protected function templateName(Arguments $args): string;
+    abstract protected function templateName(): string;
 
     /**
      * Optional class name suffix (e.g. Tool). Empty string to skip.
@@ -44,36 +42,30 @@ abstract class BakeAiCommand extends BakeCommand
     /**
      * @inheritDoc
      */
-    public function execute(Arguments $args, ConsoleIo $io): ?int
+    public function execute(): ?int
     {
-        $name = $args->getArgumentAt(0);
-
+        $name = $this->args->getArgumentAt(0);
         if ($name === null || $name === '') {
-            $io->err(sprintf('<error>You must provide a %s name.</error>', $this->typeLabel()));
-            $io->out(sprintf('Example: bin/cake %s Example', static::defaultName()));
+            $this->io->err(sprintf('<error>You must provide a %s name.</error>', $this->typeLabel()));
+            $this->io->out(sprintf('Example: bin/cake %s Example', static::defaultName()));
 
             return static::CODE_ERROR;
         }
-
-        $name = $this->_getName($name);
+        $name = $this->getNameWithoutPrefix($name);
         $suffix = $this->classSuffix();
-
         if ($suffix !== '' && !str_ends_with($name, $suffix)) {
             $name .= $suffix;
         }
-
-        $content = $this->getContent($name, $args, $io);
-
+        $content = $this->getContent($name);
         if ($content === false || $content === '') {
-            $io->err(sprintf(
+            $this->io->err(sprintf(
                 "<warning>No generated content for '%s', not generating template.</warning>",
                 $name,
             ));
 
             return static::CODE_ERROR;
         }
-
-        $this->bake($name, $args, $io, $content);
+        $this->bake($name, $content);
 
         return static::CODE_SUCCESS;
     }
@@ -82,44 +74,40 @@ abstract class BakeAiCommand extends BakeCommand
      * Write the generated class file.
      *
      * @param string $name Class name
-     * @param \Cake\Console\Arguments $args CLI arguments
-     * @param \Cake\Console\ConsoleIo $io Console IO
      * @param string|bool $content Generated content
      * @return void
      */
-    public function bake(string $name, Arguments $args, ConsoleIo $io, string|bool $content): void
+    public function bake(string $name, string|bool $content): void
     {
-        $path = $this->getPath($args);
+        $path = $this->getPath();
         $filename = $path . $name . '.php';
-        $io->out("\n" . sprintf('Baking %s class for %s...', $this->typeLabel(), $name), 1, ConsoleIo::QUIET);
+        $this->io->out("\n" . sprintf('Baking %s class for %s...', $this->typeLabel(), $name), 1, ConsoleIo::QUIET);
 
-        if (is_string($content) && $args->getOption('verbose')) {
-            $io->out($content);
+        if (is_string($content) && $this->args->getOption('verbose')) {
+            $this->io->out($content);
         }
 
         if (is_string($content)) {
-            $forceOption = $args->getOption('force');
+            $forceOption = $this->args->getOption('force');
             $force = is_bool($forceOption) && $forceOption;
-            $io->createFile($filename, $content, $force);
+            $this->io->createFile($filename, $content, $force);
         }
 
-        $this->deleteEmptyFile($path . '.gitkeep', $io);
+        $this->deleteEmptyFile($path . '.gitkeep');
     }
 
     /**
      * Render template content for the class.
      *
      * @param string $name Class name
-     * @param \Cake\Console\Arguments $args CLI arguments
-     * @param \Cake\Console\ConsoleIo $io Console IO
      * @return string|bool
      */
-    public function getContent(string $name, Arguments $args, ConsoleIo $io): string|bool
+    public function getContent(string $name): string|bool
     {
         $namespace = Configure::read('App.namespace');
 
         if ($this->plugin) {
-            $namespace = $this->_pluginNamespace($this->plugin);
+            $namespace = $this->pluginNamespace($this->plugin);
         }
 
         $namespace .= '\\' . str_replace('/', '\\', rtrim($this->pathFragment, '/'));
@@ -129,29 +117,26 @@ abstract class BakeAiCommand extends BakeCommand
             'class' => $name,
         ];
 
-        $themeOption = $args->getOption('theme');
+        $themeOption = $this->args->getOption('theme');
         $theme = is_string($themeOption) ? $themeOption : null;
         $renderer = new TemplateRenderer($theme);
         $renderer->set('plugin', $this->plugin);
         $renderer->set($vars);
 
-        return $renderer->generate('Crustum/Ai.' . $this->templateName($args));
+        return $renderer->generate('Crustum/Ai.' . $this->templateName());
     }
 
     /**
      * @inheritDoc
      */
     #[Override]
-    public function getPath(Arguments $args): string
+    public function getPath(): string
     {
         $path = APP . $this->pathFragment;
-
         if ($this->plugin) {
-            $path = $this->_pluginPath($this->plugin) . 'src/' . $this->pathFragment;
+            $path = $this->pluginPath($this->plugin) . 'src/' . $this->pathFragment;
         }
-
-        $prefix = $this->getPrefix($args);
-
+        $prefix = $this->getPrefix();
         if ($prefix !== '' && $prefix !== '0') {
             $path .= $prefix . DIRECTORY_SEPARATOR;
         }
@@ -165,7 +150,7 @@ abstract class BakeAiCommand extends BakeCommand
     #[Override]
     protected function buildOptionParser(ConsoleOptionParser $parser): ConsoleOptionParser
     {
-        $parser = $this->_setCommonOptions($parser);
+        $parser = $this->setCommonOptions($parser);
         $parser->setDescription(static::getDescription())
             ->addArgument('name', [
                 'help' => sprintf('Name of the %s class to generate.', $this->typeLabel()),

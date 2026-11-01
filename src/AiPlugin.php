@@ -4,10 +4,10 @@ declare(strict_types=1);
 namespace Crustum\Ai;
 
 use Cake\Console\CommandCollection;
+use Cake\Container\ContainerInterface;
 use Cake\Core\BasePlugin;
 use Cake\Core\Configure;
 use Cake\Core\ContainerApplicationInterface;
-use Cake\Core\ContainerInterface;
 use Cake\Core\PluginApplicationInterface;
 use Cake\Event\EventInterface;
 use Crustum\Ai\Command\BakeAgentCommand;
@@ -54,7 +54,7 @@ class AiPlugin extends BasePlugin
     /**
      * Register plugin services in the container
      *
-     * @param \Cake\Core\ContainerInterface $container Container instance
+     * @param \Cake\Container\ContainerInterface $container Container instance
      * @return void
      */
     public function services(ContainerInterface $container): void

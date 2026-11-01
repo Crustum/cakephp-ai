@@ -45,7 +45,7 @@ trait InteractsWithFakeClassificationTrait
      * @param \Crustum\Ai\Prompts\ClassificationPrompt $prompt The prompt
      * @return $this
      */
-    public function recordClassification(ClassificationPrompt $prompt)
+    public function recordClassification(ClassificationPrompt $prompt): static
     {
         $this->recordedClassifications[] = $prompt;
 
@@ -58,7 +58,7 @@ trait InteractsWithFakeClassificationTrait
      * @param \Closure $callback Truth test callback
      * @return $this
      */
-    public function assertClassified(Closure $callback)
+    public function assertClassified(Closure $callback): static
     {
         PHPUnit::assertTrue(
             collection($this->recordedClassifications)->some(fn(ClassificationPrompt $prompt) => $callback($prompt)),
@@ -74,7 +74,7 @@ trait InteractsWithFakeClassificationTrait
      * @param \Closure $callback Truth test callback
      * @return $this
      */
-    public function assertNotClassified(Closure $callback)
+    public function assertNotClassified(Closure $callback): static
     {
         PHPUnit::assertFalse(
             collection($this->recordedClassifications)->some(fn(ClassificationPrompt $prompt) => $callback($prompt)),
@@ -89,7 +89,7 @@ trait InteractsWithFakeClassificationTrait
      *
      * @return $this
      */
-    public function assertNothingClassified()
+    public function assertNothingClassified(): static
     {
         PHPUnit::assertEmpty(
             $this->recordedClassifications,
