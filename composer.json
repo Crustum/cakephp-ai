@@ -33,7 +33,7 @@
     },
     "require-dev": {
         "aws/aws-sdk-php": "^3.393",
-        "boundwize/structarmed": "^0.15.44",
+        "boundwize/structarmed": "~0.19",
         "cakedc/cakephp-phpstan": "5.next-cake6-dev",
         "cakephp/bake": "4.x-dev",
         "cakephp/cakephp-codesniffer": "6.x-dev",
