@@ -22,6 +22,7 @@ use Crustum\Ai\Gateway\StepResponse;
 use Crustum\Ai\Gateway\TextGenerationOptions;
 use Crustum\Ai\Gateway\Trait\DecodesStructuredOutputTrait;
 use Crustum\Ai\Gateway\Trait\HandlesFailoverErrorsTrait;
+use Crustum\Ai\Gateway\Trait\StreamsToolInputTrait;
 use Crustum\Ai\Messages\AssistantMessage;
 use Crustum\Ai\Messages\Message;
 use Crustum\Ai\Messages\MessageRole;
@@ -64,6 +65,7 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
     use JoinsReasoningTrait;
     use MapsAttachmentsTrait;
     use ParsesEmbeddingsTrait;
+    use StreamsToolInputTrait;
 
     /**
      * The name of the synthetic structured output tool.
@@ -348,6 +350,7 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
 
         $assistantText = '';
         $pendingToolCalls = [];
+        $incompleteToolCalls = [];
         $toolCalls = [];
         $structuredOutput = null;
         $currentBlockIndex = null;
@@ -402,6 +405,8 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
                         'name' => $start['toolUse']['name'] ?? '',
                         'input' => '',
                     ];
+
+                    yield from $this->toolInputStart($invocationId, $pendingToolCalls[$currentBlockIndex]['id'], $pendingToolCalls[$currentBlockIndex]['name']);
                 }
 
                 continue;
@@ -473,6 +478,8 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
                     $currentReasoningRedacted .= $delta['reasoningContent']['redactedContent'];
                 } elseif (isset($delta['toolUse']['input'], $pendingToolCalls[$index])) {
                     $pendingToolCalls[$index]['input'] .= $delta['toolUse']['input'];
+
+                    yield from $this->toolInputDelta($invocationId, $pendingToolCalls[$index]['id'], $pendingToolCalls[$index]['name'], $delta['toolUse']['input']);
                 }
 
                 continue;
@@ -542,11 +549,17 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
                             ],
                         ];
 
-                        yield (new ToolCallEvent(
+                        $toolCallEvent = (new ToolCallEvent(
                             Text::uuid(),
                             $toolCall,
                             $timestamp,
                         ))->withInvocationId($invocationId);
+
+                        if ($this->isCompleteToolInput($pending['input'])) {
+                            yield $toolCallEvent;
+                        } else {
+                            $incompleteToolCalls[] = [$toolCallEvent, $pending['input']];
+                        }
                     }
 
                     unset($pendingToolCalls[$index]);
@@ -581,6 +594,12 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
 
         if ($toolCalls === [] && $structured && $finishReason === FinishReason::ToolCalls) {
             $finishReason = FinishReason::Stop;
+        }
+
+        foreach ($incompleteToolCalls as [$toolCallEvent, $input]) {
+            if (!$this->wasCutOff($input, $finishReason)) {
+                yield $toolCallEvent;
+            }
         }
 
         $replayBlocks = array_values($responseContent);
@@ -1151,5 +1170,15 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
             ])
             ->values()
             ->toList();
+    }
+
+    /**
+     * Generate a unique ID for a stream event.
+     *
+     * @return string
+     */
+    protected function generateEventId(): string
+    {
+        return Text::uuid();
     }
 }

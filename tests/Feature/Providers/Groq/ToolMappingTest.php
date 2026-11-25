@@ -106,3 +106,17 @@ test('code execution tool is sent as code_interpreter type', function (): void {
 
     aiAssertHttpSent(fn(AiHttpRequest $request): bool => Hash::get(json_decode($request->body(), true), 'tools') === [['type' => 'code_interpreter']]);
 });
+
+test('tool with Strict attribute omits strict', function (): void {
+    aiHttpFake(['*' => fakeGroqResponse('42')]);
+
+    agent(tools: [new RandomNumberGenerator()])->prompt('Give me a random number', provider: 'groq');
+
+    aiAssertHttpSent(function (AiHttpRequest $request): bool {
+        $function = collect(Hash::get(json_decode($request->body(), true), 'tools'))
+            ->filter(fn($tool): bool => ($tool['function']['name'] ?? null) === 'RandomNumberGenerator')
+            ->first()['function'];
+
+        return ! array_key_exists('strict', $function);
+    });
+});

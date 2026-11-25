@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 use Cake\Core\Configure;
 use Cake\Event\EventManager;
+use Cake\Http\Client\Exception\ClientException;
+use Crustum\Ai\Agents\ConversationTitleAgent;
 use Crustum\Ai\Ai;
 use Crustum\Ai\Approvals\Decisions;
 use Crustum\Ai\Event\AgentFailed;
@@ -31,6 +33,7 @@ use Crustum\Ai\Responses\Data\TextUsage;
 use Crustum\Ai\Responses\Data\ToolCall;
 use Crustum\Ai\Storage\DatabaseConversationStore;
 use Crustum\Ai\Streaming\Event\Error;
+use Crustum\Ai\Streaming\Event\ToolResult as ToolResultEvent;
 use Crustum\Ai\Test\Fixtures\Agents\AssistantAgent;
 use Crustum\Ai\Test\Fixtures\Agents\DelegatingAgent;
 use Crustum\Ai\Test\Fixtures\Agents\DelegatingViaCustomToolAgent;
@@ -40,8 +43,10 @@ use Crustum\Ai\Test\Fixtures\Agents\OrchestratorAgent;
 use Crustum\Ai\Test\Fixtures\Agents\RateLimitedToolAgent;
 use Crustum\Ai\Test\Fixtures\Agents\RememberingAssistantAgent;
 use Crustum\Ai\Test\Fixtures\Agents\RememberingThrowingApprovableAgent;
+use Crustum\Ai\Test\Fixtures\Agents\RememberingToolUsingAgent;
 use Crustum\Ai\Test\Fixtures\Agents\ResearchAgent;
 use Crustum\Ai\Test\Fixtures\Agents\ToolUsingAgent;
+use Crustum\Ai\Test\Fixtures\ConversationStores\InMemoryConversationStore;
 use Crustum\Ai\Test\Fixtures\FakeConversationStore;
 use Crustum\Ai\Test\Fixtures\Tools\FixedNumberGenerator;
 use Crustum\Ai\Test\Support\Http\AiHttpResponseDefinition;
@@ -314,12 +319,136 @@ test('conversation title generation does not report steps against the run that t
 
     $response = (new RememberingAssistantAgent())->forUser($user)->prompt('Test prompt');
 
-    // Title generation runs its own loop on the same provider, and must not be attributed to this run...
-    $this->assertAiEventCount(StartingStep::class, 1);
-    $this->assertAiEventCount(StepCompleted::class, 1);
+    expect(collect(agentEventsOf(StartingStep::class))->filter(fn(StartingStep $event): bool => $event->invocationId === $response->invocationId))->toHaveCount(1)
+        ->and(collect(agentEventsOf(StepCompleted::class))->filter(fn(StepCompleted $event): bool => $event->invocationId === $response->invocationId))->toHaveCount(1);
+});
 
-    $this->assertAiEventDispatched(StartingStep::class, fn(StartingStep $event): bool => $event->invocationId === $response->invocationId
-        && $event->stepNumber === 0);
+describe('conversation title events', function (): void {
+    test('conversation title generation is reported as its own agent run', function (): void {
+        Ai::manager()->setConversationStore($store = new InMemoryConversationStore());
+
+        agentEventsGroqProviders(['groq']);
+
+        aiHttpFake([
+            '*' => aiHttpSequence([
+                fakeGroqResponse('Hello there.'),
+                fakeGroqResponse('Greeting Conversation'),
+            ]),
+        ]);
+
+        $response = (new RememberingAssistantAgent())->forUser((object)['id' => 1])->prompt('Hello', provider: 'groq');
+
+        $titles = collect(agentEventsOf(AgentPrompted::class))->filter(fn(AgentPrompted $event): bool => $event->prompt->parentInvocationId === $response->invocationId);
+
+        expect($titles)->toHaveCount(1);
+
+        $title = $titles->first();
+
+        expect($title->invocationId)->not->toBe($response->invocationId)
+            ->and($title->prompt->provider->name())->toBe('groq')
+            ->and($title->prompt->model)->toBe('openai/gpt-oss-20b')
+            ->and($title->prompt->prompt)->toBe('Hello')
+            ->and($title->response->text)->toBe('Greeting Conversation');
+
+        $this->assertAiEventDispatched(StepCompleted::class, fn(StepCompleted $event): bool => $event->invocationId === $title->invocationId);
+    });
+
+    test('a failed conversation title run falls back to the prompt without failing the turn', function (): void {
+        Ai::manager()->setConversationStore($store = new InMemoryConversationStore());
+
+        agentEventsGroqProviders(['groq']);
+
+        aiHttpFake([
+            '*' => aiHttpSequence([
+                fakeGroqResponse('Hello there.'),
+                aiHttpResponse(['error' => ['message' => 'Server error']], 500),
+            ]),
+        ]);
+
+        $response = (new RememberingAssistantAgent())->forUser((object)['id' => 1])->prompt('Hello', provider: 'groq');
+
+        expect($response->text)->toBe('Hello there.')
+            ->and($store->conversations[$response->conversationId]['title'])->toBe('Hello');
+
+        $failed = collect(agentEventsOf(AgentFailed::class));
+
+        expect($failed)->toHaveCount(1)
+            ->and($failed->first()->prompt->agent)->toBeInstanceOf(ConversationTitleAgent::class)
+            ->and($failed->first()->prompt->parentInvocationId)->toBe($response->invocationId)
+            ->and($failed->first()->exception)->toBeInstanceOf(ClientException::class);
+    });
+
+    test('a turn that fails after a step reports its title run against the failed run', function (): void {
+        Ai::manager()->setConversationStore(new InMemoryConversationStore());
+
+        agentEventsGroqProviders(['groq']);
+
+        aiHttpFake([
+            '*' => aiHttpSequence([
+                fakeGroqToolCallResponse(),
+                aiHttpResponse(['error' => ['message' => 'Server error']], 500),
+                fakeGroqResponse('Number Report'),
+            ]),
+        ]);
+
+        expect(fn(): mixed => (new RememberingToolUsingAgent())->forUser((object)['id' => 1])->prompt('Generate a number', provider: 'groq'))
+            ->toThrow(ClientException::class);
+
+        $failed = collect(agentEventsOf(AgentFailed::class));
+
+        expect($failed)->toHaveCount(1);
+
+        $failedRun = $failed->first();
+
+        $this->assertAiEventDispatched(AgentPrompted::class, fn(AgentPrompted $event): bool => $event->prompt->parentInvocationId === $failedRun->invocationId
+            && $event->response->text === 'Number Report');
+    });
+
+    test('a throwing listener on the title run does not fail the turn', function (): void {
+        Ai::manager()->setConversationStore($store = new InMemoryConversationStore());
+
+        agentEventsGroqProviders(['groq']);
+
+        aiHttpFake([
+            '*' => aiHttpSequence([
+                fakeGroqResponse('Hello there.'),
+                fakeGroqResponse('Greeting Conversation'),
+            ]),
+        ]);
+
+        $listener = function (AgentPrompted $event): void {
+            if ($event->prompt->parentInvocationId !== null) {
+                throw new RuntimeException('observability backend is down');
+            }
+        };
+
+        EventManager::instance()->on('Ai.agentPrompted', $listener);
+
+        try {
+            $response = (new RememberingAssistantAgent())->forUser((object)['id' => 1])->prompt('Hello', provider: 'groq');
+
+            expect($response->text)->toBe('Hello there.')
+                ->and($store->conversations[$response->conversationId]['title'])->toBe('Hello');
+        } finally {
+            EventManager::instance()->off('Ai.agentPrompted', $listener);
+        }
+    });
+
+    test('disabled conversation title generation makes no title call', function (): void {
+        Configure::write('Ai.conversations.generate_title', false);
+
+        Ai::manager()->setConversationStore(new InMemoryConversationStore());
+
+        agentEventsGroqProviders(['groq']);
+
+        aiHttpFake([
+            '*' => fakeGroqResponse('Hello there.'),
+        ]);
+
+        (new RememberingAssistantAgent())->forUser((object)['id' => 1])->prompt('Hello', provider: 'groq');
+
+        $this->assertHttpSentCount(1);
+    });
 });
 
 test('step events are dispatched on the streaming path', function (): void {
@@ -495,6 +624,92 @@ test('a sub agent prompt is linked to the parent invocation and tool invocation'
     $this->assertAiEventDispatched(PromptingAgent::class, fn(PromptingAgent $event): bool => $event->prompt->agent instanceof DelegatingAgent
         && $event->prompt->parentInvocationId === null
         && $event->prompt->parentToolInvocationId === null);
+});
+
+test('a sub agent that throws dispatches tool failed and the run continues', function (): void {
+    DelegatingAgent::fake([
+        new ToolCall('call_123', 'research_agent', ['task' => 'Research CakePHP']),
+        'The research could not be completed.',
+    ]);
+
+    ResearchAgent::fake(fn(): never => throw new RuntimeException('Research failed.'));
+
+    $response = (new DelegatingAgent())->prompt('Delegate research about CakePHP');
+
+    $invoking = agentEventsOf(InvokingTool::class)[0];
+
+    $this->assertAiEventDispatched(ToolFailed::class, fn(ToolFailed $event): bool => $event->toolInvocationId === $invoking->toolInvocationId
+        && $event->exception->getMessage() === 'Research failed.');
+
+    $this->assertAiEventNotDispatched(ToolInvoked::class);
+
+    $this->assertAiEventDispatched(AgentFailed::class, fn(AgentFailed $event): bool => $event->prompt->agent instanceof ResearchAgent);
+
+    $result = $response->steps->first()->toolResults[0];
+
+    expect($result->failed)->toBeTrue()
+        ->and($result->result)->toBe('The tool call failed: Research failed.');
+});
+
+test('a sub agent that throws while streamed as a tool dispatches tool failed and the run continues', function (): void {
+    DelegatingAgent::fake([
+        new ToolCall('call_123', 'research_agent', ['task' => 'Research CakePHP']),
+        'The research could not be completed.',
+    ]);
+
+    ResearchAgent::fake(fn(): never => throw new RuntimeException('Research failed.'));
+
+    $events = [];
+
+    foreach ((new DelegatingAgent())->stream('Delegate research about CakePHP') as $event) {
+        $events[] = $event;
+    }
+
+    $invoking = agentEventsOf(InvokingTool::class)[0];
+
+    $this->assertAiEventDispatched(ToolFailed::class, fn(ToolFailed $event): bool => $event->toolInvocationId === $invoking->toolInvocationId
+        && $event->exception->getMessage() === 'Research failed.');
+
+    $this->assertAiEventNotDispatched(ToolInvoked::class);
+
+    $this->assertAiEventDispatched(AgentFailed::class, fn(AgentFailed $event): bool => $event->prompt->agent instanceof ResearchAgent);
+
+    $result = collect($events)->filter(fn($event): bool => $event instanceof ToolResultEvent && !$event->preliminary)->first();
+
+    expect($result->successful)->toBeFalse()
+        ->and($result->error)->toBe('The tool call failed: Research failed.');
+});
+
+test('a sub agent that throws after streaming output ends its tool call with a failed result', function (): void {
+    OrchestratorAgent::fake([
+        new ToolCall('call_123', 'middle_manager', ['task' => 'Research CakePHP']),
+        'The research could not be completed.',
+    ]);
+
+    MiddleManagerAgent::fake([
+        new ToolCall('call_456', 'research_agent', ['task' => 'Research CakePHP']),
+        fn(): never => throw new RuntimeException('Research failed.'),
+    ]);
+
+    ResearchAgent::fake(['Research result']);
+
+    $events = [];
+
+    foreach ((new OrchestratorAgent())->stream('Delegate research about CakePHP') as $event) {
+        $events[] = $event;
+    }
+
+    $results = collect(array_values(array_filter($events, fn($event): bool => $event instanceof ToolResultEvent)));
+
+    $this->assertAiEventDispatched(ToolFailed::class, fn(ToolFailed $event): bool => $event->tool instanceof AgentTool
+        && $event->tool->name() === 'middle_manager'
+        && $event->exception->getMessage() === 'Research failed.');
+
+    expect($results->first()->preliminary)->toBeTrue()
+        ->and($results->first()->successful)->toBeTrue()
+        ->and($results->last()->preliminary)->toBeFalse()
+        ->and($results->last()->successful)->toBeFalse()
+        ->and($results->last()->error)->toBe('The tool call failed: Research failed.');
 });
 
 test('an agent prompted from a hand written tool is linked to the parent invocation', function (): void {

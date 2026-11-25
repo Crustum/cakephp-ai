@@ -35,7 +35,7 @@ test('operation failures dispatch an event and rethrow the original exception', 
     $recorder = EventRecorder::start([$startingEvent, $failureEvent]);
 
     $exception = new RuntimeException('Provider failed.');
-    $fake(fn() => throw $exception);
+    $fake(fn(): never => throw $exception);
 
     $caught = null;
 

@@ -6,6 +6,7 @@ namespace Crustum\Ai\Gateway\Xai\Trait;
 use Cake\Utility\Text;
 use Crustum\Ai\Contracts\Providers\Provider;
 use Crustum\Ai\Gateway\StepResponse;
+use Crustum\Ai\Gateway\Trait\StreamsToolInputTrait;
 use Crustum\Ai\Responses\Data\Meta;
 use Crustum\Ai\Responses\Data\TextUsage;
 use Crustum\Ai\Responses\Data\ToolCall;
@@ -28,6 +29,8 @@ use Generator;
  */
 trait HandlesTextStreamingTrait
 {
+    use StreamsToolInputTrait;
+
     /**
      * Process an xAI streaming response for a single turn and yield stream events.
      *
@@ -221,6 +224,8 @@ trait HandlesTextStreamingTrait
 
                 $pendingToolCalls[$index] = $toolCall;
 
+                yield from $this->toolInputStart($invocationId, $toolCall['id'], $toolCall['name']);
+
                 continue;
             }
 
@@ -229,7 +234,10 @@ trait HandlesTextStreamingTrait
 
                 foreach ($pendingToolCalls as &$call) {
                     if (($call['id'] ?? null) === $callId) {
-                        $call['arguments'] .= $data['delta'] ?? '';
+                        $delta = $data['delta'] ?? '';
+                        $call['arguments'] .= $delta;
+
+                        yield from $this->toolInputDelta($invocationId, $callId, $call['name'], $delta);
 
                         break;
                     }

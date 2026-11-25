@@ -76,6 +76,16 @@ class OpenRouterGateway implements Gateway, RerankingGateway, StepTextGateway
     }
 
     /**
+     * Determine if the provider honors the "strict" flag on function definitions.
+     *
+     * @return bool
+     */
+    protected function supportsStrictTools(): bool
+    {
+        return true;
+    }
+
+    /**
      * Map a provider tool to an OpenRouter tool definition.
      *
      * @param \Crustum\Ai\Providers\Tools\ProviderTool $tool Provider tool
@@ -320,7 +330,7 @@ class OpenRouterGateway implements Gateway, RerankingGateway, StepTextGateway
     ): TranscriptionResponse {
         if ($diarize) {
             throw new LogicException(
-                'OpenRouter does not support diarized transcription. Use the OpenAI, ElevenLabs, Mistral, or Gemini provider for diarization.',
+                'OpenRouter does not support diarized transcription. Use the ElevenLabs, Mistral, or Gemini provider for diarization.',
             );
         }
 

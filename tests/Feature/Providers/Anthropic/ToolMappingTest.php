@@ -1,12 +1,18 @@
 <?php
 declare(strict_types=1);
 
+use Cake\Core\Configure;
 use Cake\Utility\Hash;
+use Crustum\Ai\Attributes\Strict;
+use Crustum\Ai\Contracts\Tool;
 use Crustum\Ai\Providers\Tools\CodeExecution;
 use Crustum\Ai\Providers\Tools\WebFetch;
 use Crustum\Ai\Providers\Tools\WebSearch;
 use Crustum\Ai\Test\Fixtures\Agents\NamedToolAgent;
 use Crustum\Ai\Test\Fixtures\Agents\ToolUsingAgent;
+use Crustum\Ai\Test\Fixtures\Tools\NonStrictTool;
+use Crustum\Ai\Tools\Request;
+use Crustum\JsonSchema\Contracts\JsonSchema;
 
 test('tool parameters are not wrapped in schema definition', function (): void {
     aiHttpFake([
@@ -45,6 +51,101 @@ test('tool with a name() method emits the declared name', function (): void {
         $names = collect($request->data()['tools'] ?? [])->extract('name')->toList();
 
         return in_array('aliased_tool', $names, true);
+    });
+});
+
+test('streamed requests stream function tool input eagerly but leave provider tools alone', function (): void {
+    aiHttpFake([
+        'api.anthropic.com/*' => aiHttpResponse(
+            body: $this->ssePayload([$this->messageStart(), $this->messageDelta('end_turn', 1)]),
+            status: 200,
+            headers: ['Content-Type' => 'text/event-stream'],
+        ),
+    ]);
+
+    foreach (agent(tools: [new NonStrictTool(), new WebSearch()])->stream('Hi', provider: 'anthropic') as $event) {
+        // drain the stream
+    }
+
+    aiAssertHttpSent(function ($request): bool {
+        $tools = [];
+
+        foreach ($request->data()['tools'] ?? [] as $tool) {
+            if (isset($tool['name'])) {
+                $tools[$tool['name']] = $tool;
+            }
+        }
+
+        return $tools['NonStrictTool']['eager_input_streaming'] === true
+            && !array_key_exists('eager_input_streaming', $tools['web_search']);
+    });
+});
+
+test('tool with Strict attribute sends strict true', function (): void {
+    aiHttpFake([
+        'api.anthropic.com/*' => $this->fakeTextResponse('ok'),
+    ]);
+
+    agent(tools: [anthropicStrictOrderTool()])->prompt('Order two', provider: 'anthropic');
+
+    aiAssertHttpSent(function ($request): bool {
+        $tool = $request->data()['tools'][0];
+
+        return $tool['strict'] === true
+            && $tool['input_schema']['additionalProperties'] === false
+            && $tool['input_schema']['required'] === ['quantity'];
+    });
+});
+
+test('tool without Strict attribute omits strict', function (): void {
+    aiHttpFake([
+        'api.anthropic.com/*' => $this->fakeTextResponse('ok'),
+    ]);
+
+    agent(tools: [new NonStrictTool()])->prompt('Hi', provider: 'anthropic');
+
+    aiAssertHttpSent(function ($request): bool {
+        $tool = collect($request->data()['tools'] ?? [])->filter(fn($tool): bool => ($tool['name'] ?? null) === 'NonStrictTool')->first();
+
+        return !array_key_exists('strict', $tool)
+            && !array_key_exists('additionalProperties', $tool['input_schema']);
+    });
+});
+
+test('strict tool schemas drop keywords anthropic strict mode rejects', function (): void {
+    aiHttpFake([
+        'api.anthropic.com/*' => $this->fakeTextResponse('ok'),
+    ]);
+
+    agent(tools: [anthropicStrictOrderTool()])->prompt('Order two', provider: 'anthropic');
+
+    aiAssertHttpSent(function ($request): bool {
+        $quantity = ((array)$request->data()['tools'][0]['input_schema']['properties'])['quantity'];
+
+        return !array_key_exists('minimum', $quantity)
+            && str_contains($quantity['description'] ?? '', 'Must be at least 1.');
+    });
+});
+
+test('strict tools are sent as regular tools when native structured output is disabled', function (): void {
+    Configure::write('Ai.providers.anthropic', [
+        ...(array)Configure::read('Ai.providers.anthropic'),
+        'use_native_structured_output' => false,
+    ]);
+
+    aiHttpFake([
+        'api.anthropic.com/*' => $this->fakeTextResponse('ok'),
+    ]);
+
+    agent(tools: [anthropicStrictOrderTool()])->prompt('Order two', provider: 'anthropic');
+
+    aiAssertHttpSent(function ($request): bool {
+        $tool = $request->data()['tools'][0];
+        $quantity = ((array)$tool['input_schema']['properties'])['quantity'];
+
+        return !array_key_exists('strict', $tool)
+            && !array_key_exists('additionalProperties', $tool['input_schema'])
+            && $quantity['minimum'] === 1;
     });
 });
 
@@ -230,6 +331,47 @@ test('web fetch tool result skips citations for a failed fetch', function (): vo
     expect($response->meta->citations)->toBeEmpty();
 });
 
+test('web search reports only the sources the answer cites', function (): void {
+    aiHttpFake([
+        'api.anthropic.com/*' => aiHttpResponse([
+            'id' => 'msg_search_1',
+            'type' => 'message',
+            'role' => 'assistant',
+            'model' => 'claude-sonnet-4-6',
+            'content' => [
+                [
+                    'type' => 'server_tool_use',
+                    'id' => 'srvtoolu_1',
+                    'name' => 'web_search',
+                    'input' => (object)['query' => 'latest framework version'],
+                ],
+                [
+                    'type' => 'web_search_tool_result',
+                    'tool_use_id' => 'srvtoolu_1',
+                    'content' => [
+                        ['type' => 'web_search_result', 'url' => 'https://example.com/docs/releases', 'title' => 'Release Notes', 'encrypted_content' => 'abc', 'page_age' => null],
+                        ['type' => 'web_search_result', 'url' => 'https://example.com/framework-13', 'title' => 'Framework 13', 'encrypted_content' => 'def', 'page_age' => null],
+                    ],
+                ],
+                [
+                    'type' => 'text',
+                    'text' => 'The latest version is Framework 13.',
+                    'citations' => [
+                        ['type' => 'web_search_result_location', 'url' => 'https://example.com/framework-13', 'title' => 'Framework 13', 'cited_text' => 'Framework 13', 'encrypted_index' => 'xyz'],
+                    ],
+                ],
+            ],
+            'stop_reason' => 'end_turn',
+            'usage' => ['input_tokens' => 10, 'output_tokens' => 5],
+        ]),
+    ]);
+
+    $response = agent(tools: [new WebSearch()])->prompt('Search it', provider: 'anthropic');
+
+    expect(array_map(fn($citation): array => [$citation->url, $citation->title], $response->meta->citations))
+        ->toBe([['https://example.com/framework-13', 'Framework 13']]);
+});
+
 test('web fetch tool forwards a custom max_uses', function (): void {
     aiHttpFake([
         'api.anthropic.com/*' => $this->fakeTextResponse('ok'),
@@ -282,3 +424,26 @@ test('code execution tool sends dated type and name', function (): void {
         return ($tool['type'] ?? null) === 'code_execution_20260120';
     });
 });
+
+function anthropicStrictOrderTool(): Tool
+{
+    return new #[Strict] class implements Tool {
+        public function description(): string
+        {
+            return 'Orders a number of items.';
+        }
+
+        public function handle(Request $request): string
+        {
+            return 'ok';
+        }
+
+        public function schema(JsonSchema $schema): array
+        {
+            return [
+                'quantity' => $schema->integer()->min(1)->required(),
+                'note' => $schema->string(),
+            ];
+        }
+    };
+}

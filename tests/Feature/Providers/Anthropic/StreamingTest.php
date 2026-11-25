@@ -159,6 +159,110 @@ describe('tool calls', function (): void {
             ->and($toolCallEvents[0]->toolCall)->name->toBe('FixedNumberGenerator')->id->toBe('toolu_1');
     });
 
+    test('streaming emits the tool input as it arrives, before the tool call', function (): void {
+        aiHttpFake([
+            'api.anthropic.com/*' => aiHttpSequence([
+                aiHttpResponse(
+                    body: $this->ssePayload([
+                        $this->messageStart(),
+                        $this->contentBlockStart(0, ['type' => 'tool_use', 'id' => 'toolu_1', 'name' => 'FixedNumberGenerator', 'input' => '']),
+                        // Anthropic opens a tool input with an empty fragment, which carries no delta...
+                        $this->contentBlockDelta(0, ['type' => 'input_json_delta', 'partial_json' => '']),
+                        $this->contentBlockDelta(0, ['type' => 'input_json_delta', 'partial_json' => '{"sta']),
+                        $this->contentBlockDelta(0, ['type' => 'input_json_delta', 'partial_json' => 'rt":1}']),
+                        $this->contentBlockStop(0),
+                        $this->messageDelta('tool_use', 5),
+                    ]),
+                    status: 200,
+                    headers: ['Content-Type' => 'text/event-stream'],
+                ),
+                aiHttpResponse([
+                    'id' => 'msg_2',
+                    'type' => 'message',
+                    'role' => 'assistant',
+                    'model' => 'claude-sonnet-4-6',
+                    'content' => [['type' => 'text', 'text' => 'The number is 72019']],
+                    'stop_reason' => 'end_turn',
+                    'usage' => ['input_tokens' => 20, 'output_tokens' => 10],
+                ]),
+            ]),
+        ]);
+
+        $events = $this->collectStreamEvents(agent: new ProviderOptionsWithToolsAgent());
+
+        expect(toolInputEvents($events))->toBe([
+            ['start', 'toolu_1', 'FixedNumberGenerator'],
+            ['delta', 'toolu_1', '{"sta'],
+            ['delta', 'toolu_1', 'rt":1}'],
+            ['call', 'toolu_1', ['start' => 1]],
+        ]);
+    });
+
+    test('streaming fails a tool call the length limit cut off instead of calling it', function (): void {
+        aiHttpFake([
+            'api.anthropic.com/*' => aiHttpResponse(
+                body: $this->ssePayload([
+                    $this->messageStart(),
+                    $this->contentBlockStart(0, ['type' => 'tool_use', 'id' => 'toolu_1', 'name' => 'FixedNumberGenerator', 'input' => '']),
+                    $this->contentBlockDelta(0, ['type' => 'input_json_delta', 'partial_json' => '{"sta']),
+                    $this->contentBlockStop(0),
+                    $this->messageDelta('max_tokens', 5),
+                ]),
+                status: 200,
+                headers: ['Content-Type' => 'text/event-stream'],
+            ),
+        ]);
+
+        $events = $this->collectStreamEvents(agent: new ProviderOptionsWithToolsAgent());
+
+        expect(toolInputEvents($events))->toBe([
+            ['start', 'toolu_1', 'FixedNumberGenerator'],
+            ['delta', 'toolu_1', '{"sta'],
+            ['error', 'toolu_1', '{"sta'],
+        ]);
+    });
+
+    test('streaming reuses the code execution container on the follow up request', function (): void {
+        aiHttpFake([
+            'api.anthropic.com/*' => aiHttpSequence([
+                aiHttpResponse(
+                    body: $this->ssePayload([
+                        $this->messageStart(),
+                        $this->contentBlockStart(0, ['type' => 'tool_use', 'id' => 'toolu_1', 'name' => 'FixedNumberGenerator', 'input' => '']),
+                        $this->contentBlockDelta(0, ['type' => 'input_json_delta', 'partial_json' => '{}']),
+                        $this->contentBlockStop(0),
+                        [
+                            'type' => 'message_delta',
+                            'delta' => ['stop_reason' => 'tool_use', 'container' => ['id' => 'container_123', 'expires_at' => '2026-11-08T11:00:00Z']],
+                            'usage' => ['output_tokens' => 5],
+                        ],
+                    ]),
+                    status: 200,
+                    headers: ['Content-Type' => 'text/event-stream'],
+                ),
+                aiHttpResponse(
+                    body: $this->ssePayload([
+                        $this->messageStart(),
+                        $this->contentBlockStart(0, ['type' => 'text', 'text' => '']),
+                        $this->contentBlockDelta(0, ['type' => 'text_delta', 'text' => 'The number is 72019']),
+                        $this->contentBlockStop(0),
+                        $this->messageDelta('end_turn', 10),
+                    ]),
+                    status: 200,
+                    headers: ['Content-Type' => 'text/event-stream'],
+                ),
+            ]),
+        ]);
+
+        $this->collectStreamEvents(agent: new ProviderOptionsWithToolsAgent());
+
+        $recorded = aiHttpRecorded();
+
+        expect($recorded)->toHaveCount(2)
+            ->and($recorded[0][0]->data())->not->toHaveKey('container')
+            ->and($recorded[1][0]->data()['container'])->toBe('container_123');
+    });
+
     test('streaming runs tool calls when the message ends with end_turn', function (): void {
         aiHttpFake([
             'api.anthropic.com/*' => aiHttpSequence([
@@ -396,7 +500,7 @@ describe('thinking blocks', function (): void {
             'api.anthropic.com/*' => aiHttpResponse(
                 body: $this->ssePayload([
                     $this->messageStart(),
-                    $this->contentBlockStart(0, ['type' => 'web_search_tool_result', 'tool_use_id' => 'srvtoolu_1', 'search_results' => []]),
+                    $this->contentBlockStart(0, ['type' => 'web_search_tool_result', 'tool_use_id' => 'srvtoolu_1', 'content' => []]),
                     $this->contentBlockStop(0),
                     $this->contentBlockStart(1, ['type' => 'text', 'text' => '']),
                     $this->contentBlockDelta(1, ['type' => 'text_delta', 'text' => 'Found it']),
@@ -801,5 +905,44 @@ describe('provider tool citations', function (): void {
         $citations = array_filter($this->collectStreamEvents(), fn($e): bool => $e instanceof CitationEvent);
 
         expect($citations)->toBeEmpty();
+    });
+
+    test('streaming emits one citation per cited web search source', function (): void {
+        $citation = ['type' => 'citations_delta', 'citation' => ['type' => 'web_search_result_location', 'url' => 'https://example.com/framework-13', 'title' => 'Framework 13', 'cited_text' => 'Framework 13', 'encrypted_index' => 'xyz']];
+
+        aiHttpFake([
+            'api.anthropic.com/*' => aiHttpResponse(
+                body: $this->ssePayload([
+                    $this->messageStart(),
+                    $this->contentBlockStart(0, [
+                        'type' => 'web_search_tool_result',
+                        'tool_use_id' => 'srvtoolu_1',
+                        'content' => [
+                            ['type' => 'web_search_result', 'url' => 'https://example.com/docs/releases', 'title' => 'Release Notes', 'encrypted_content' => 'abc', 'page_age' => null],
+                            ['type' => 'web_search_result', 'url' => 'https://example.com/framework-13', 'title' => 'Framework 13', 'encrypted_content' => 'def', 'page_age' => null],
+                        ],
+                    ]),
+                    $this->contentBlockStop(0),
+                    $this->contentBlockStart(1, ['type' => 'text', 'text' => '', 'citations' => []]),
+                    $this->contentBlockDelta(1, $citation),
+                    $this->contentBlockDelta(1, ['type' => 'text_delta', 'text' => 'The latest version is Framework 13.']),
+                    $this->contentBlockStop(1),
+                    $this->contentBlockStart(2, ['type' => 'text', 'text' => '', 'citations' => []]),
+                    $this->contentBlockDelta(2, $citation),
+                    $this->contentBlockDelta(2, ['type' => 'text_delta', 'text' => ' It ships with PHP 8.3 support.']),
+                    $this->contentBlockStop(2),
+                    $this->messageDelta('end_turn', 10),
+                ]),
+                status: 200,
+                headers: ['Content-Type' => 'text/event-stream'],
+            ),
+        ]);
+
+        $citations = array_map(
+            fn(CitationEvent $e): array => [$e->citation->url, $e->citation->title],
+            array_values(array_filter($this->collectStreamEvents(), fn($e): bool => $e instanceof CitationEvent)),
+        );
+
+        expect($citations)->toBe([['https://example.com/framework-13', 'Framework 13']]);
     });
 });

@@ -62,6 +62,7 @@ trait ParsesTextResponsesTrait
             $this->extractUsage($data),
             $this->extractFinishReason($data),
             $structured,
+            $data['container']['id'] ?? null,
         );
     }
 
@@ -74,6 +75,7 @@ trait ParsesTextResponsesTrait
      * @param \Crustum\Ai\Responses\Data\TextUsage $usage Usage data
      * @param \Crustum\Ai\Responses\Data\FinishReason $finishReason Finish reason
      * @param bool $structured Whether structured output is active
+     * @param string|null $container Code execution container id the next step continues in
      * @return \Crustum\Ai\Gateway\StepResponse
      */
     protected function buildStepResponse(
@@ -83,6 +85,7 @@ trait ParsesTextResponsesTrait
         TextUsage $usage,
         FinishReason $finishReason,
         bool $structured,
+        ?string $container = null,
     ): StepResponse {
         $text = $this->extractText($content);
         $toolCalls = $this->extractToolCalls($content);
@@ -117,6 +120,7 @@ trait ParsesTextResponsesTrait
             usage: $usage,
             meta: new Meta($provider->name(), $model, $citations),
             structured: $structuredData,
+            continuationToken: $container,
             replayBlocks: $content,
             reasoning: $this->extractReasoning($content),
             providerToolCalls: $this->extractProviderToolCalls($content),
@@ -242,15 +246,6 @@ trait ParsesTextResponsesTrait
 
         foreach ($content as $block) {
             $blockType = $block['type'] ?? '';
-
-            if ($blockType === 'web_search_tool_result') {
-                foreach ($block['search_results'] ?? [] as $result) {
-                    $citations[] = new UrlCitation(
-                        $result['url'] ?? '',
-                        $result['title'] ?? null,
-                    );
-                }
-            }
 
             if ($blockType === 'web_fetch_tool_result') {
                 $result = $block['content'] ?? [];

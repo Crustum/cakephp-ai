@@ -7,6 +7,7 @@ use Cake\Collection\Collection;
 use Cake\Event\EventManager;
 use Cake\Event\EventManagerInterface;
 use Crustum\Ai\Contracts\Gateway\AudioGateway;
+use Crustum\Ai\Contracts\Gateway\ClassificationGateway;
 use Crustum\Ai\Contracts\Gateway\EmbeddingGateway;
 use Crustum\Ai\Contracts\Gateway\FileGateway;
 use Crustum\Ai\Contracts\Gateway\ImageGateway;
@@ -14,6 +15,7 @@ use Crustum\Ai\Contracts\Gateway\StepTextGateway;
 use Crustum\Ai\Contracts\Gateway\StoreGateway;
 use Crustum\Ai\Contracts\Gateway\TranscriptionGateway;
 use Crustum\Ai\Contracts\Providers\AudioProvider;
+use Crustum\Ai\Contracts\Providers\ClassificationProvider;
 use Crustum\Ai\Contracts\Providers\EmbeddingProvider;
 use Crustum\Ai\Contracts\Providers\FileProvider;
 use Crustum\Ai\Contracts\Providers\ImageProvider;
@@ -25,6 +27,7 @@ use Crustum\Ai\Contracts\Providers\SupportsWebSearch;
 use Crustum\Ai\Contracts\Providers\TextProvider;
 use Crustum\Ai\Contracts\Providers\TranscriptionProvider;
 use Crustum\Ai\Enums\Lab;
+use Crustum\Ai\Gateway\Gemini\GeminiClassificationGateway;
 use Crustum\Ai\Gateway\Gemini\GeminiFileGateway;
 use Crustum\Ai\Gateway\Gemini\GeminiGateway;
 use Crustum\Ai\Gateway\Gemini\GeminiStoreGateway;
@@ -32,12 +35,14 @@ use Crustum\Ai\Providers\Tools\CodeExecution;
 use Crustum\Ai\Providers\Tools\FileSearch;
 use Crustum\Ai\Providers\Tools\WebFetch;
 use Crustum\Ai\Providers\Tools\WebSearch;
+use Crustum\Ai\Providers\Trait\ClassifiesTrait;
 use Crustum\Ai\Providers\Trait\GeneratesAudioTrait;
 use Crustum\Ai\Providers\Trait\GeneratesEmbeddingsTrait;
 use Crustum\Ai\Providers\Trait\GeneratesImagesTrait;
 use Crustum\Ai\Providers\Trait\GeneratesTextTrait;
 use Crustum\Ai\Providers\Trait\GeneratesTranscriptionsTrait;
 use Crustum\Ai\Providers\Trait\HasAudioGatewayTrait;
+use Crustum\Ai\Providers\Trait\HasClassificationGatewayTrait;
 use Crustum\Ai\Providers\Trait\HasEmbeddingGatewayTrait;
 use Crustum\Ai\Providers\Trait\HasFileGatewayTrait;
 use Crustum\Ai\Providers\Trait\HasImageGatewayTrait;
@@ -53,14 +58,16 @@ use Override;
 /**
  * Gemini multi-modal provider.
  */
-class GeminiProvider extends Provider implements AudioProvider, EmbeddingProvider, FileProvider, ImageProvider, StoreProvider, SupportsCodeExecution, SupportsFileSearch, SupportsWebFetch, SupportsWebSearch, TextProvider, TranscriptionProvider
+class GeminiProvider extends Provider implements AudioProvider, ClassificationProvider, EmbeddingProvider, FileProvider, ImageProvider, StoreProvider, SupportsCodeExecution, SupportsFileSearch, SupportsWebFetch, SupportsWebSearch, TextProvider, TranscriptionProvider
 {
+    use ClassifiesTrait;
     use GeneratesAudioTrait;
     use GeneratesEmbeddingsTrait;
     use GeneratesImagesTrait;
     use GeneratesTextTrait;
     use GeneratesTranscriptionsTrait;
     use HasAudioGatewayTrait;
+    use HasClassificationGatewayTrait;
     use HasEmbeddingGatewayTrait;
     use HasFileGatewayTrait;
     use HasImageGatewayTrait;
@@ -253,6 +260,40 @@ class GeminiProvider extends Provider implements AudioProvider, EmbeddingProvide
     }
 
     /**
+     * Get the provider's classification gateway.
+     *
+     * @return \Crustum\Ai\Contracts\Gateway\ClassificationGateway
+     */
+    public function classificationGateway(): ClassificationGateway
+    {
+        if (!isset($this->classificationGateway)) {
+            $this->classificationGateway = new GeminiClassificationGateway($this->events);
+        }
+
+        return $this->classificationGateway;
+    }
+
+    /**
+     * Get the name of the default classification model.
+     *
+     * @return string
+     */
+    public function defaultClassificationModel(): string
+    {
+        return $this->config['models']['classification']['default'] ?? 'gemini-decision-1';
+    }
+
+    /**
+     * Determine if the provider can classify attachments alongside the state.
+     *
+     * @return bool
+     */
+    public function supportsClassificationAttachments(): bool
+    {
+        return true;
+    }
+
+    /**
      * Get the provider's file gateway.
      *
      * @return \Crustum\Ai\Contracts\Gateway\FileGateway
@@ -287,7 +328,7 @@ class GeminiProvider extends Provider implements AudioProvider, EmbeddingProvide
      */
     public function defaultTextModel(): string
     {
-        return $this->config['models']['text']['default'] ?? 'gemini-3.8-flash';
+        return $this->config['models']['text']['default'] ?? 'gemini-4-hydrogen';
     }
 
     /**
@@ -307,7 +348,7 @@ class GeminiProvider extends Provider implements AudioProvider, EmbeddingProvide
      */
     public function smartestTextModel(): string
     {
-        return $this->config['models']['text']['smartest'] ?? 'gemini-3.8-flash';
+        return $this->config['models']['text']['smartest'] ?? 'gemini-4-carbon';
     }
 
     /**

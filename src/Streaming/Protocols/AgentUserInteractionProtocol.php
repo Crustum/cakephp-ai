@@ -25,6 +25,9 @@ use Crustum\Ai\Streaming\Event\TextEnd;
 use Crustum\Ai\Streaming\Event\TextStart;
 use Crustum\Ai\Streaming\Event\ToolApprovalRequest;
 use Crustum\Ai\Streaming\Event\ToolCall as ToolCallEvent;
+use Crustum\Ai\Streaming\Event\ToolInputDelta;
+use Crustum\Ai\Streaming\Event\ToolInputError;
+use Crustum\Ai\Streaming\Event\ToolInputStart;
 use Crustum\Ai\Streaming\Event\ToolResult;
 use Generator;
 use function ulid;
@@ -45,6 +48,13 @@ class AgentUserInteractionProtocol extends StreamProtocol
      * Whether the run finished.
      */
     protected bool $finished = false;
+
+    /**
+     * Whether each tool call whose input is streaming has streamed any arguments, keyed by ID.
+     *
+     * @var array<string, bool>
+     */
+    protected array $streamingToolCalls = [];
 
     /**
      * Response the protocol streams.
@@ -88,6 +98,7 @@ class AgentUserInteractionProtocol extends StreamProtocol
         $this->started = false;
         $this->errored = false;
         $this->finished = false;
+        $this->streamingToolCalls = [];
         $this->step = 0;
         $this->response = $response;
 
@@ -314,10 +325,79 @@ class AgentUserInteractionProtocol extends StreamProtocol
      */
     protected function toolCallParts(ToolCall $call): array
     {
+        if (!array_key_exists($call->id, $this->streamingToolCalls)) {
+            return [
+                ['type' => 'TOOL_CALL_START', 'toolCallId' => $call->id, 'toolCallName' => $call->name],
+                ['type' => 'TOOL_CALL_ARGS', 'toolCallId' => $call->id, 'delta' => $this->json((object)$call->arguments)],
+                ['type' => 'TOOL_CALL_END', 'toolCallId' => $call->id],
+            ];
+        }
+
+        // The start and any streamed arguments were already sent...
+        $receivedArguments = $this->streamingToolCalls[$call->id];
+        unset($this->streamingToolCalls[$call->id]);
+
+        if ($receivedArguments) {
+            return [['type' => 'TOOL_CALL_END', 'toolCallId' => $call->id]];
+        }
+
         return [
-            ['type' => 'TOOL_CALL_START', 'toolCallId' => $call->id, 'toolCallName' => $call->name],
             ['type' => 'TOOL_CALL_ARGS', 'toolCallId' => $call->id, 'delta' => $this->json((object)$call->arguments)],
             ['type' => 'TOOL_CALL_END', 'toolCallId' => $call->id],
+        ];
+    }
+
+    /**
+     * Get the protocol parts that start the given tool call as its input begins to stream.
+     *
+     * @param \Crustum\Ai\Streaming\Event\ToolInputStart $event Tool input start event
+     * @return array<int, array<string, mixed>>
+     */
+    protected function toolInputStartParts(ToolInputStart $event): array
+    {
+        $this->streamingToolCalls[$event->toolId] = false;
+
+        return [['type' => 'TOOL_CALL_START', 'toolCallId' => $event->toolId, 'toolCallName' => $event->toolName]];
+    }
+
+    /**
+     * Get the protocol parts that carry the given fragment of a tool call's input.
+     *
+     * @param \Crustum\Ai\Streaming\Event\ToolInputDelta $event Tool input delta event
+     * @return array<int, array<string, mixed>>
+     */
+    protected function toolInputDeltaParts(ToolInputDelta $event): array
+    {
+        $this->streamingToolCalls[$event->toolId] = true;
+
+        return [['type' => 'TOOL_CALL_ARGS', 'toolCallId' => $event->toolId, 'delta' => $event->delta]];
+    }
+
+    /**
+     * Get the protocol parts that end and fail the given tool call, whose input never completed.
+     *
+     * @param \Crustum\Ai\Streaming\Event\ToolInputError $event Tool input error event
+     * @return array<int, array<string, mixed>>
+     */
+    protected function toolInputErrorParts(ToolInputError $event): array
+    {
+        if (!array_key_exists($event->toolId, $this->streamingToolCalls)) {
+            return [];
+        }
+
+        unset($this->streamingToolCalls[$event->toolId]);
+
+        // The result keeps a client from running a call whose arguments were cut off...
+        return [
+            ['type' => 'TOOL_CALL_END', 'toolCallId' => $event->toolId],
+            [
+                'type' => 'TOOL_CALL_RESULT',
+                'messageId' => $event->id,
+                'toolCallId' => $event->toolId,
+                'content' => $event->error,
+                'role' => 'tool',
+                'metadata' => ['error' => $event->error],
+            ],
         ];
     }
 
@@ -357,6 +437,9 @@ class AgentUserInteractionProtocol extends StreamProtocol
                 ['type' => 'REASONING_MESSAGE_END', 'messageId' => $event->reasoningId],
                 ['type' => 'REASONING_END', 'messageId' => $event->reasoningId],
             ],
+            $event instanceof ToolInputStart => $this->toolInputStartParts($event),
+            $event instanceof ToolInputDelta => $this->toolInputDeltaParts($event),
+            $event instanceof ToolInputError => $this->toolInputErrorParts($event),
             $event instanceof ToolCallEvent => $this->toolCallParts($event->toolCall),
             $event instanceof ToolResult => [$event->preliminary
                 ? $this->preliminaryToolResultPart($event)

@@ -6,6 +6,7 @@ namespace Crustum\Ai\Gateway\Gemini\Trait;
 use Cake\Utility\Text;
 use Crustum\Ai\Contracts\Providers\Provider;
 use Crustum\Ai\Gateway\StepResponse;
+use Crustum\Ai\Gateway\Trait\StreamsToolInputTrait;
 use Crustum\Ai\Responses\Data\Meta;
 use Crustum\Ai\Responses\Data\TextUsage;
 use Crustum\Ai\Streaming\Event\Citation;
@@ -27,6 +28,8 @@ use Generator;
  */
 trait HandlesTextStreamingTrait
 {
+    use StreamsToolInputTrait;
+
     /**
      * Process a Gemini streaming response and yield stream events.
      *
@@ -41,6 +44,7 @@ trait HandlesTextStreamingTrait
         Provider $provider,
         string $model,
         object $streamBody,
+        bool $stored,
     ): Generator {
         $messageId = $this->generateEventId();
         $reasoningId = '';
@@ -88,6 +92,10 @@ trait HandlesTextStreamingTrait
 
             if (isset($data['step']) && is_array($data['step'])) {
                 $steps[$index] = array_merge($steps[$index] ?? [], $data['step']);
+            }
+
+            if ($event === 'step.start' && ($steps[$index]['type'] ?? '') === 'function_call') {
+                yield from $this->toolInputStart($invocationId, $steps[$index]['id'] ?? null, $steps[$index]['name'] ?? null);
             }
 
             $delta = $data['delta'] ?? null;
@@ -168,6 +176,8 @@ trait HandlesTextStreamingTrait
 
                     $steps[$index]['type'] ??= 'function_call';
                     $steps[$index]['arguments'] = $this->decodeArguments($partialArguments[$index]);
+
+                    yield from $this->toolInputDelta($invocationId, $steps[$index]['id'] ?? null, $steps[$index]['name'] ?? null, (string)($delta['arguments'] ?? ''));
                 }
             }
 
@@ -200,9 +210,13 @@ trait HandlesTextStreamingTrait
             ))->withInvocationId($invocationId);
         }
 
-        $steps = array_values($steps);
+        $finishReason = $this->extractFinishReason($final, []);
 
-        $functionCallSteps = $this->extractFunctionCallSteps($steps);
+        $cutOffSteps = array_filter($partialArguments, fn(string $arguments): bool => $this->wasCutOff($arguments, $finishReason));
+
+        $functionCallSteps = $this->extractFunctionCallSteps(array_values(array_diff_key($steps, $cutOffSteps)));
+
+        $steps = array_values($steps);
         $toolCalls = $this->mapToolCalls($functionCallSteps, $this->thoughtSignature($steps));
 
         foreach ($toolCalls as $toolCall) {
@@ -228,6 +242,7 @@ trait HandlesTextStreamingTrait
             finishReason: $this->extractFinishReason($final, $functionCallSteps),
             usage: Value::filled($final) ? $this->extractUsage($final) : new TextUsage(0, 0),
             meta: new Meta($provider->name(), $model),
+            continuationToken: $this->continuationToken($final, $stored),
             replayBlocks: $this->replayableSteps($steps),
             reasoning: $this->extractReasoning($steps),
             providerToolCalls: $this->extractProviderToolCalls($steps),

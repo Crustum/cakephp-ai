@@ -166,7 +166,7 @@ test('a body within the size limit is fetched', function (): void {
 });
 
 test('a transport failure unrelated to the size limit is rethrown', function (): void {
-    aiHttpFake(fn() => throw new RuntimeException('cURL error 7: Failed to connect'));
+    aiHttpFake(fn(): never => throw new RuntimeException('cURL error 7: Failed to connect'));
 
     expect(fn(): string => (new RemoteImage('https://example.com/photo.png'))->content())
         ->toThrow(RuntimeException::class, 'Failed to connect');

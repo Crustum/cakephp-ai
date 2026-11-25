@@ -6,6 +6,7 @@ use Crustum\Ai\Approvals\Decisions;
 use Crustum\Ai\Job\BroadcastAgentJob;
 use Crustum\Ai\Job\PendingDispatch;
 use Crustum\Ai\Responses\StreamedAgentResponse;
+use Crustum\Ai\Streaming\Event\Error;
 use Crustum\Ai\Test\Fixtures\Agents\AssistantAgent;
 use Crustum\Ai\Test\Fixtures\Agents\ConversationalAgent;
 use Crustum\Ai\Test\Fixtures\ThrowingBroadcaster;
@@ -133,6 +134,16 @@ test('failed broadcasts on every channel when given an array', function (): void
     expect($broadcasts)->toHaveCount(1)
         ->and($broadcasts[0]['channels'])->toBe(['a', 'b']);
 });
+
+test('a provider error broadcasts as error and keeps its code in the payload', function (string $code): void {
+    (new Error('error-1', $code, 'Overloaded', false, time()))->broadcastNow(new Channel('test-channel'));
+
+    $broadcasts = TestBroadcaster::getBroadcastsByEvent('error');
+
+    expect($broadcasts)->toHaveCount(1)
+        ->and($broadcasts[0]['channels'])->toBe(['test-channel'])
+        ->and($broadcasts[0]['payload']['type'])->toBe($code);
+})->with(['overloaded_error', 'not_found', 'unknown_error']);
 
 test('failed event shares the invocation id with broadcasts from run', function (): void {
     AssistantAgent::fake(['Hello world']);

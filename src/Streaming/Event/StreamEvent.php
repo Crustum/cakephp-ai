@@ -41,7 +41,7 @@ abstract class StreamEvent implements Stringable
     {
         try {
             $broadcast = Broadcasting::to($channels)
-                ->event($this->type())
+                ->event($this->broadcastAs())
                 ->data($this->toArray());
 
             if ($now) {
@@ -63,6 +63,16 @@ abstract class StreamEvent implements Stringable
     public function broadcastNow(Channel|array $channels): void
     {
         $this->broadcast($channels, now: true);
+    }
+
+    /**
+     * Get the name the event is broadcast under.
+     *
+     * @return string
+     */
+    public function broadcastAs(): string
+    {
+        return $this->type();
     }
 
     /**

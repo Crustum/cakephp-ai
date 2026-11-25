@@ -6,6 +6,7 @@ namespace Crustum\Ai\Gateway\Cohere\Trait;
 use Cake\Utility\Text;
 use Crustum\Ai\Contracts\Providers\Provider;
 use Crustum\Ai\Gateway\StepResponse;
+use Crustum\Ai\Gateway\Trait\StreamsToolInputTrait;
 use Crustum\Ai\Responses\Data\Meta;
 use Crustum\Ai\Responses\Data\TextUsage;
 use Crustum\Ai\Responses\Data\ToolCall;
@@ -26,6 +27,8 @@ use Generator;
  */
 trait HandlesTextStreamingTrait
 {
+    use StreamsToolInputTrait;
+
     /**
      * Process a Cohere Chat API event stream.
      *
@@ -120,11 +123,19 @@ trait HandlesTextStreamingTrait
                         'arguments' => (string)($toolCall['function']['arguments'] ?? ''),
                     ];
 
+                    yield from $this->toolInputStart($invocationId, $pendingToolCalls[$data['index']]['id'], $pendingToolCalls[$data['index']]['name']);
+
+                    yield from $this->toolInputDelta($invocationId, $pendingToolCalls[$data['index']]['id'], $pendingToolCalls[$data['index']]['name'], $pendingToolCalls[$data['index']]['arguments']);
+
                     break;
 
                 case 'tool-call-delta':
                     if (isset($pendingToolCalls[$data['index']])) {
-                        $pendingToolCalls[$data['index']]['arguments'] .= (string)($delta['message']['tool_calls']['function']['arguments'] ?? '');
+                        $argumentsDelta = (string)($delta['message']['tool_calls']['function']['arguments'] ?? '');
+
+                        $pendingToolCalls[$data['index']]['arguments'] .= $argumentsDelta;
+
+                        yield from $this->toolInputDelta($invocationId, $pendingToolCalls[$data['index']]['id'], $pendingToolCalls[$data['index']]['name'], $argumentsDelta);
                     }
 
                     break;
@@ -168,6 +179,10 @@ trait HandlesTextStreamingTrait
             );
 
             $toolCalls[] = $toolCall;
+
+            if ($this->wasCutOff($pending['arguments'], $this->extractFinishReason($finishReason))) {
+                continue;
+            }
 
             yield (new ToolCallEvent(
                 $this->generateEventId(),

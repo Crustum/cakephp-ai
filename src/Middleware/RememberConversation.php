@@ -6,10 +6,13 @@ namespace Crustum\Ai\Middleware;
 use Cake\Core\Configure;
 use Cake\Utility\Text;
 use Closure;
+use Crustum\Ai\Agents\ConversationTitleAgent;
+use Crustum\Ai\Ai;
 use Crustum\Ai\Contracts\Agent;
 use Crustum\Ai\Contracts\ConversationStore;
 use Crustum\Ai\Contracts\Providers\TextProvider;
 use Crustum\Ai\Contracts\RemembersConversations as RemembersConversationsContract;
+use Crustum\Ai\Gateway\ParentInvocation;
 use Crustum\Ai\Gateway\RunContext;
 use Crustum\Ai\Messages\UserMessage;
 use Crustum\Ai\Model\Entity\Conversation;
@@ -180,7 +183,7 @@ class RememberConversation
             $agent->continue($this->store->storeConversation(
                 $participantType,
                 $participantId,
-                $this->generateTitle($prompt->prompt),
+                $this->generateTitle($prompt),
                 $pendingConversationId,
             ), $participant);
         }
@@ -245,26 +248,32 @@ class RememberConversation
     /**
      * Generate a title for the conversation.
      *
-     * @param string $prompt Prompt text
+     * @param \Crustum\Ai\Prompts\AgentPrompt $prompt Agent prompt
      * @return string
      */
-    protected function generateTitle(string $prompt): string
+    protected function generateTitle(AgentPrompt $prompt): string
     {
         if (!(bool)Configure::read('Ai.conversations.generate_title', true)) {
-            return Text::truncate($prompt, 50);
+            return Text::truncate($prompt->prompt, 50);
+        }
+
+        /** @var \Crustum\Ai\Agents\ConversationTitleAgent $agent */
+        $agent = Ai::container()->get(ConversationTitleAgent::class);
+
+        // A faked conversation must not reach a real provider for its title...
+        if (Ai::manager()->hasFakeGatewayFor($prompt->agent) && !$agent::isFaked()) {
+            $agent::fake();
         }
 
         try {
-            $response = $this->provider->textGenerationLoop()->generate(
-                $this->provider,
-                $this->provider->cheapestTextModel(),
-                'Generate a concise 3-5 word title for a conversation that starts with the following message. Use the same language as the message. Respond with only the title, no quotes or punctuation.',
-                [new UserMessage(Text::truncate($prompt, 500))],
-            );
-
-            return Text::truncate($response->text, 100);
+            $response = ParentInvocation::within($prompt->invocationId, null, fn(): AgentResponse => $agent->prompt(
+                Text::truncate($prompt->prompt, 500),
+                provider: $this->provider->name(),
+            ));
         } catch (Throwable) {
-            return Text::truncate($prompt, 100);
+            return Text::truncate($prompt->prompt, 100);
         }
+
+        return Text::truncate($response->text, 100);
     }
 }

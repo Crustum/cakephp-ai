@@ -174,7 +174,7 @@ test('an outer middleware receives a step result when an inner middleware short-
 });
 
 test('a failed step reports the model the middleware chose', function (): void {
-    AssistantAgent::fake([fn() => throw new RuntimeException('Provider down.')]);
+    AssistantAgent::fake([fn(): never => throw new RuntimeException('Provider down.')]);
 
     expect(fn(): mixed => (new AssistantAgent())
         ->withMiddleware([fn(PendingStep $step, Closure $next) => $next($step->withModel('other-model'))])
@@ -378,7 +378,7 @@ test('agent middleware that fails before the model is called fails the run witho
     AssistantAgent::fake(['Fake response']);
 
     expect(fn(): mixed => (new AssistantAgent())
-        ->withMiddleware([fn(PendingStep $step, Closure $next) => throw new RuntimeException('Blocked by middleware.')])
+        ->withMiddleware([fn(PendingStep $step, Closure $next): never => throw new RuntimeException('Blocked by middleware.')])
         ->prompt('Test prompt'))->toThrow(RuntimeException::class, 'Blocked by middleware.');
 
     $this->assertAiEventNotDispatched(StepFailed::class);

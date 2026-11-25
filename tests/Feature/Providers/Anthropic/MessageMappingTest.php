@@ -2,13 +2,17 @@
 declare(strict_types=1);
 
 use Cake\Event\EventManager;
+use Crustum\Ai\Enums\Lab;
 use Crustum\Ai\Files;
 use Crustum\Ai\Files\Base64Document;
 use Crustum\Ai\Files\LocalImage;
 use Crustum\Ai\Gateway\Anthropic\AnthropicGateway;
 use Crustum\Ai\Messages\AssistantMessage;
+use Crustum\Ai\Messages\ToolResultMessage;
+use Crustum\Ai\Messages\UserMessage;
 use Crustum\Ai\Responses\AgentResponse;
 use Crustum\Ai\Responses\Data\ToolCall;
+use Crustum\Ai\Responses\Data\ToolResult;
 use Crustum\Ai\Test\Fixtures\Agents\AssistantAgent;
 use Crustum\Ai\Test\Fixtures\Agents\ToolUsingAgent;
 use Crustum\Ai\Test\Support\IntegrationPrompts;
@@ -84,7 +88,68 @@ test('tool result follow up maps assistant and tool result messages', function (
 
     $toolResultBlock = collect($toolResultMsg['content'])->filter(fn($m): bool => ($m['type'] ?? null) === 'tool_result')->first();
     expect($toolResultBlock['tool_use_id'])->toBe($toolUseBlock['id'])
-        ->and($toolResultBlock['content'])->not->toBeEmpty();
+        ->and($toolResultBlock['content'])->not->toBeEmpty()
+        ->and($toolResultBlock)->not->toHaveKey('is_error');
+});
+
+test('failed tool result is flagged as an error', function (): void {
+    aiHttpFake([
+        'api.anthropic.com/*' => aiHttpSequence([
+            $this->fakeToolCallResponse(),
+            $this->fakeTextResponse('The tool failed'),
+        ]),
+    ]);
+
+    (new ToolUsingAgent(fixed: true, toolThrowsException: true))->prompt(
+        'Generate a number',
+        provider: 'anthropic',
+    );
+
+    $messages = aiHttpRecorded()[1][0]->data()['messages'];
+    $toolResultBlock = null;
+
+    foreach ($messages as $message) {
+        foreach (is_array($message['content'] ?? null) ? $message['content'] : [] as $block) {
+            if (($block['type'] ?? null) === 'tool_result') {
+                $toolResultBlock = $block;
+            }
+        }
+    }
+
+    expect($toolResultBlock['content'])->toBe('The tool call failed: Forced to throw exception.')
+        ->and($toolResultBlock['is_error'] ?? null)->toBeTrue();
+});
+
+test('failed tool result from a stored conversation is flagged as an error', function (): void {
+    aiHttpFake([
+        'api.anthropic.com/*' => $this->fakeTextResponse('ok'),
+    ]);
+
+    agent(messages: [
+        new UserMessage('Generate a number'),
+        new AssistantMessage('', collect([new ToolCall('toolu_123', 'FixedNumberGenerator', [])])),
+        new ToolResultMessage(collect([ToolResult::fromArray([
+            'id' => 'toolu_123',
+            'name' => 'FixedNumberGenerator',
+            'result' => 'The tool call failed: boom.',
+            'failed' => true,
+        ])])),
+    ])->prompt('Try again', provider: 'anthropic');
+
+    aiAssertHttpSent(function ($request): bool {
+        $messages = $request->data()['messages'];
+        $toolResultBlock = null;
+
+        foreach ($messages as $message) {
+            foreach (is_array($message['content'] ?? null) ? $message['content'] : [] as $block) {
+                if (($block['type'] ?? null) === 'tool_result') {
+                    $toolResultBlock = $block;
+                }
+            }
+        }
+
+        return ($toolResultBlock['is_error'] ?? null) === true;
+    });
 });
 
 test('local image attachment without explicit mime type detects mime from file', function (): void {
@@ -464,6 +529,95 @@ test('uploaded pdf file maps to document content block', function (): void {
             unlink($path);
         }
     }
+});
+
+test('document attachment provider options are forwarded to the content block', function (): void {
+    aiHttpFake([
+        'api.anthropic.com/*' => $this->fakeTextResponse(),
+    ]);
+
+    $document = Files\Document::fromString('hello world', 'text/plain')
+        ->withProviderOptions(['citations' => ['enabled' => true], 'cache_control' => ['type' => 'ephemeral']]);
+
+    agent('You are helpful.')->prompt(
+        'Read this.',
+        attachments: [$document],
+        provider: 'anthropic',
+    );
+
+    aiAssertHttpSent(function ($request): bool {
+        $block = $request->data()['messages'][0]['content'][0];
+
+        return $block['type'] === 'document'
+            && $block['source']['data'] === 'hello world'
+            && $block['citations'] === ['enabled' => true]
+            && $block['cache_control'] === ['type' => 'ephemeral'];
+    });
+});
+
+test('image attachment provider options are forwarded to the content block', function (): void {
+    aiHttpFake([
+        'api.anthropic.com/*' => $this->fakeTextResponse(),
+    ]);
+
+    $image = (new LocalImage(__DIR__ . '/../../../Fixtures/Images/red.png'))
+        ->withProviderOptions(['cache_control' => ['type' => 'ephemeral', 'ttl' => '1h']]);
+
+    agent('You are helpful.')->prompt(
+        'What is in this image?',
+        attachments: [$image],
+        provider: 'anthropic',
+    );
+
+    aiAssertHttpSent(function ($request): bool {
+        $block = $request->data()['messages'][0]['content'][0];
+
+        return $block['type'] === 'image'
+            && $block['source']['media_type'] === 'image/png'
+            && $block['cache_control'] === ['type' => 'ephemeral', 'ttl' => '1h'];
+    });
+});
+
+test('attachment provider options resolve from a closure scoped to the provider', function (): void {
+    aiHttpFake([
+        'api.anthropic.com/*' => $this->fakeTextResponse(),
+    ]);
+
+    $document = Files\Document::fromString('hello world', 'text/plain')
+        ->withProviderOptions(fn(Lab $provider): array => match ($provider) {
+            Lab::Anthropic => ['context' => 'Quarterly notes'],
+            default => [],
+        });
+
+    agent('You are helpful.')->prompt(
+        'Read this.',
+        attachments: [$document],
+        provider: 'anthropic',
+    );
+
+    aiAssertHttpSent(fn($request): bool => ($request->data()['messages'][0]['content'][0]['context'] ?? null) === 'Quarterly notes');
+});
+
+test('attachment provider options do not overwrite the content block structure', function (): void {
+    aiHttpFake([
+        'api.anthropic.com/*' => $this->fakeTextResponse(),
+    ]);
+
+    $document = Files\Document::fromString('hello world', 'text/plain')
+        ->withProviderOptions(['type' => 'image', 'source' => ['type' => 'url', 'url' => 'https://example.com']]);
+
+    agent('You are helpful.')->prompt(
+        'Read this.',
+        attachments: [$document],
+        provider: 'anthropic',
+    );
+
+    aiAssertHttpSent(function ($request): bool {
+        $block = $request->data()['messages'][0]['content'][0];
+
+        return $block['type'] === 'document'
+            && $block['source'] === ['type' => 'text', 'media_type' => 'text/plain', 'data' => 'hello world'];
+    });
 });
 
 test('empty tool arguments serialize as object on assistant replay', function (): void {

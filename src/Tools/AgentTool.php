@@ -14,7 +14,6 @@ use Crustum\JsonSchema\Contracts\JsonSchema;
 use Generator;
 use ReflectionClass;
 use Stringable;
-use Throwable;
 
 /**
  * Wraps an agent as a callable tool.
@@ -63,11 +62,7 @@ class AgentTool implements Approvable, Tool
      */
     public function handle(Request $request): string
     {
-        try {
-            return $this->agent->prompt((string)$request['task'])->text;
-        } catch (Throwable $throwable) {
-            return 'Agent failed: ' . $throwable->getMessage();
-        }
+        return $this->agent->prompt((string)$request['task'])->text;
     }
 
     /**
@@ -82,15 +77,11 @@ class AgentTool implements Approvable, Tool
             return $this->handle($request);
         }
 
-        try {
-            $stream = $this->agent->stream((string)$request['task']);
+        $stream = $this->agent->stream((string)$request['task']);
 
-            yield from $stream;
+        yield from $stream;
 
-            return (string)$stream->text;
-        } catch (Throwable $throwable) {
-            return 'Agent failed: ' . $throwable->getMessage();
-        }
+        return (string)$stream->text;
     }
 
     /**

@@ -6,6 +6,7 @@ namespace Crustum\Ai\Gateway\OpenAi\Trait;
 use Cake\Utility\Text;
 use Crustum\Ai\Contracts\Providers\Provider;
 use Crustum\Ai\Gateway\StepResponse;
+use Crustum\Ai\Gateway\Trait\StreamsToolInputTrait;
 use Crustum\Ai\Responses\Data\Meta;
 use Crustum\Ai\Responses\Data\TextUsage;
 use Crustum\Ai\Responses\Data\ToolCall;
@@ -29,6 +30,8 @@ use Generator;
  */
 trait HandlesTextGenerationTrait
 {
+    use StreamsToolInputTrait;
+
     /**
      * Process an OpenAI Responses API text stream.
      *
@@ -243,6 +246,8 @@ trait HandlesTextGenerationTrait
 
                 $pendingToolCalls[$index] = $toolCall;
 
+                yield from $this->toolInputStart($invocationId, $toolCall['id'], $toolCall['name']);
+
                 continue;
             }
 
@@ -251,7 +256,11 @@ trait HandlesTextGenerationTrait
 
                 foreach ($pendingToolCalls as &$call) {
                     if (($call['id'] ?? null) === $callId) {
-                        $call['arguments'] .= $data['delta'] ?? '';
+                        $delta = $data['delta'] ?? '';
+                        $call['arguments'] .= $delta;
+
+                        yield from $this->toolInputDelta($invocationId, $callId, $call['name'], $delta);
+
                         break;
                     }
                 }

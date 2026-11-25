@@ -6,8 +6,8 @@ namespace Crustum\Ai\Gateway\Xai;
 use Cake\Event\EventManagerInterface;
 use Crustum\Ai\Contracts\Gateway\ImageGateway;
 use Crustum\Ai\Contracts\Providers\ImageProvider;
-use Crustum\Ai\Gateway\Trait\HandlesFailoverErrorsTrait;
 use Crustum\Ai\Gateway\Xai\Trait\CreatesXaiClientTrait;
+use Crustum\Ai\Gateway\Xai\Trait\HandlesXaiErrorsTrait;
 use Crustum\Ai\Http\Contract\HttpResponseInterface;
 use Crustum\Ai\Responses\Data\GeneratedImage;
 use Crustum\Ai\Responses\Data\ImageUsage;
@@ -20,7 +20,7 @@ use Crustum\Ai\Responses\ImageResponse;
 class XaiImageGateway implements ImageGateway
 {
     use CreatesXaiClientTrait;
-    use HandlesFailoverErrorsTrait;
+    use HandlesXaiErrorsTrait;
 
     /**
      * Constructor.

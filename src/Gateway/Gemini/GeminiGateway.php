@@ -16,6 +16,7 @@ use Crustum\Ai\Contracts\Providers\TextProvider;
 use Crustum\Ai\Contracts\Providers\TranscriptionProvider;
 use Crustum\Ai\Gateway\Gemini\Trait\BuildsTextRequestsTrait;
 use Crustum\Ai\Gateway\Gemini\Trait\CreatesGeminiClientTrait;
+use Crustum\Ai\Gateway\Gemini\Trait\HandlesGeminiErrorsTrait;
 use Crustum\Ai\Gateway\Gemini\Trait\HandlesTextStreamingTrait;
 use Crustum\Ai\Gateway\Gemini\Trait\MapsAttachmentsTrait;
 use Crustum\Ai\Gateway\Gemini\Trait\MapsEmbeddingInputsTrait;
@@ -25,7 +26,6 @@ use Crustum\Ai\Gateway\Gemini\Trait\ParsesTextResponsesTrait;
 use Crustum\Ai\Gateway\StepContext;
 use Crustum\Ai\Gateway\StepResponse;
 use Crustum\Ai\Gateway\TextGenerationOptions;
-use Crustum\Ai\Gateway\Trait\HandlesFailoverErrorsTrait;
 use Crustum\Ai\Gateway\Trait\ParsesServerSentEventsTrait;
 use Crustum\Ai\Gateway\Trait\WrapsPcmAudioTrait;
 use Crustum\Ai\Gateway\Trait\WrapsStoppableStreamsTrait;
@@ -56,7 +56,7 @@ class GeminiGateway implements Gateway, StepTextGateway
     use MapsMessagesTrait;
     use MapsToolsTrait;
     use ParsesTextResponsesTrait;
-    use HandlesFailoverErrorsTrait;
+    use HandlesGeminiErrorsTrait;
     use ParsesServerSentEventsTrait;
     use WrapsPcmAudioTrait;
     use WrapsStoppableStreamsTrait;
@@ -106,7 +106,7 @@ class GeminiGateway implements Gateway, StepTextGateway
 
         $this->validateTextResponse($data);
 
-        return $this->parseTextResponse($data, $provider, $model, Value::filled($schema))->withRawResponse($response);
+        return $this->parseTextResponse($data, $provider, $model, Value::filled($schema), $this->storesInteraction($body))->withRawResponse($response);
     }
 
     /**
@@ -145,7 +145,7 @@ class GeminiGateway implements Gateway, StepTextGateway
                 ->post('interactions?alt=sse', array_merge($body, ['stream' => true])),
         );
 
-        return yield from $this->processTextStream($invocationId, $provider, $model, $this->stoppableBody($response->getBody(), $stepContext));
+        return yield from $this->processTextStream($invocationId, $provider, $model, $this->stoppableBody($response->getBody(), $stepContext), $this->storesInteraction($body));
     }
 
     /**

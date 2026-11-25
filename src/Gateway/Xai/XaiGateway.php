@@ -15,12 +15,12 @@ use Crustum\Ai\Contracts\Providers\TranscriptionProvider;
 use Crustum\Ai\Gateway\StepContext;
 use Crustum\Ai\Gateway\StepResponse;
 use Crustum\Ai\Gateway\TextGenerationOptions;
-use Crustum\Ai\Gateway\Trait\HandlesFailoverErrorsTrait;
 use Crustum\Ai\Gateway\Trait\ParsesServerSentEventsTrait;
 use Crustum\Ai\Gateway\Trait\WrapsStoppableStreamsTrait;
 use Crustum\Ai\Gateway\Xai\Trait\BuildsTextRequestsTrait;
 use Crustum\Ai\Gateway\Xai\Trait\CreatesXaiClientTrait;
 use Crustum\Ai\Gateway\Xai\Trait\HandlesTextStreamingTrait;
+use Crustum\Ai\Gateway\Xai\Trait\HandlesXaiErrorsTrait;
 use Crustum\Ai\Gateway\Xai\Trait\MapsAttachmentsTrait;
 use Crustum\Ai\Gateway\Xai\Trait\MapsMessagesTrait;
 use Crustum\Ai\Gateway\Xai\Trait\MapsToolsTrait;
@@ -46,7 +46,7 @@ class XaiGateway implements Gateway, StepTextGateway
     use MapsMessagesTrait;
     use MapsToolsTrait;
     use ParsesTextResponsesTrait;
-    use HandlesFailoverErrorsTrait;
+    use HandlesXaiErrorsTrait;
     use ParsesServerSentEventsTrait;
     use WrapsStoppableStreamsTrait;
 

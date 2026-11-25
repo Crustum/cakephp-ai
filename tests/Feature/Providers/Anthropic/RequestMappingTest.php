@@ -4,6 +4,7 @@ declare(strict_types=1);
 use Cake\Core\Configure;
 use Crustum\Ai\Attributes\TopP;
 use Crustum\Ai\Contracts\Agent;
+use Crustum\Ai\Contracts\HasStructuredOutput;
 use Crustum\Ai\Responses\AgentResponse;
 use Crustum\Ai\Test\Fixtures\Agents\AssistantAgent;
 use Crustum\Ai\Test\Fixtures\Agents\AttributeAgent;
@@ -16,6 +17,7 @@ use Crustum\Ai\Test\Fixtures\Agents\ToolChoiceAgent;
 use Crustum\Ai\Test\Fixtures\Agents\ToolUsingAgent;
 use Crustum\Ai\Test\Support\IntegrationPrompts;
 use Crustum\Ai\Trait\PromptableTrait;
+use Crustum\JsonSchema\Contracts\JsonSchema;
 
 describe('request structure', function (): void {
     test('request includes model and messages', function (): void {
@@ -520,6 +522,28 @@ describe('tool choice', function (): void {
 
         aiAssertHttpSent(fn($request): bool => $request->data()['tool_choice'] === ['type' => 'none']);
     });
+
+    test('native structured output honors the tool choice', function (string|array|null $toolChoice, array $expected): void {
+        aiHttpFake([
+            'api.anthropic.com/*' => $this->fakeStructuredResponse(['number' => 42]),
+        ]);
+
+        (new class ($toolChoice) extends ToolChoiceAgent implements HasStructuredOutput
+        {
+            public function schema(JsonSchema $schema): array
+            {
+                return ['number' => $schema->integer()->required()];
+            }
+        })->prompt('Generate a number', provider: 'anthropic');
+
+        aiAssertHttpSent(fn($request): bool => isset($request->data()['output_config'])
+            && $request->data()['tool_choice'] === $expected);
+    })->with([
+        'default' => [null, ['type' => 'auto']],
+        'required' => ['required', ['type' => 'any']],
+        'named tool' => [['tool' => 'custom_named_tool'], ['type' => 'tool', 'name' => 'custom_named_tool']],
+        'none' => ['none', ['type' => 'none']],
+    ]);
 
     test('forcing a tool while thinking is enabled throws', function (): void {
         aiHttpFake([

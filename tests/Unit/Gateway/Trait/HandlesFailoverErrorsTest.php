@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use Cake\Http\Client\Exception\ClientException;
 use Crustum\Ai\Exception\InsufficientCreditsException;
+use Crustum\Ai\Exception\InvalidApiKeyException;
 use Crustum\Ai\Exception\ProviderOverloadedException;
 use Crustum\Ai\Exception\RateLimitedException;
 use Crustum\Ai\Gateway\Trait\HandlesFailoverErrorsTrait;
@@ -35,6 +36,13 @@ function failoverableResponse(int $status, array $body = [], array $headers = []
         json_encode($body),
     );
 }
+
+test('401 hints at a missing or invalid API key', function (): void {
+    expect(fn() => $this->gateway->withErrorHandling(
+        'openai',
+        fn(): Response => failoverableResponse(401, ['error' => ['message' => 'Incorrect API key provided.']]),
+    ))->toThrow(InvalidApiKeyException::class, 'Missing or invalid API key for AI provider [openai].');
+});
 
 test('overriding overloadedStatusCodes replaces the default 503', function (): void {
     expect(fn() => $this->gateway->withErrorHandling(

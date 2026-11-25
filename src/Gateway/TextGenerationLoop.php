@@ -50,12 +50,16 @@ use Crustum\Ai\Responses\TextResponse;
 use Crustum\Ai\Streaming\Event\Error;
 use Crustum\Ai\Streaming\Event\ReasoningDelta;
 use Crustum\Ai\Streaming\Event\StreamEnd;
+use Crustum\Ai\Streaming\Event\StreamEvent;
 use Crustum\Ai\Streaming\Event\StreamStart;
 use Crustum\Ai\Streaming\Event\TextDelta;
 use Crustum\Ai\Streaming\Event\TextEnd;
 use Crustum\Ai\Streaming\Event\TextStart;
 use Crustum\Ai\Streaming\Event\ToolApprovalRequest;
 use Crustum\Ai\Streaming\Event\ToolCall as ToolCallEvent;
+use Crustum\Ai\Streaming\Event\ToolInputDelta;
+use Crustum\Ai\Streaming\Event\ToolInputError;
+use Crustum\Ai\Streaming\Event\ToolInputStart;
 use Crustum\Ai\Streaming\Event\ToolResult as ToolResultEvent;
 use Crustum\Ai\Tools\AgentTool;
 use Crustum\Ai\Tools\Request;
@@ -373,6 +377,7 @@ class TextGenerationLoop
                 });
 
                 $reasoningDeltas = [];
+                $unfinishedToolInputs = [];
 
                 if ($stepResult->stopped()) {
                     $finalReason = FinishReason::Cancelled;
@@ -390,10 +395,18 @@ class TextGenerationLoop
                     if ($event instanceof ReasoningDelta) {
                         $reasoningDeltas[] = $event;
                     }
+
+                    $unfinishedToolInputs = $this->unfinishedToolInputs($unfinishedToolInputs, $event);
                 }
 
                 $prepared = $stepResult->step ?? $pending;
                 $result = $stepResult->response();
+
+                if ($result instanceof StepResponse) {
+                    foreach ($this->unfinishedToolInputErrors($unfinishedToolInputs, $invocationId) as $error) {
+                        yield $error;
+                    }
+                }
 
                 if (!$stepResult->streamed() && $result instanceof StepResponse) {
                     yield from $this->eventsFor($invocationId, $provider, $prepared->model, $result);
@@ -824,12 +837,57 @@ class TextGenerationLoop
 
             $events = $this->executeAgentToolStreaming($tool, $toolCall->arguments, $toolCall->id, $context);
 
-            yield from $this->preliminaryToolResults($events, $toolCall, $invocationId);
+            try {
+                yield from $this->preliminaryToolResults($events, $toolCall, $invocationId);
 
-            $toolResults[] = $this->recordedToolResult($this->toolResult($toolCall, $events->getReturn()), $context);
+                $toolResults[] = $this->recordedToolResult($this->toolResult($toolCall, $events->getReturn()), $context);
+            } catch (ToolExecutionException $toolExecutionException) {
+                $toolResults[] = $this->recordedToolResult($this->failedToolResult($toolCall, $toolExecutionException), $context);
+            }
         }
 
         return [$toolResults, $pendingApprovals];
+    }
+
+    /**
+     * Get the input of each tool call the step has started streaming but not yet called, updated with the given event.
+     *
+     * @param array<string, array{name: string, input: string}> $toolInputs Tool inputs
+     * @param \Crustum\Ai\Streaming\Event\StreamEvent $event Stream event
+     * @return array<string, array{name: string, input: string}>
+     */
+    protected function unfinishedToolInputs(array $toolInputs, StreamEvent $event): array
+    {
+        if ($event instanceof ToolInputStart) {
+            $toolInputs[$event->toolId] = ['name' => $event->toolName, 'input' => ''];
+        } elseif ($event instanceof ToolInputDelta && isset($toolInputs[$event->toolId])) {
+            $toolInputs[$event->toolId]['input'] .= $event->delta;
+        } elseif ($event instanceof ToolCallEvent) {
+            unset($toolInputs[$event->toolCall->id]);
+        }
+
+        return $toolInputs;
+    }
+
+    /**
+     * Get the errors for the tool calls whose input started streaming but that the step never called, such as one cut off by the token limit.
+     *
+     * @param array<string, array{name: string, input: string}> $toolInputs Tool inputs
+     * @param string $invocationId Unique invocation identifier
+     * @return \Generator<int, \Crustum\Ai\Streaming\Event\ToolInputError>
+     */
+    protected function unfinishedToolInputErrors(array $toolInputs, string $invocationId): Generator
+    {
+        foreach ($toolInputs as $id => $toolInput) {
+            yield (new ToolInputError(
+                $this->generateEventId(),
+                $id,
+                $toolInput['name'],
+                $toolInput['input'],
+                'This tool call was not executed because its input did not complete.',
+                time(),
+            ))->withInvocationId($invocationId);
+        }
     }
 
     /**
@@ -847,6 +905,11 @@ class TextGenerationLoop
         $reportedAt = 0;
 
         foreach ($events as $event) {
+            // A sub-agent writing a tool's input has not changed its output, so there is nothing new to report...
+            if ($event instanceof ToolInputStart || $event instanceof ToolInputDelta || $event instanceof ToolInputError) {
+                continue;
+            }
+
             if ($event instanceof TextDelta) {
                 $deltas[] = $event;
                 $written += strlen($event->delta);
@@ -890,18 +953,25 @@ class TextGenerationLoop
 
         $startedAt = hrtime(true);
 
-        $events = $tool->stream(new Request($arguments, $toolCallId, $toolInvocationId));
+        // Only the sub-agent itself may fail the tool call, so a listener that throws is never reported as a tool failure...
+        try {
+            $events = $tool->stream(new Request($arguments, $toolCallId, $toolInvocationId));
 
-        // Advanced by hand so every resumption of the child run, not only the first, sees this tool call as its parent.
-        while (ParentInvocation::within($parentInvocationId, $toolInvocationId, fn(): bool => $events->valid())) {
-            yield $events->current();
+            // Advanced by hand so every resumption of the child run, not only the first, sees this tool call as its parent.
+            while (ParentInvocation::within($parentInvocationId, $toolInvocationId, fn(): bool => $events->valid())) {
+                yield $events->current();
 
-            ParentInvocation::within($parentInvocationId, $toolInvocationId, function () use ($events): void {
-                $events->next();
-            });
+                ParentInvocation::within($parentInvocationId, $toolInvocationId, function () use ($events): void {
+                    $events->next();
+                });
+            }
+
+            $result = $events->getReturn();
+        } catch (Throwable $throwable) {
+            $context?->toolFailed($tool, $arguments, $throwable, $toolInvocationId, $this->elapsedMilliseconds($startedAt));
+
+            throw new ToolExecutionException($throwable);
         }
-
-        $result = $events->getReturn();
 
         $context?->toolInvoked($tool, $arguments, $result, $toolInvocationId, $this->elapsedMilliseconds($startedAt));
 
@@ -955,10 +1025,22 @@ class TextGenerationLoop
         try {
             return $this->toolResult($toolCall, $this->executeTool($tool, $toolCall->arguments, $toolCall->id, $context));
         } catch (ToolExecutionException $toolExecutionException) {
-            Log::error('Tool call failed: ' . $toolExecutionException->exception->getMessage(), ['exception' => $toolExecutionException->exception]);
-
-            return $this->toolResult($toolCall, 'The tool call failed: ' . $toolExecutionException->exception->getMessage(), failed: true);
+            return $this->failedToolResult($toolCall, $toolExecutionException);
         }
+    }
+
+    /**
+     * Report the given tool failure and turn it into a result the model can react to.
+     *
+     * @param \Crustum\Ai\Responses\Data\ToolCall $toolCall Tool call
+     * @param \Crustum\Ai\Exception\ToolExecutionException $exception Wrapped tool failure
+     * @return \Crustum\Ai\Responses\Data\ToolResult
+     */
+    protected function failedToolResult(ToolCall $toolCall, ToolExecutionException $exception): ToolResult
+    {
+        Log::error('Tool call failed: ' . $exception->exception->getMessage(), ['exception' => $exception->exception]);
+
+        return $this->toolResult($toolCall, 'The tool call failed: ' . $exception->exception->getMessage(), failed: true);
     }
 
     /**

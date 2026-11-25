@@ -11,8 +11,8 @@ use Crustum\Ai\Contracts\Gateway\StoreGateway;
 use Crustum\Ai\Contracts\Providers\StoreProvider;
 use Crustum\Ai\Exception\AiException;
 use Crustum\Ai\Gateway\Gemini\Trait\CreatesGeminiClientTrait;
+use Crustum\Ai\Gateway\Gemini\Trait\HandlesGeminiErrorsTrait;
 use Crustum\Ai\Gateway\Trait\EncodesResourceIdsTrait;
-use Crustum\Ai\Gateway\Trait\HandlesFailoverErrorsTrait;
 use Crustum\Ai\Http\Contract\HttpResponseInterface;
 use Crustum\Ai\Responses\Data\StoreFileCounts;
 use Crustum\Ai\Store;
@@ -26,7 +26,7 @@ class GeminiStoreGateway implements StoreGateway
 {
     use CreatesGeminiClientTrait;
     use EncodesResourceIdsTrait;
-    use HandlesFailoverErrorsTrait;
+    use HandlesGeminiErrorsTrait;
 
     /**
      * Constructor.

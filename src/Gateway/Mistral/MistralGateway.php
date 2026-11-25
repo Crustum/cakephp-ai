@@ -63,6 +63,16 @@ class MistralGateway implements AudioGateway, EmbeddingGateway, StepTextGateway,
     }
 
     /**
+     * Determine if the provider honors the "strict" flag on function definitions.
+     *
+     * @return bool
+     */
+    protected function supportsStrictTools(): bool
+    {
+        return true;
+    }
+
+    /**
      * Generate audio from the given text.
      *
      * @param \Crustum\Ai\Contracts\Providers\AudioProvider $provider Audio provider

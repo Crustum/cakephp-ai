@@ -13,6 +13,11 @@ use Crustum\Ai\Gateway\Fake\SchemaDataGenerator;
 use Crustum\Ai\Pipeline\Pipeline;
 use Crustum\Ai\Providers\OpenAiCompatibleProvider;
 use Crustum\Ai\Providers\TypeSafeProvider;
+use Crustum\Ai\Streaming\Event\StreamEvent;
+use Crustum\Ai\Streaming\Event\ToolCall;
+use Crustum\Ai\Streaming\Event\ToolInputDelta;
+use Crustum\Ai\Streaming\Event\ToolInputError;
+use Crustum\Ai\Streaming\Event\ToolInputStart;
 use Crustum\Ai\StructuredAnonymousAgent;
 use Crustum\Ai\Test\Support\Database\ConversationTable;
 use Crustum\JsonSchema\Types\Type;
@@ -251,5 +256,28 @@ if (!function_exists('registerTextOnlyClassifier')) {
                 return false;
             }
         });
+    }
+}
+
+if (!function_exists('toolInputEvents')) {
+    /**
+     * Summarize tool input stream events for assertions (test helper).
+     *
+     * @param iterable<int, \Crustum\Ai\Streaming\Event\StreamEvent> $events Stream events
+     * @return array<int, array<int, mixed>>
+     */
+    function toolInputEvents(iterable $events): array
+    {
+        return collection($events)
+            ->map(fn(StreamEvent $event): ?array => match (true) {
+                $event instanceof ToolInputStart => ['start', $event->toolId, $event->toolName],
+                $event instanceof ToolInputDelta => ['delta', $event->toolId, $event->delta],
+                $event instanceof ToolInputError => ['error', $event->toolId, $event->input],
+                $event instanceof ToolCall => ['call', $event->toolCall->id, $event->toolCall->arguments],
+                default => null,
+            })
+            ->filter()
+            ->values()
+            ->toList();
     }
 }

@@ -39,7 +39,7 @@
         "cakephp/bake": "^3.8",
         "crustum/essentia": "^1.0.2",
         "crustum/plugin-manifest": "^1.2",
-        "phpunit/phpunit": "^12.5.33",
+        "phpunit/phpunit": "^12.5.33 | ^13.4",
         "pestphp/pest": "^4.7",
         "pestphp/pest-plugin-type-coverage": "^4.0",
         "cakephp/cakephp-codesniffer": "^5.3",
@@ -103,6 +103,12 @@
     },
     "minimum-stability": "dev",
     "prefer-stable": true,
+    "repositories": [
+        {
+            "type": "vcs",
+            "url": "git@github.com:skie/cakephp-queue.git"
+        }
+    ],
     "config": {
         "allow-plugins": {
             "dealerdirect/phpcodesniffer-composer-installer": true,

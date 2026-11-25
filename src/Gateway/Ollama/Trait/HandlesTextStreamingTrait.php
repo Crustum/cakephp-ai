@@ -9,7 +9,6 @@ use Crustum\Ai\Gateway\StepResponse;
 use Crustum\Ai\Responses\Data\FinishReason;
 use Crustum\Ai\Responses\Data\Meta;
 use Crustum\Ai\Responses\Data\TextUsage;
-use Crustum\Ai\Responses\Data\ToolCall;
 use Crustum\Ai\Streaming\Event\Error;
 use Crustum\Ai\Streaming\Event\ReasoningDelta;
 use Crustum\Ai\Streaming\Event\ReasoningEnd;
@@ -48,7 +47,6 @@ trait HandlesTextStreamingTrait
         $textStartEmitted = false;
         $currentText = '';
         $toolCalls = [];
-        $pendingToolCalls = [];
         $usage = null;
         $lastData = [];
 
@@ -132,37 +130,9 @@ trait HandlesTextStreamingTrait
                 ))->withInvocationId($invocationId);
             }
 
-            if (!empty($data['message']['tool_calls'])) {
-                foreach ($data['message']['tool_calls'] as $index => $toolCall) {
-                    $pendingToolCalls[$index] ??= [
-                        'id' => null,
-                        'name' => '',
-                        'arguments' => [],
-                        'argumentsBuffer' => '',
-                    ];
-
-                    if (isset($toolCall['id'])) {
-                        $pendingToolCalls[$index]['id'] = $toolCall['id'];
-                    }
-
-                    $name = $toolCall['function']['name'] ?? '';
-
-                    if ($name !== '') {
-                        $pendingToolCalls[$index]['name'] = $name;
-                    }
-
-                    if (array_key_exists('arguments', $toolCall['function'] ?? [])) {
-                        $arguments = $toolCall['function']['arguments'];
-
-                        if (is_array($arguments)) {
-                            $pendingToolCalls[$index]['arguments'] = array_replace(
-                                $pendingToolCalls[$index]['arguments'],
-                                $arguments,
-                            );
-                        } elseif (is_string($arguments)) {
-                            $pendingToolCalls[$index]['argumentsBuffer'] .= $arguments;
-                        }
-                    }
+            foreach ($data['message']['tool_calls'] ?? [] as $toolCall) {
+                if (is_array($toolCall['function'] ?? null)) {
+                    $toolCalls[] = $this->mapToolCall($toolCall);
                 }
             }
 
@@ -193,30 +163,12 @@ trait HandlesTextStreamingTrait
             ))->withInvocationId($invocationId);
         }
 
-        if (Value::filled($pendingToolCalls)) {
-            $toolCalls = array_map(function (array $toolCall): ToolCall {
-                $arguments = $toolCall['arguments'];
-
-                if ($toolCall['argumentsBuffer'] !== '') {
-                    $decoded = json_decode((string)$toolCall['argumentsBuffer'], true);
-
-                    if (is_array($decoded)) {
-                        $arguments = array_replace($arguments, $decoded);
-                    }
-                }
-
-                $id = $toolCall['id'] ?? Text::uuid();
-
-                return new ToolCall($id, $toolCall['name'], $arguments, $id);
-            }, array_values($pendingToolCalls));
-
-            foreach ($toolCalls as $toolCall) {
-                yield (new ToolCallEvent(
-                    $this->generateEventId(),
-                    $toolCall,
-                    time(),
-                ))->withInvocationId($invocationId);
-            }
+        foreach ($toolCalls as $toolCall) {
+            yield (new ToolCallEvent(
+                $this->generateEventId(),
+                $toolCall,
+                time(),
+            ))->withInvocationId($invocationId);
         }
 
         return new StepResponse(
