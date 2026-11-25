@@ -22,7 +22,7 @@ class ClassificationPrompt implements Countable
      * @param string $model The model identifier
      * @param int $timeout Timeout in seconds
      * @param array<string, mixed> $providerOptions Provider-specific options
-     * @param array<int|string, \Crustum\Ai\Files\File|\Laminas\Diactoros\UploadedFile> $attachments Attachments to classify alongside the state
+     * @param array<int|string, \Crustum\Ai\Files\File|\Cake\Http\UploadedFile> $attachments Attachments to classify alongside the state
      */
     public function __construct(
         public readonly string|array $state,

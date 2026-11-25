@@ -10,6 +10,7 @@ use Cake\Core\Configure;
 use Cake\Core\ContainerApplicationInterface;
 use Cake\Core\PluginApplicationInterface;
 use Cake\Event\EventInterface;
+use Crustum\Ai\Agents\ConversationTitleAgent;
 use Crustum\Ai\Command\BakeAgentCommand;
 use Crustum\Ai\Command\BakeAgentMiddlewareCommand;
 use Crustum\Ai\Command\BakeToolCommand;
@@ -70,6 +71,10 @@ class AiPlugin extends BasePlugin
 
         $container->addShared(AiManager::class)
             ->addArgument(ProviderRegistry::class);
+
+        // Transient: agents carry per-use runtime state, and apps may bind
+        // their own title agent over this default.
+        $container->add(ConversationTitleAgent::class);
     }
 
     /**

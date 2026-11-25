@@ -7,6 +7,7 @@ use Crustum\Ai\Providers\Tools\WebFetch;
 use Crustum\Ai\Providers\Tools\WebSearch;
 use Crustum\Ai\Test\Fixtures\Tools\FixedNumberGenerator;
 use Crustum\Ai\Test\Fixtures\Tools\NamedTool;
+use Crustum\Ai\Test\Fixtures\Tools\NonStrictTool;
 use Crustum\Ai\Test\Fixtures\Tools\RandomNumberGenerator;
 use Crustum\Ai\Test\Support\Http\AiHttpRequest;
 
@@ -244,5 +245,46 @@ test('tool with a name() method emits the declared name', function (): void {
         $names = collect(Hash::get($body, 'tools'))->extract('function.name')->toList();
 
         return in_array('my_custom_tool', $names, true);
+    });
+});
+
+test('tool with Strict attribute sends strict true', function (): void {
+    aiHttpFake(['*' => fakeOpenRouterResponse('42')]);
+
+    agent(tools: [new RandomNumberGenerator()])->prompt('Give me a random number', provider: 'openrouter');
+
+    aiAssertHttpSent(function (AiHttpRequest $request): bool {
+        $function = collect(Hash::get(json_decode($request->body(), true), 'tools'))
+            ->filter(fn($tool): bool => ($tool['function']['name'] ?? null) === 'RandomNumberGenerator')
+            ->first()['function'];
+
+        return $function === [
+            'name' => 'RandomNumberGenerator',
+            'description' => 'This tool can be used to generate cryptographically secure random numbers.',
+            'parameters' => [
+                'type' => 'object',
+                'properties' => [
+                    'min' => ['description' => 'The minimum value of the random number', 'default' => 1, 'type' => 'integer'],
+                    'max' => ['description' => 'The maximum value of the random number', 'default' => 100, 'type' => 'integer'],
+                ],
+                'required' => ['min', 'max'],
+                'additionalProperties' => false,
+            ],
+            'strict' => true,
+        ];
+    });
+});
+
+test('tool without Strict attribute omits strict', function (): void {
+    aiHttpFake(['*' => fakeOpenRouterResponse('ok')]);
+
+    agent(tools: [new NonStrictTool()])->prompt('Hi', provider: 'openrouter');
+
+    aiAssertHttpSent(function (AiHttpRequest $request): bool {
+        $function = collect(Hash::get(json_decode($request->body(), true), 'tools'))
+            ->filter(fn($tool): bool => ($tool['function']['name'] ?? null) === 'NonStrictTool')
+            ->first()['function'];
+
+        return ! array_key_exists('strict', $function);
     });
 });

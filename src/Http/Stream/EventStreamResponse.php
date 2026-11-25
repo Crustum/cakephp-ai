@@ -21,6 +21,7 @@ use Throwable;
  * via CallbackStream (non-seekable body).
  *
  * @see \Cake\Http\Response\AbstractStreamResponse
+ * @extends \Cake\Http\Response\AbstractStreamResponse<mixed>
  */
 class EventStreamResponse extends AbstractStreamResponse
 {

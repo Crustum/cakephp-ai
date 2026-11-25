@@ -7,6 +7,7 @@ use Cake\Utility\Inflector;
 use Crustum\Ai\Contracts\Providers\Provider;
 use Crustum\Ai\Gateway\StepContext;
 use Crustum\Ai\Gateway\TextGenerationOptions;
+use Crustum\Ai\Messages\ToolResultMessage;
 use Crustum\Ai\Responses\Data\ToolResult;
 use Crustum\Ai\Support\ObjectSchema;
 use Crustum\Ai\Support\ToolChoice;
@@ -51,7 +52,42 @@ trait BuildsTextRequestsTrait
         ?TextGenerationOptions $options,
         StepContext $stepContext,
     ): array {
-        return $this->buildTextRequestBody($provider, $model, $instructions, $messages, $tools, $schema, $options);
+        $previousInteractionId = $stepContext->continuationToken;
+
+        if (Value::blank($previousInteractionId)) {
+            return $this->buildTextRequestBody($provider, $model, $instructions, $messages, $tools, $schema, $options);
+        }
+
+        return [
+            ...$this->assembleRequestBody($model, $this->extractToolResultsInput($messages), $instructions, $tools, $schema, $options, $provider),
+            'previous_interaction_id' => $previousInteractionId,
+        ];
+    }
+
+    /**
+     * Extract function result steps from the trailing tool result message for a continuation request.
+     *
+     * @param array<int, mixed> $messages Conversation messages
+     * @return array<int, array<string, mixed>>
+     */
+    protected function extractToolResultsInput(array $messages): array
+    {
+        $lastMessage = end($messages);
+
+        return $lastMessage instanceof ToolResultMessage
+            ? $this->buildFunctionResultSteps($lastMessage->toolResults->toList())
+            : [];
+    }
+
+    /**
+     * Determine if Gemini will retain the interaction described by the given request body.
+     *
+     * @param array<string, mixed> $body Request body
+     * @return bool
+     */
+    protected function storesInteraction(array $body): bool
+    {
+        return ($body['store'] ?? null) === true;
     }
 
     /**

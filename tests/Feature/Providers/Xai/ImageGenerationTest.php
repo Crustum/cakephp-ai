@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use Cake\Core\Configure;
+use Crustum\Ai\Exception\InvalidApiKeyException;
 use Crustum\Ai\Exception\ProviderOverloadedException;
 use Crustum\Ai\Exception\RateLimitedException;
 use Crustum\Ai\Image;
@@ -153,3 +154,14 @@ test('image http error response throws request exception', function (): void {
 
     Image::of('A red apple')->generate(provider: 'xai', model: 'grok-imagine-image');
 })->throws(RequestException::class);
+
+test('image rejected API key hints at the key', function (): void {
+    aiHttpFake([
+        'api.x.ai/*' => aiHttpResponse([
+            'code' => 'invalid-argument',
+            'error' => 'Incorrect API key provided. You can obtain an API key from https://console.x.ai.',
+        ], 400),
+    ]);
+
+    Image::of('A red apple')->generate(provider: 'xai', model: 'grok-imagine-image');
+})->throws(InvalidApiKeyException::class, 'Missing or invalid API key for AI provider [xai].');

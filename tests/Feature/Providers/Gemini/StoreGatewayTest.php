@@ -4,6 +4,7 @@ declare(strict_types=1);
 use Cake\Core\Configure;
 use Crustum\Ai\Ai;
 use Crustum\Ai\Exception\AiException;
+use Crustum\Ai\Exception\InvalidApiKeyException;
 use Crustum\Ai\Stores;
 use Crustum\Ai\Support\Sleeper;
 
@@ -408,3 +409,16 @@ test('remove file rebuilds a full document path from encoded segments', function
     aiAssertHttpSent(fn($request): bool => $request->method() === 'DELETE'
         && str_starts_with((string)$request->url(), 'https://generativelanguage.googleapis.com/v1beta/fileSearchStores/store123/documents/doc456%3Fforce%3Dfalse'));
 });
+
+test('a rejected API key hints at the key', function (): void {
+    aiHttpFake([
+        'generativelanguage.googleapis.com/*' => aiHttpResponse(['error' => [
+            'code' => 400,
+            'message' => 'API key not valid. Please pass a valid API key.',
+            'status' => 'INVALID_ARGUMENT',
+            'details' => [['@type' => 'type.googleapis.com/google.rpc.ErrorInfo', 'reason' => 'API_KEY_INVALID']],
+        ]], 400),
+    ]);
+
+    Stores::get('store123', provider: 'gemini');
+})->throws(InvalidApiKeyException::class, 'Missing or invalid API key for AI provider [gemini].');

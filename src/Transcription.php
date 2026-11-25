@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Crustum\Ai;
 
+use Cake\Http\UploadedFile;
 use Closure;
 use Crustum\Ai\Contracts\Files\TranscribableAudio;
 use Crustum\Ai\Files\Base64Audio;
@@ -10,7 +11,6 @@ use Crustum\Ai\Files\LocalAudio;
 use Crustum\Ai\Files\StoredAudio;
 use Crustum\Ai\Gateway\FakeTranscriptionGateway;
 use Crustum\Ai\PendingResponses\PendingTranscriptionGeneration;
-use Laminas\Diactoros\UploadedFile;
 
 /**
  * Transcription facade.
@@ -22,7 +22,7 @@ class Transcription
     /**
      * Generate a transcription of the given audio.
      *
-     * @param \Crustum\Ai\Contracts\Files\TranscribableAudio|\Laminas\Diactoros\UploadedFile|string $audio Audio input
+     * @param \Crustum\Ai\Contracts\Files\TranscribableAudio|\Cake\Http\UploadedFile|string $audio Audio input
      * @return \Crustum\Ai\PendingResponses\PendingTranscriptionGeneration
      * @throws \InvalidArgumentException if the given base64 audio string is empty
      */
@@ -76,7 +76,7 @@ class Transcription
     /**
      * Generate a transcription of the given uploaded file.
      *
-     * @param \Laminas\Diactoros\UploadedFile $file Uploaded file
+     * @param \Cake\Http\UploadedFile $file Uploaded file
      * @return \Crustum\Ai\PendingResponses\PendingTranscriptionGeneration
      */
     public static function fromUpload(UploadedFile $file): PendingTranscriptionGeneration

@@ -9,8 +9,8 @@ use Crustum\Ai\Contracts\Gateway\FileGateway;
 use Crustum\Ai\Contracts\Providers\FileProvider;
 use Crustum\Ai\Enums\Lab;
 use Crustum\Ai\Gateway\Gemini\Trait\CreatesGeminiClientTrait;
+use Crustum\Ai\Gateway\Gemini\Trait\HandlesGeminiErrorsTrait;
 use Crustum\Ai\Gateway\Trait\EncodesResourceIdsTrait;
-use Crustum\Ai\Gateway\Trait\HandlesFailoverErrorsTrait;
 use Crustum\Ai\Gateway\Trait\PreparesStorableFilesTrait;
 use Crustum\Ai\Http\Contract\HttpResponseInterface;
 use Crustum\Ai\Responses\FileResponse;
@@ -23,7 +23,7 @@ class GeminiFileGateway implements FileGateway
 {
     use CreatesGeminiClientTrait;
     use EncodesResourceIdsTrait;
-    use HandlesFailoverErrorsTrait;
+    use HandlesGeminiErrorsTrait;
     use PreparesStorableFilesTrait;
 
     /**

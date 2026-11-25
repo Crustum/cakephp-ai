@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use Cake\Collection\Collection;
+use Cake\Http\UploadedFile;
 use Crustum\Ai\Contracts\Files\StorableFile;
 use Crustum\Ai\Files;
 use Crustum\Ai\Files\Document;
@@ -9,7 +10,6 @@ use Crustum\Ai\Files\LocalDocument;
 use Crustum\Ai\Files\ProviderDocument;
 use Crustum\Ai\Stores;
 use Crustum\Ai\Test\Support\TestFile;
-use Laminas\Diactoros\UploadedFile;
 
 describe('store operations', function (): void {
     test('stores can be faked', function (): void {

@@ -3,12 +3,14 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Gateway\Anthropic\Trait;
 
+use Crustum\Ai\Attributes\Strict;
 use Crustum\Ai\Contracts\Providers\Provider;
 use Crustum\Ai\Contracts\Providers\SupportsCodeExecution;
 use Crustum\Ai\Contracts\Providers\SupportsWebFetch;
 use Crustum\Ai\Contracts\Providers\SupportsWebSearch;
 use Crustum\Ai\Contracts\Tool;
 use Crustum\Ai\Enums\Lab;
+use Crustum\Ai\Gateway\Anthropic\AnthropicSchemaSanitizer;
 use Crustum\Ai\Providers\Tools\CodeExecution;
 use Crustum\Ai\Providers\Tools\ProviderTool;
 use Crustum\Ai\Providers\Tools\ToolSearch;
@@ -57,12 +59,12 @@ trait MapsToolsTrait
                 ];
 
                 foreach ($tool->tools as $deferred) {
-                    $mapped[] = $this->mapTool($deferred, defer: true);
+                    $mapped[] = $this->mapTool($deferred, $provider, defer: true);
                 }
             } elseif ($tool instanceof ProviderTool) {
                 $mapped[] = $this->mapProviderTool($tool, $provider);
             } elseif ($tool instanceof Tool) {
-                $mapped[] = $this->mapTool($tool);
+                $mapped[] = $this->mapTool($tool, $provider);
             }
         }
 
@@ -73,17 +75,24 @@ trait MapsToolsTrait
      * Map a regular tool to an Anthropic tool definition.
      *
      * @param \Crustum\Ai\Contracts\Tool $tool Tool instance
+     * @param \Crustum\Ai\Contracts\Providers\Provider $provider Provider instance
      * @param bool $defer Whether the tool should be deferred for hosted tool search
      * @return array<string, mixed>
      */
-    protected function mapTool(Tool $tool, bool $defer = false): array
+    protected function mapTool(Tool $tool, Provider $provider, bool $defer = false): array
     {
+        $strict = Strict::isAppliedTo($tool) && $this->supportsNativeStructuredOutput($provider);
+
         $schema = $tool->schema(new JsonSchemaTypeFactory());
 
         $inputSchema = ['type' => 'object', 'properties' => (object)[]];
 
         if (Value::filled($schema)) {
             $schemaArray = new ObjectSchema($schema)->toSchema();
+
+            if ($strict) {
+                $schemaArray = AnthropicSchemaSanitizer::sanitize($schemaArray);
+            }
 
             $inputSchema['properties'] = (object)($schemaArray['properties'] ?? []);
             $inputSchema['required'] = $schemaArray['required'] ?? [];
@@ -94,6 +103,11 @@ trait MapsToolsTrait
             'description' => (string)$tool->description(),
             'input_schema' => $inputSchema,
         ];
+
+        if ($strict) {
+            $definition['strict'] = true;
+            $definition['input_schema']['additionalProperties'] = false;
+        }
 
         if ($defer) {
             $definition['defer_loading'] = true;

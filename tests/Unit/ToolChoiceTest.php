@@ -8,10 +8,10 @@ use Crustum\Ai\Test\Fixtures\Agents\AttributeToolChoiceAgent;
 use Crustum\Ai\Test\Fixtures\Agents\ToolChoiceAgent;
 
 test('constructor and tool() build the expected mode and tool name', function (): void {
-    expect((new ToolChoice(ToolChoice::AUTO))->mode)->toBe(ToolChoice::AUTO)
-        ->and((new ToolChoice(ToolChoice::AUTO))->toolName)->toBeNull()
-        ->and((new ToolChoice(ToolChoice::NONE))->mode)->toBe(ToolChoice::NONE)
-        ->and((new ToolChoice(ToolChoice::REQUIRED))->mode)->toBe(ToolChoice::REQUIRED)
+    expect(new ToolChoice(ToolChoice::AUTO)->mode)->toBe(ToolChoice::AUTO)
+        ->and(new ToolChoice(ToolChoice::AUTO)->toolName)->toBeNull()
+        ->and(new ToolChoice(ToolChoice::NONE)->mode)->toBe(ToolChoice::NONE)
+        ->and(new ToolChoice(ToolChoice::REQUIRED)->mode)->toBe(ToolChoice::REQUIRED)
         ->and(ToolChoice::tool('calculator')->mode)->toBe(ToolChoice::TOOL)
         ->and(ToolChoice::tool('calculator')->toolName)->toBe('calculator');
 });

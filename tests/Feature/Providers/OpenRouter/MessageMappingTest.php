@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use Cake\Core\Configure;
+use Cake\Http\UploadedFile;
 use Crustum\Ai\Files\Audio;
 use Crustum\Ai\Files\Base64Document;
 use Crustum\Ai\Files\LocalImage;
@@ -10,7 +11,6 @@ use Crustum\Ai\Files\ProviderImage;
 use Crustum\Ai\Test\Fixtures\Agents\AssistantAgent;
 use Crustum\Ai\Test\Fixtures\Tools\FixedNumberGenerator;
 use Crustum\Ai\Test\Support\Http\AiHttpRequest;
-use Laminas\Diactoros\UploadedFile;
 
 beforeEach(function (): void {
     Configure::write('Ai.providers.openrouter.key', 'test-key');

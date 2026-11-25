@@ -26,6 +26,9 @@ use Crustum\Ai\Streaming\Event\TextEnd;
 use Crustum\Ai\Streaming\Event\TextStart;
 use Crustum\Ai\Streaming\Event\ToolApprovalRequest;
 use Crustum\Ai\Streaming\Event\ToolCall;
+use Crustum\Ai\Streaming\Event\ToolInputDelta;
+use Crustum\Ai\Streaming\Event\ToolInputError;
+use Crustum\Ai\Streaming\Event\ToolInputStart;
 use Crustum\Ai\Streaming\Event\ToolResult;
 use Generator;
 use Throwable;
@@ -260,6 +263,23 @@ class VercelDataProtocol extends StreamProtocol
             $event instanceof ReasoningEnd => [
                 'type' => 'reasoning-end',
                 'id' => $event->reasoningId,
+            ],
+            $event instanceof ToolInputStart => [
+                'type' => 'tool-input-start',
+                'toolCallId' => $event->toolId,
+                'toolName' => $event->toolName,
+            ],
+            $event instanceof ToolInputDelta => [
+                'type' => 'tool-input-delta',
+                'toolCallId' => $event->toolId,
+                'inputTextDelta' => $event->delta,
+            ],
+            $event instanceof ToolInputError => [
+                'type' => 'tool-input-error',
+                'toolCallId' => $event->toolId,
+                'toolName' => $event->toolName,
+                'input' => $event->input,
+                'errorText' => $event->error,
             ],
             $event instanceof ToolCall => [
                 'type' => 'tool-input-available',

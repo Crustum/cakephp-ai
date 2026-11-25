@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Crustum\Ai\Gateway\Gemini\Trait;
 
 use Cake\Collection\CollectionInterface;
+use Cake\Http\UploadedFile;
 use Crustum\Ai\Files\Base64Audio;
 use Crustum\Ai\Files\Base64Document;
 use Crustum\Ai\Files\Base64Image;
@@ -24,7 +25,6 @@ use Crustum\Ai\Files\StoredDocument;
 use Crustum\Ai\Files\StoredImage;
 use Crustum\Ai\Files\StoredVideo;
 use InvalidArgumentException;
-use Laminas\Diactoros\UploadedFile;
 
 /**
  * Maps file attachments to Gemini content blocks.

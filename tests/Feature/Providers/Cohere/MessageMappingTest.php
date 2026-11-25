@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use Cake\Core\Configure;
+use Cake\Http\UploadedFile;
 use Crustum\Ai\Files\Base64Image;
 use Crustum\Ai\Files\Document;
 use Crustum\Ai\Files\RemoteImage;
@@ -9,7 +10,6 @@ use Crustum\Ai\Messages\Message;
 use Crustum\Ai\Responses\AgentResponse;
 use Crustum\Ai\Test\Fixtures\Agents\ToolUsingAgent;
 use Crustum\Ai\Test\Support\Http\AiHttpRequest;
-use Laminas\Diactoros\UploadedFile;
 
 beforeEach(function (): void {
     Configure::write('Ai.providers.cohere', [

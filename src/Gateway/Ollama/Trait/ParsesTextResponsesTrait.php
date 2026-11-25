@@ -57,16 +57,7 @@ trait ParsesTextResponsesTrait
         $text = $message['content'] ?? '';
         $rawToolCalls = $message['tool_calls'] ?? [];
 
-        $mappedToolCalls = array_map(function (array $toolCall): ToolCall {
-            $id = $toolCall['id'] ?? Text::uuid();
-
-            return new ToolCall(
-                id: $id,
-                name: $toolCall['function']['name'] ?? '',
-                arguments: $this->parseToolArguments($toolCall['function']['arguments'] ?? []),
-                resultId: $toolCall['id'] ?? null,
-            );
-        }, $rawToolCalls);
+        $mappedToolCalls = array_map($this->mapToolCall(...), $rawToolCalls);
 
         return new StepResponse(
             text: $text,
@@ -92,6 +83,24 @@ trait ParsesTextResponsesTrait
         }
 
         return json_decode($arguments ?? '{}', true) ?? [];
+    }
+
+    /**
+     * Map an Ollama tool call to a tool call.
+     *
+     * @param array<string, mixed> $toolCall Raw tool call
+     * @return \Crustum\Ai\Responses\Data\ToolCall
+     */
+    protected function mapToolCall(array $toolCall): ToolCall
+    {
+        $id = $toolCall['id'] ?? Text::uuid();
+
+        return new ToolCall(
+            id: $id,
+            name: $toolCall['function']['name'] ?? '',
+            arguments: $this->parseToolArguments($toolCall['function']['arguments'] ?? []),
+            resultId: $toolCall['id'] ?? null,
+        );
     }
 
     /**

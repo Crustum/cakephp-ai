@@ -78,9 +78,9 @@ return [
                 'timeout' => (int)env('OPENAI_TIMEOUT', 120),
                 'models' => [
                     'text' => [
-                    'default' => env('OPENAI_TEXT_MODEL', 'gpt-6.1-sol'),
+                    'default' => env('OPENAI_TEXT_MODEL', 'gpt-6.2-sol'),
                     'cheapest' => env('OPENAI_TEXT_MODEL_CHEAPEST', 'gpt-6-luna'),
-                    'smartest' => env('OPENAI_TEXT_MODEL_SMARTEST', 'gpt-6-astra'),
+                    'smartest' => env('OPENAI_TEXT_MODEL_SMARTEST', 'gpt-6.2-astra'),
                     ],
                     'image' => [
                         'default' => env('OPENAI_IMAGE_MODEL', 'gpt-image-2.5-flare'),
@@ -89,7 +89,7 @@ return [
                         'default' => env('OPENAI_AUDIO_MODEL', 'gpt-4o-mini-tts'),
                     ],
                     'transcription' => [
-                        'default' => env('OPENAI_TRANSCRIPTION_MODEL', 'gpt-4o-transcribe-diarize'),
+                        'default' => env('OPENAI_TRANSCRIPTION_MODEL', 'gpt-transcribe'),
                     ],
                     'embeddings' => [
                         'default' => env('OPENAI_EMBEDDINGS_MODEL', 'text-embedding-3-small'),
@@ -136,7 +136,7 @@ return [
                 'models' => [
                     'text' => [
                         'default' => env('BEDROCK_TEXT_MODEL', 'global.anthropic.claude-sonnet-5-5'),
-                        'cheapest' => env('BEDROCK_TEXT_MODEL_CHEAPEST', 'global.anthropic.claude-haiku-4-5-20251001-v1:0'),
+                        'cheapest' => env('BEDROCK_TEXT_MODEL_CHEAPEST', 'global.anthropic.claude-haiku-5-5'),
                         'smartest' => env('BEDROCK_TEXT_MODEL_SMARTEST', 'global.anthropic.claude-opus-5-5'),
                     ],
                     'embeddings' => [
@@ -188,7 +188,7 @@ return [
                     'text' => [
                         'default' => env('ANTHROPIC_TEXT_MODEL', 'claude-sonnet-5-5'),
                         'cheapest' => env('ANTHROPIC_TEXT_MODEL_CHEAPEST', 'claude-haiku-4-5-20251001'),
-                        'smartest' => env('ANTHROPIC_TEXT_MODEL_SMARTEST', 'claude-fable-5-1'),
+                        'smartest' => env('ANTHROPIC_TEXT_MODEL_SMARTEST', 'claude-fable-5-2'),
                     ],
                 ],
             ],
@@ -198,9 +198,9 @@ return [
                 'url' => env('GEMINI_URL', 'https://generativelanguage.googleapis.com/v1beta'),
                 'models' => [
                     'text' => [
-                        'default' => env('GEMINI_TEXT_MODEL', 'gemini-3.8-flash'),
+                        'default' => env('GEMINI_TEXT_MODEL', 'gemini-4-hydrogen'),
                         'cheapest' => env('GEMINI_TEXT_MODEL_CHEAPEST', 'gemini-3.1-flash-lite'),
-                        'smartest' => env('GEMINI_TEXT_MODEL_SMARTEST', 'gemini-3.8-flash'),
+                        'smartest' => env('GEMINI_TEXT_MODEL_SMARTEST', 'gemini-4-carbon'),
                     ],
                     'image' => [
                         'default' => env('GEMINI_IMAGE_MODEL', 'gemini-3.1-flash-image'),
@@ -214,6 +214,9 @@ return [
                     'embeddings' => [
                         'default' => env('GEMINI_EMBEDDINGS_MODEL', 'gemini-embedding-2'),
                         'dimensions' => (int)env('GEMINI_EMBEDDINGS_DIMENSIONS', 3072),
+                    ],
+                    'classification' => [
+                        'default' => env('GEMINI_CLASSIFICATION_MODEL', 'gemini-decision-1'),
                     ],
                 ],
             ],
@@ -237,7 +240,7 @@ return [
                 'key' => env('AZURE_OPENAI_API_KEY'),
                 'url' => env('AZURE_OPENAI_URL'),
                 'api_version' => env('AZURE_OPENAI_API_VERSION', '2025-04-01-preview'),
-                'deployment' => env('AZURE_OPENAI_DEPLOYMENT', 'gpt-6-sol'),
+                'deployment' => env('AZURE_OPENAI_DEPLOYMENT', 'gpt-6.2-sol'),
                 'image_deployment' => env('AZURE_OPENAI_IMAGE_DEPLOYMENT', 'gpt-image-2.5-flare'),
                 'embedding_deployment' => env('AZURE_OPENAI_EMBEDDING_DEPLOYMENT', 'text-embedding-3-small'),
                 'models' => [

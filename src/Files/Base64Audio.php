@@ -3,13 +3,13 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Files;
 
+use Cake\Http\UploadedFile;
 use Crustum\Ai\Contracts\Files\StorableFile;
 use Crustum\Ai\Contracts\Files\TranscribableAudio;
 use Crustum\Ai\Files\Trait\CanBeUploadedToProviderTrait;
 use Crustum\Ai\PendingResponses\PendingTranscriptionGeneration;
 use InvalidArgumentException;
 use JsonSerializable;
-use Laminas\Diactoros\UploadedFile;
 
 /**
  * Base64-encoded audio file.
@@ -41,7 +41,7 @@ class Base64Audio extends Audio implements JsonSerializable, StorableFile, Trans
     /**
      * Create a new instance from an uploaded file.
      *
-     * @param \Laminas\Diactoros\UploadedFile $file Uploaded file
+     * @param \Cake\Http\UploadedFile $file Uploaded file
      * @param string|null $mimeType MIME type override
      */
     public static function fromUpload(UploadedFile $file, ?string $mimeType = null): static

@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use Cake\Core\Configure;
+use Cake\Http\UploadedFile;
 use Crustum\Ai\Files\Base64Document;
 use Crustum\Ai\Files\Base64Image;
 use Crustum\Ai\Files\Document;
@@ -17,7 +18,6 @@ use Crustum\Ai\Test\Fixtures\Agents\ToolUsingAgent;
 use Crustum\Ai\Test\Support\Http\AiHttpRequest;
 use Crustum\Ai\Test\Support\IntegrationPrompts;
 use Crustum\Ai\Test\Support\Storage\LocalDisk;
-use Laminas\Diactoros\UploadedFile;
 
 beforeEach(function (): void {
     Configure::write('Ai.providers.mistral', [

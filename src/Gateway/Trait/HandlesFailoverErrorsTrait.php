@@ -8,6 +8,7 @@ use Cake\Http\Client\Exception\NetworkException;
 use Cake\Utility\Hash;
 use Closure;
 use Crustum\Ai\Exception\InsufficientCreditsException;
+use Crustum\Ai\Exception\InvalidApiKeyException;
 use Crustum\Ai\Exception\ProviderConnectionException;
 use Crustum\Ai\Exception\ProviderOverloadedException;
 use Crustum\Ai\Exception\RateLimitedException;
@@ -118,6 +119,10 @@ trait HandlesFailoverErrorsTrait
     {
         $status = $response->getStatusCode();
 
+        if ($this->isInvalidApiKey($response)) {
+            throw InvalidApiKeyException::forProvider($providerName, $status);
+        }
+
         if ($this->isInsufficientCredits($response)) {
             throw InsufficientCreditsException::forProvider($providerName, $status);
         }
@@ -147,6 +152,17 @@ trait HandlesFailoverErrorsTrait
         }
 
         throw new ClientException('HTTP request returned status code ' . $status, $status);
+    }
+
+    /**
+     * Determine if the provider rejected the request for a missing or invalid API key.
+     *
+     * @param \Crustum\Ai\Http\Contract\HttpResponseInterface $response HTTP response
+     * @return bool
+     */
+    protected function isInvalidApiKey(HttpResponseInterface $response): bool
+    {
+        return $response->getStatusCode() === 401;
     }
 
     /**

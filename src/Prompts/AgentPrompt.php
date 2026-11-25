@@ -27,7 +27,7 @@ class AgentPrompt extends Prompt
     /**
      * The prompt attachments.
      *
-     * @var \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Files\File|\Laminas\Diactoros\UploadedFile>
+     * @var \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Files\File|\Cake\Http\UploadedFile>
      */
     public readonly CollectionInterface $attachments;
 
@@ -80,7 +80,7 @@ class AgentPrompt extends Prompt
      *
      * @param \Crustum\Ai\Contracts\Agent $agent The agent instance
      * @param string $prompt The prompt text
-     * @param \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Files\File|\Laminas\Diactoros\UploadedFile>|array<int, \Crustum\Ai\Files\File|\Laminas\Diactoros\UploadedFile> $attachments The attachments
+     * @param \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Files\File|\Cake\Http\UploadedFile>|array<int, \Crustum\Ai\Files\File|\Cake\Http\UploadedFile> $attachments The attachments
      * @param \Crustum\Ai\Contracts\Providers\TextProvider $provider The AI provider
      * @param string $model The model identifier
      * @param int|null $timeout The timeout in seconds
@@ -159,7 +159,7 @@ class AgentPrompt extends Prompt
      * Revise the prompt and return a new prompt instance.
      *
      * @param string $prompt The new prompt text
-     * @param \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Files\File|\Laminas\Diactoros\UploadedFile>|array<int, \Crustum\Ai\Files\File|\Laminas\Diactoros\UploadedFile>|null $attachments The new attachments
+     * @param \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Files\File|\Cake\Http\UploadedFile>|array<int, \Crustum\Ai\Files\File|\Cake\Http\UploadedFile>|null $attachments The new attachments
      * @return self
      */
     public function revise(string $prompt, CollectionInterface|array|null $attachments = null): self
@@ -253,7 +253,7 @@ class AgentPrompt extends Prompt
     /**
      * Add new attachment to the prompt, returning a new prompt instance.
      *
-     * @param \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Files\File|\Laminas\Diactoros\UploadedFile>|array<int, \Crustum\Ai\Files\File|\Laminas\Diactoros\UploadedFile> $attachments The attachments
+     * @param \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Files\File|\Cake\Http\UploadedFile>|array<int, \Crustum\Ai\Files\File|\Cake\Http\UploadedFile> $attachments The attachments
      * @return self
      */
     public function withAttachments(CollectionInterface|array $attachments): self

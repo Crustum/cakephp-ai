@@ -519,6 +519,12 @@ class AgentUserInteraction
         }
 
         $call = $calls[$id] ?? null;
+        $resultId = is_string($message['id'] ?? null) && Value::filled($message['id']) ? $message['id'] : null;
+
+        // The stream sends the provider call id as the tool message id, so keep it on the settled call.
+        if ($call !== null) {
+            $call->resultId ??= $resultId;
+        }
 
         $content = $message['content'] ?? null;
         $error = $message['error'] ?? null;
@@ -528,7 +534,7 @@ class AgentUserInteraction
             name: $call instanceof ToolCall ? $call->name : '',
             arguments: $call instanceof ToolCall ? $call->arguments : [],
             result: Value::filled($error) ? $error : $content,
-            resultId: is_string($message['id'] ?? null) ? $message['id'] : null,
+            resultId: $resultId,
         );
     }
 

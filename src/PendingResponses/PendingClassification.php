@@ -43,7 +43,7 @@ class PendingClassification
      * Create a new pending classification instance.
      *
      * @param array<string, mixed>|string $state The state to classify
-     * @param array<int|string, \Crustum\Ai\Files\File|\Laminas\Diactoros\UploadedFile> $attachments Attachments to classify alongside the state
+     * @param array<int|string, \Crustum\Ai\Files\File|\Cake\Http\UploadedFile> $attachments Attachments to classify alongside the state
      * @throws \InvalidArgumentException if the state is blank.
      */
     public function __construct(

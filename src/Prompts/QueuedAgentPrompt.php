@@ -31,7 +31,7 @@ class QueuedAgentPrompt
      *
      * @param \Crustum\Ai\Contracts\Agent $agent The agent instance
      * @param \Crustum\Ai\Approvals\Decisions|string $prompt The prompt text or approval decisions
-     * @param \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Files\File|\Laminas\Diactoros\UploadedFile>|array<int, \Crustum\Ai\Files\File|\Laminas\Diactoros\UploadedFile> $attachments The attachments
+     * @param \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Files\File|\Cake\Http\UploadedFile>|array<int, \Crustum\Ai\Files\File|\Cake\Http\UploadedFile> $attachments The attachments
      * @param \Crustum\Ai\Enums\Lab|\Crustum\Ai\Contracts\Providers\Provider|array|string|null $provider The provider to use
      * @param string|null $model The model to use
      */

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use Cake\Collection\Collection;
 use Cake\Event\EventManager;
+use Cake\Http\UploadedFile;
 use Crustum\Ai\Contracts\Tool;
 use Crustum\Ai\Files\Base64Document;
 use Crustum\Ai\Files\Base64Image;
@@ -24,7 +25,6 @@ use Crustum\Ai\Test\Fixtures\Agents\ProviderOptionsAgent;
 use Crustum\Ai\Test\Fixtures\Tools\NamedTool;
 use Crustum\Ai\Tools\Request;
 use Crustum\JsonSchema\Contracts\JsonSchema;
-use Laminas\Diactoros\UploadedFile;
 
 function textGateway(): object
 {

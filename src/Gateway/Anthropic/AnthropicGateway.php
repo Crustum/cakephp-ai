@@ -94,6 +94,8 @@ class AnthropicGateway implements Gateway, StepTextGateway
             $options,
         );
 
+        $body = $this->withContainer($body, $stepContext);
+
         $response = $this->withErrorHandling(
             $provider->name(),
             fn(): HttpResponseInterface => $this->client($provider, $timeout)->post('messages', $body),
@@ -142,6 +144,8 @@ class AnthropicGateway implements Gateway, StepTextGateway
             $schema,
             $options,
         );
+
+        $body = $this->withEagerInputStreaming($this->withContainer($body, $stepContext));
 
         $body['stream'] = true;
 

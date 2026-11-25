@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Gateway\OpenAiCompatible\Trait;
 
+use Crustum\Ai\Attributes\Strict;
 use Crustum\Ai\Contracts\Providers\Provider;
 use Crustum\Ai\Contracts\Tool;
 use Crustum\Ai\Providers\Tools\ProviderTool;
@@ -63,13 +64,15 @@ trait MapsChatCompletionToolsTrait
      */
     protected function mapTool(Tool $tool): array
     {
+        $strict = Strict::isAppliedTo($tool) && $this->supportsStrictTools();
+
         $schema = $tool->schema(new JsonSchemaTypeFactory());
 
         $schemaArray = Value::filled($schema)
             ? new ObjectSchema($schema)->toSchema()
             : [];
 
-        return [
+        $definition = [
             'type' => 'function',
             'function' => [
                 'name' => ToolNameResolver::resolve($tool),
@@ -82,6 +85,22 @@ trait MapsChatCompletionToolsTrait
                 ],
             ],
         ];
+
+        if ($strict) {
+            $definition['function']['strict'] = true;
+        }
+
+        return $definition;
+    }
+
+    /**
+     * Determine if the provider honors the "strict" flag on function definitions.
+     *
+     * @return bool
+     */
+    protected function supportsStrictTools(): bool
+    {
+        return false;
     }
 
     /**

@@ -5,6 +5,7 @@ namespace Crustum\Ai\Gateway\Anthropic\Trait;
 
 use Cake\Utility\Text;
 use Crustum\Ai\Contracts\Providers\Provider;
+use Crustum\Ai\Gateway\Trait\StreamsToolInputTrait;
 use Crustum\Ai\Messages\AssistantMessage;
 use Crustum\Ai\Responses\Data\TextUsage;
 use Crustum\Ai\Responses\Data\ToolCall;
@@ -28,6 +29,8 @@ use Generator;
  */
 trait HandlesTextStreamingTrait
 {
+    use StreamsToolInputTrait;
+
     /**
      * Get the content of the paused steps the turn being continued is made of.
      *
@@ -76,6 +79,7 @@ trait HandlesTextStreamingTrait
         $currentToolIndex = -1;
         $currentServerToolInput = '';
         $pendingToolCalls = [];
+        $incompleteToolCalls = [];
         $responseContent = [];
         $afterTool = false;
         $lastTextDelta = '';
@@ -95,6 +99,8 @@ trait HandlesTextStreamingTrait
         $messageUsage = [];
         $usage = null;
         $stopReason = '';
+        $container = null;
+        $citedUrls = [];
 
         $emitTextStart = function () use (&$textStartEmitted, $messageId, $invocationId): ?StreamEvent {
             if ($textStartEmitted) {
@@ -121,6 +127,21 @@ trait HandlesTextStreamingTrait
             return new ReasoningStart(
                 $this->generateEventId(),
                 $reasoningId,
+                time(),
+            )->withInvocationId($invocationId);
+        };
+
+        $emitCitation = function (UrlCitation $citation) use (&$citedUrls, $messageId, $invocationId): ?StreamEvent {
+            if (in_array($citation->url, $citedUrls, true)) {
+                return null;
+            }
+
+            $citedUrls[] = $citation->url;
+
+            return new CitationEvent(
+                $this->generateEventId(),
+                $messageId,
+                $citation,
                 time(),
             )->withInvocationId($invocationId);
         };
@@ -189,6 +210,8 @@ trait HandlesTextStreamingTrait
                         'name' => $data['content_block']['name'] ?? '',
                         'arguments' => '',
                     ];
+
+                    yield from $this->toolInputStart($invocationId, $pendingToolCalls[$currentToolIndex]['id'], $pendingToolCalls[$currentToolIndex]['name']);
                 } elseif ($blockType === 'server_tool_use') {
                     $currentServerToolInput = '';
 
@@ -205,12 +228,11 @@ trait HandlesTextStreamingTrait
                     $fetchResult = $data['content_block']['content'] ?? [];
 
                     if ($blockType === 'web_fetch_tool_result' && ($fetchResult['type'] ?? '') === 'web_fetch_result' && filled($fetchResult['url'] ?? null)) {
-                        yield new CitationEvent(
-                            $this->generateEventId(),
-                            $messageId,
-                            new UrlCitation($fetchResult['url'], $fetchResult['content']['title'] ?? null),
-                            time(),
-                        )->withInvocationId($invocationId);
+                        $event = $emitCitation(new UrlCitation($fetchResult['url'], $fetchResult['content']['title'] ?? null));
+
+                        if ($event instanceof StreamEvent) {
+                            yield $event;
+                        }
                     }
 
                     yield new ProviderToolEvent(
@@ -282,18 +304,19 @@ trait HandlesTextStreamingTrait
                     $citationData = $data['delta']['citation'] ?? null;
 
                     if ($citationData && ($citationData['type'] ?? '') === 'web_search_result_location') {
-                        yield new CitationEvent(
-                            $this->generateEventId(),
-                            $messageId,
-                            new UrlCitation($citationData['url'] ?? '', $citationData['title'] ?? null),
-                            time(),
-                        )->withInvocationId($invocationId);
+                        $event = $emitCitation(new UrlCitation($citationData['url'] ?? '', $citationData['title'] ?? null));
+
+                        if ($event instanceof StreamEvent) {
+                            yield $event;
+                        }
                     }
                 } elseif ($deltaType === 'input_json_delta') {
                     $partial = (string)($data['delta']['partial_json'] ?? '');
 
                     if ($currentBlockType === 'tool_use' && isset($pendingToolCalls[$currentToolIndex])) {
                         $pendingToolCalls[$currentToolIndex]['arguments'] .= $partial;
+
+                        yield from $this->toolInputDelta($invocationId, $pendingToolCalls[$currentToolIndex]['id'], $pendingToolCalls[$currentToolIndex]['name'], $partial);
                     } elseif ($currentBlockType === 'server_tool_use') {
                         $currentServerToolInput .= $partial;
                     }
@@ -331,7 +354,7 @@ trait HandlesTextStreamingTrait
                         $responseContent[$index]['input'] = $parsedArguments;
                     }
 
-                    yield new ToolCallEvent(
+                    $toolCallEvent = new ToolCallEvent(
                         $this->generateEventId(),
                         new ToolCall(
                             $call['id'],
@@ -341,6 +364,12 @@ trait HandlesTextStreamingTrait
                         ),
                         time(),
                     )->withInvocationId($invocationId);
+
+                    if ($this->isCompleteToolInput($call['arguments'])) {
+                        yield $toolCallEvent;
+                    } else {
+                        $incompleteToolCalls[] = [$toolCallEvent, $call['arguments']];
+                    }
                 } elseif ($currentBlockType === 'server_tool_use') {
                     $index = $data['index'] ?? count($responseContent) - 1;
 
@@ -366,6 +395,7 @@ trait HandlesTextStreamingTrait
 
             if ($type === 'message_delta') {
                 $stopReason = $data['delta']['stop_reason'] ?? '';
+                $container = $data['delta']['container']['id'] ?? $container;
 
                 // TextUsage on message_delta is cumulative for the whole message...
                 $usage = $this->extractUsage(['usage' => array_merge($messageUsage, $data['usage'] ?? [])]);
@@ -380,13 +410,22 @@ trait HandlesTextStreamingTrait
             )->withInvocationId($invocationId);
         }
 
+        $finishReason = $this->extractFinishReason(['stop_reason' => $stopReason]);
+
+        foreach ($incompleteToolCalls as [$toolCallEvent, $input]) {
+            if (!$this->wasCutOff($input, $finishReason)) {
+                yield $toolCallEvent;
+            }
+        }
+
         return $this->buildStepResponse(
             content: array_values($responseContent),
             provider: $provider,
             model: $model,
             usage: $usage ?? new TextUsage(0, 0),
-            finishReason: $this->extractFinishReason(['stop_reason' => $stopReason]),
+            finishReason: $finishReason,
             structured: false,
+            container: $container,
         );
     }
 

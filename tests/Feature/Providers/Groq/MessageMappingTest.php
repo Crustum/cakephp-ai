@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use Cake\Core\Configure;
+use Crustum\Ai\AgentUserInteraction\AgentUserInteraction;
 use Crustum\Ai\Files\Base64Document;
 use Crustum\Ai\Files\Base64Image;
 use Crustum\Ai\Files\LocalImage;
@@ -80,6 +81,46 @@ test('tool result follow up maps assistant and tool result messages', function (
     expect($assistantMsg['tool_calls'][0]['function']['name'])->toBe('FixedNumberGenerator')
         ->and($toolMsg['tool_call_id'])->toBe($assistantMsg['tool_calls'][0]['id'])
         ->and($toolMsg['content'])->not->toBeEmpty();
+});
+
+test('replaying an openai-issued ag-ui tool result pairs the call and the result', function (): void {
+    aiHttpFake([
+        'api.groq.com/*' => fakeGroqResponse('Yes, that account is in the list.'),
+    ]);
+
+    $chat = AgentUserInteraction::chat([
+        'threadId' => 'thread-1',
+        'runId' => 'run-1',
+        'messages' => [
+            ['id' => 'u1', 'role' => 'user', 'content' => 'Which accounts can I see?'],
+            ['id' => 'fc_1', 'role' => 'assistant', 'toolCalls' => [
+                ['id' => 'fc_1', 'type' => 'function', 'function' => ['name' => 'list_accounts', 'arguments' => '{}']],
+            ]],
+            ['id' => 'call_1', 'role' => 'tool', 'toolCallId' => 'fc_1', 'content' => 'Carloans365'],
+            ['id' => 'u2', 'role' => 'user', 'content' => 'Is Carloans365 one of them?'],
+        ],
+    ]);
+
+    new AssistantAgent()->withMessages($chat->history())->prompt($chat, provider: 'groq');
+
+    aiAssertHttpSent(function (AiHttpRequest $request): bool {
+        $messages = json_decode($request->body(), true)['messages'] ?? [];
+        $assistant = null;
+        $tool = null;
+
+        foreach ($messages as $message) {
+            if (($message['role'] ?? null) === 'assistant' && isset($message['tool_calls'])) {
+                $assistant = $message;
+            }
+
+            if (($message['role'] ?? null) === 'tool') {
+                $tool = $message;
+            }
+        }
+
+        return ($assistant['tool_calls'][0]['id'] ?? null) === 'call_1'
+            && ($tool['tool_call_id'] ?? null) === 'call_1';
+    });
 });
 
 test('image attachment maps to image url content block', function (): void {

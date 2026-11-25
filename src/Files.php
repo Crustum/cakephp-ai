@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Crustum\Ai;
 
+use Cake\Http\UploadedFile;
 use Closure;
 use Crustum\Ai\Contracts\Files\StorableFile;
 use Crustum\Ai\Files\Base64Document;
@@ -11,7 +12,6 @@ use Crustum\Ai\Files\LocalDocument;
 use Crustum\Ai\Gateway\FakeFileGateway;
 use Crustum\Ai\Responses\FileResponse;
 use Crustum\Ai\Responses\StoredFileResponse;
-use Laminas\Diactoros\UploadedFile;
 
 /**
  * Files Facade
@@ -35,7 +35,7 @@ class Files
     /**
      * Store the given file
      *
-     * @param \Crustum\Ai\Contracts\Files\StorableFile|\Laminas\Diactoros\UploadedFile|string $file File to store
+     * @param \Crustum\Ai\Contracts\Files\StorableFile|\Cake\Http\UploadedFile|string $file File to store
      * @param string|null $mimeType MIME type
      * @param string|null $name File name
      * @param string|null $provider Provider name

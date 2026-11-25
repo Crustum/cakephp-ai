@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Crustum\Ai\Gateway\OpenRouter\Trait;
 
 use Cake\Collection\CollectionInterface;
+use Cake\Http\UploadedFile;
 use Crustum\Ai\Contracts\Files\StorableFile;
 use Crustum\Ai\Files\Audio;
 use Crustum\Ai\Files\Base64Audio;
@@ -20,7 +21,6 @@ use Crustum\Ai\Files\StoredDocument;
 use Crustum\Ai\Files\StoredImage;
 use Crustum\Ai\Gateway\Trait\ResolvesDocumentFilenamesTrait;
 use InvalidArgumentException;
-use Laminas\Diactoros\UploadedFile;
 
 /**
  * Maps file attachments to OpenRouter chat completion content parts.
@@ -155,7 +155,7 @@ trait MapsAttachmentsTrait
     /**
      * Determine if the given uploaded file is an image.
      *
-     * @param \Laminas\Diactoros\UploadedFile $attachment Uploaded file
+     * @param \Cake\Http\UploadedFile $attachment Uploaded file
      * @return bool
      */
     protected function isImage(UploadedFile $attachment): bool
@@ -171,7 +171,7 @@ trait MapsAttachmentsTrait
     /**
      * Determine if the given uploaded file is an audio file.
      *
-     * @param \Laminas\Diactoros\UploadedFile $attachment Uploaded file
+     * @param \Cake\Http\UploadedFile $attachment Uploaded file
      * @return bool
      */
     protected function isAudio(UploadedFile $attachment): bool

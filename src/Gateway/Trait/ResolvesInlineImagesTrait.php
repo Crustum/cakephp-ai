@@ -3,13 +3,13 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Gateway\Trait;
 
+use Cake\Http\UploadedFile;
 use Crustum\Ai\Contracts\Files\StorableFile;
 use Crustum\Ai\Files\Base64Image;
 use Crustum\Ai\Files\File;
 use Crustum\Ai\Files\Image;
 use finfo;
 use InvalidArgumentException;
-use Laminas\Diactoros\UploadedFile;
 
 /**
  * Resolves classification attachments to images with inline content.
@@ -19,7 +19,7 @@ trait ResolvesInlineImagesTrait
     /**
      * Resolve an attachment to an image with its content and MIME type.
      *
-     * @param \Crustum\Ai\Files\File|\Laminas\Diactoros\UploadedFile $attachment Attachment to resolve
+     * @param \Crustum\Ai\Files\File|\Cake\Http\UploadedFile $attachment Attachment to resolve
      * @param string $endpoint Endpoint name used in exception messages
      * @param array<string, string> $formats Accepted MIME types mapped to their display names
      * @return array{0: \Crustum\Ai\Files\Image&\Crustum\Ai\Contracts\Files\StorableFile, 1: string, 2: string}

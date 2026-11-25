@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use Cake\Core\Configure;
+use Cake\Http\UploadedFile;
 use Crustum\Ai\Classification;
 use Crustum\Ai\Classification\Boolean;
 use Crustum\Ai\Classification\Choice;
@@ -14,7 +15,6 @@ use Crustum\Ai\Responses\Data\BooleanAnswer;
 use Crustum\Ai\Responses\Data\ChoiceAnswer;
 use Crustum\Ai\Responses\Data\ScoreAnswer;
 use Crustum\Ai\Test\Support\Http\AiHttpRequest;
-use Laminas\Diactoros\UploadedFile;
 
 beforeEach(function (): void {
     Configure::write('Ai.providers.openrouter.key', 'test-key');

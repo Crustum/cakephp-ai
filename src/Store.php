@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Crustum\Ai;
 
+use Cake\Http\UploadedFile;
 use Closure;
 use Crustum\Ai\Contracts\Files\HasProviderId;
 use Crustum\Ai\Contracts\Files\StorableFile;
@@ -12,7 +13,6 @@ use Crustum\Ai\Files\LocalDocument;
 use Crustum\Ai\Files\ProviderDocument;
 use Crustum\Ai\Responses\AddedDocumentResponse;
 use Crustum\Ai\Responses\Data\StoreFileCounts;
-use Laminas\Diactoros\UploadedFile;
 
 /**
  * AI document store.
@@ -44,7 +44,7 @@ class Store
     /**
      * Add a file to the store.
      *
-     * @param \Crustum\Ai\Contracts\Files\StorableFile|\Laminas\Diactoros\UploadedFile|\Crustum\Ai\Contracts\Files\HasProviderId|string $file The file to add
+     * @param \Crustum\Ai\Contracts\Files\StorableFile|\Cake\Http\UploadedFile|\Crustum\Ai\Contracts\Files\HasProviderId|string $file The file to add
      * @param array<string, mixed> $metadata File metadata
      * @return \Crustum\Ai\Responses\AddedDocumentResponse
      */

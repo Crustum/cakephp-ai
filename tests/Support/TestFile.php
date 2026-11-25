@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Test\Support;
 
-use Laminas\Diactoros\UploadedFile;
+use Cake\Http\UploadedFile;
 use RuntimeException;
 
 /**
@@ -17,7 +17,7 @@ class TestFile
      * @param string $path Absolute file path
      * @param string|null $clientFilename Client filename
      * @param string|null $mimeType MIME type
-     * @return \Laminas\Diactoros\UploadedFile
+     * @return \Cake\Http\UploadedFile
      */
     public static function upload(
         string $path,

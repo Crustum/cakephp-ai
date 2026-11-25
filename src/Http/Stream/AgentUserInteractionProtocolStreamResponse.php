@@ -11,6 +11,8 @@ use Cake\Http\Response\AbstractStreamResponse;
  * Streams Agent User Interaction protocol events to the client using CakePHP's
  * AbstractStreamResponse which handles output buffer flushing properly via
  * CallbackStream (non-seekable body).
+ *
+ * @extends \Cake\Http\Response\AbstractStreamResponse<mixed>
  */
 class AgentUserInteractionProtocolStreamResponse extends AbstractStreamResponse
 {

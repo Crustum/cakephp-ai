@@ -17,7 +17,7 @@ class QueuedImagePrompt
     /**
      * Image attachments.
      *
-     * @var \Cake\Collection\Collection<int, \Crustum\Ai\Files\File|\Laminas\Diactoros\UploadedFile>
+     * @var \Cake\Collection\Collection<int, \Crustum\Ai\Files\File|\Cake\Http\UploadedFile>
      */
     public readonly Collection $attachments;
 
@@ -25,7 +25,7 @@ class QueuedImagePrompt
      * Constructor.
      *
      * @param string $prompt The image generation prompt
-     * @param \Cake\Collection\Collection<int, \Crustum\Ai\Files\File|\Laminas\Diactoros\UploadedFile>|array<int, \Crustum\Ai\Files\File|\Laminas\Diactoros\UploadedFile> $attachments Reference images
+     * @param \Cake\Collection\Collection<int, \Crustum\Ai\Files\File|\Cake\Http\UploadedFile>|array<int, \Crustum\Ai\Files\File|\Cake\Http\UploadedFile> $attachments Reference images
      * @param string|null $size Size/aspect ratio specification
      * @param string|null $quality Quality setting
      * @param \Crustum\Ai\Enums\Lab|array<string, string>|string|null $provider Provider specification

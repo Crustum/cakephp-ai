@@ -39,6 +39,16 @@ class Error extends StreamEvent
     }
 
     /**
+     * Get the name the event is broadcast under.
+     *
+     * @return string
+     */
+    public function broadcastAs(): string
+    {
+        return $this->type === 'stream_failed' ? $this->type : 'error';
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function toArray(): array

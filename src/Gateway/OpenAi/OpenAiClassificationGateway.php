@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Gateway\OpenAi;
 
+use Cake\Http\UploadedFile;
 use Crustum\Ai\Classification\Boolean;
 use Crustum\Ai\Classification\Choice;
 use Crustum\Ai\Classification\Score;
@@ -22,7 +23,6 @@ use Crustum\Ai\Responses\Data\ChoiceAnswer;
 use Crustum\Ai\Responses\Data\Meta;
 use Crustum\Ai\Responses\Data\ScoreAnswer;
 use Crustum\Ai\Responses\Data\TextUsage;
-use Laminas\Diactoros\UploadedFile;
 
 /**
  * OpenAI Decisions classification gateway.
@@ -45,7 +45,7 @@ class OpenAiClassificationGateway implements ClassificationGateway
      * @param array<string, \Crustum\Ai\Contracts\Question> $questions Questions to answer
      * @param int $timeout Timeout in seconds
      * @param array<string, mixed> $providerOptions Provider-specific options
-     * @param array<int|string, \Crustum\Ai\Files\File|\Laminas\Diactoros\UploadedFile> $attachments Attachments to classify alongside the state
+     * @param array<int|string, \Crustum\Ai\Files\File|\Cake\Http\UploadedFile> $attachments Attachments to classify alongside the state
      * @return \Crustum\Ai\Responses\ClassificationResponse
      */
     public function classify(
@@ -100,7 +100,7 @@ class OpenAiClassificationGateway implements ClassificationGateway
      * Map the state and attachments to the decisions input.
      *
      * @param array<string, mixed>|string $state State to classify
-     * @param array<int|string, \Crustum\Ai\Files\File|\Laminas\Diactoros\UploadedFile> $attachments Attachments to classify alongside the state
+     * @param array<int|string, \Crustum\Ai\Files\File|\Cake\Http\UploadedFile> $attachments Attachments to classify alongside the state
      * @return array<int, array<string, mixed>>|string
      */
     protected function mapInput(string|array $state, array $attachments): string|array
@@ -127,7 +127,7 @@ class OpenAiClassificationGateway implements ClassificationGateway
     /**
      * Map an image to an input image part, which the decisions endpoint only accepts as an inline data URL.
      *
-     * @param \Crustum\Ai\Files\File|\Laminas\Diactoros\UploadedFile $attachment Image attachment
+     * @param \Crustum\Ai\Files\File|\Cake\Http\UploadedFile $attachment Image attachment
      * @return array<string, mixed>
      * @throws \InvalidArgumentException if the attachment is not a JPEG, PNG, GIF, or WebP image with inline content.
      */
@@ -209,7 +209,7 @@ class OpenAiClassificationGateway implements ClassificationGateway
         $instructions = $this->toText($question->instructions);
 
         foreach ($question->criteria ?? [] as $case => $description) {
-            $instructions .= "\n\n" . ucfirst($case) . ": {$description}";
+            $instructions .= "\n\n" . ucfirst($case) . ': ' . $this->toText($description);
         }
 
         return $instructions;

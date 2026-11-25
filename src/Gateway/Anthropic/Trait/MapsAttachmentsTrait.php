@@ -4,7 +4,10 @@ declare(strict_types=1);
 namespace Crustum\Ai\Gateway\Anthropic\Trait;
 
 use Cake\Collection\CollectionInterface;
+use Cake\Http\UploadedFile;
 use Closure;
+use Crustum\Ai\Contracts\HasProviderOptions;
+use Crustum\Ai\Enums\Lab;
 use Crustum\Ai\Files\Base64Document;
 use Crustum\Ai\Files\Base64Image;
 use Crustum\Ai\Files\File;
@@ -18,7 +21,6 @@ use Crustum\Ai\Files\StoredDocument;
 use Crustum\Ai\Files\StoredImage;
 use Crustum\Ai\Utility\Value;
 use InvalidArgumentException;
-use Laminas\Diactoros\UploadedFile;
 
 /**
  * Maps file attachments to Anthropic content blocks.
@@ -131,7 +133,9 @@ trait MapsAttachmentsTrait
                 $mapped['title'] = $attachment->name();
             }
 
-            return $mapped;
+            return $attachment instanceof HasProviderOptions
+                ? array_merge($attachment->providerOptions(Lab::Anthropic), $mapped)
+                : $mapped;
         })->toList();
     }
 
@@ -217,7 +221,7 @@ trait MapsAttachmentsTrait
     /**
      * Determine if the given uploaded file is an image.
      *
-     * @param \Laminas\Diactoros\UploadedFile $attachment Uploaded file
+     * @param \Cake\Http\UploadedFile $attachment Uploaded file
      * @return bool
      */
     protected function isImage(UploadedFile $attachment): bool

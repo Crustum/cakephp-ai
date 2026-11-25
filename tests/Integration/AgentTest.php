@@ -1,11 +1,13 @@
 <?php
 declare(strict_types=1);
 
+use Cake\Core\Configure;
 use Cake\Validation\Validation;
 use Crustum\Ai\Contracts\Agent;
 use Crustum\Ai\Contracts\Conversational;
 use Crustum\Ai\Contracts\HasProviderOptions;
 use Crustum\Ai\Contracts\HasTools;
+use Crustum\Ai\Contracts\Tool;
 use Crustum\Ai\Enums\Lab;
 use Crustum\Ai\Event\AgentPrompted;
 use Crustum\Ai\Event\AgentStreamed;
@@ -21,9 +23,15 @@ use Crustum\Ai\PendingStep;
 use Crustum\Ai\Responses\StreamedAgentResponse;
 use Crustum\Ai\Skills\Skill;
 use Crustum\Ai\Streaming\Event\TextDelta;
+use Crustum\Ai\Streaming\Event\ToolCall as ToolCallEvent;
+use Crustum\Ai\Streaming\Event\ToolInputDelta;
+use Crustum\Ai\Streaming\Event\ToolInputError;
+use Crustum\Ai\Streaming\Event\ToolInputStart;
+use Crustum\Ai\Streaming\Event\ToolResult as ToolResultEvent;
 use Crustum\Ai\Support\ToolChoice;
 use Crustum\Ai\Test\Fixtures\Agents\AssistantAgent;
 use Crustum\Ai\Test\Fixtures\Agents\ConversationalAgent;
+use Crustum\Ai\Test\Fixtures\Agents\MultiStepToolAgent;
 use Crustum\Ai\Test\Fixtures\Agents\StructuredAgent;
 use Crustum\Ai\Test\Fixtures\Agents\ToolUsingAgent;
 use Crustum\Ai\Test\Fixtures\Tools\FixedNumberGenerator;
@@ -32,6 +40,7 @@ use Crustum\Ai\Test\Support\IntegrationPrompts;
 use Crustum\Ai\Test\Support\Skips\ApiKey;
 use Crustum\Ai\Test\Support\Storage\LocalDisk;
 use Crustum\Ai\Tools\LoadSkill;
+use Crustum\Ai\Tools\Request;
 use Crustum\Ai\Trait\PromptableTrait;
 use Crustum\JsonSchema\Contracts\JsonSchema;
 
@@ -129,6 +138,70 @@ test('agents can stream a response', function (string $provider, string $apiKey,
     unset($_SERVER['__testing.response']);
     unset($_SERVER['__testing.invoked']);
 })->with('agent-providers');
+
+test('agents stream tool input as it arrives', function (string $provider, string $apiKey, string $model): void {
+    ApiKey::required($apiKey);
+
+    $tool = new class implements Tool
+    {
+        public function name(): string
+        {
+            return 'SaveNote';
+        }
+
+        public function description(): string
+        {
+            return 'Save a note for the user.';
+        }
+
+        public function handle(Request $request): string
+        {
+            return 'Saved.';
+        }
+
+        public function schema(JsonSchema $schema): array
+        {
+            return ['content' => $schema->string()->required()];
+        }
+    };
+
+    $events = [];
+
+    foreach (
+        agent(tools: [$tool])->stream(
+            'Save a note with a three sentence summary of what CakePHP is. Then reply "Done".',
+            provider: $provider,
+            model: $model,
+        ) as $event
+    ) {
+        $events[] = $event;
+    }
+
+    $events = collection($events);
+
+    $call = $events->filter(fn($event): bool => $event instanceof ToolCallEvent)->first()->toolCall;
+
+    $inputEvents = $events->filter(fn($event): bool => ($event instanceof ToolInputStart || $event instanceof ToolInputDelta) && $event->toolId === $call->id)->values();
+
+    $inputText = $inputEvents->filter(fn($event): bool => $event instanceof ToolInputDelta)->map(fn(ToolInputDelta $event): string => $event->delta)->toList();
+
+    $list = $events->toList();
+
+    expect($inputEvents->first())->toBeInstanceOf(ToolInputStart::class)
+        ->and(json_decode(implode('', $inputText), true))->toBe($call->arguments)
+        ->and(array_search($inputEvents->first(), $list, true))->toBeLessThan(array_search($events->filter(fn($event): bool => $event instanceof ToolCallEvent)->first(), $list, true))
+        ->and($events->filter(fn($event): bool => $event instanceof ToolInputError))->toBeEmpty();
+})->with([
+    'anthropic' => ['anthropic', 'ANTHROPIC_API_KEY', 'claude-haiku-4-5-20251001'],
+    'cohere' => ['cohere', 'COHERE_API_KEY', 'command-a-03-2025'],
+    'deepseek' => ['deepseek', 'DEEPSEEK_API_KEY', 'deepseek-v4-pro'],
+    'gemini' => ['gemini', 'GEMINI_API_KEY', 'gemini-3.8-flash'],
+    'groq' => ['groq', 'GROQ_API_KEY', 'openai/gpt-oss-20b'],
+    'mistral' => ['mistral', 'MISTRAL_API_KEY', 'mistral-small-latest'],
+    'openai' => ['openai', 'OPENAI_API_KEY', 'gpt-6-luna'],
+    'openrouter' => ['openrouter', 'OPENROUTER_API_KEY', 'anthropic/claude-haiku-4.5'],
+    'xai' => ['xai', 'XAI_API_KEY', 'grok-4.20-non-reasoning'],
+]);
 
 test('agents can queue a response', function (string $provider, string $apiKey, string $model): void {
     ApiKey::required($apiKey);
@@ -248,6 +321,55 @@ test('agents can use tools', function (string $provider, string $apiKey, string 
 
     expect($response['number'])->toBe(72019);
 })->with('agent-providers');
+
+test('openai-compatible streams parallel tool calls sent without an index and finished with stop', function (): void {
+    ApiKey::required('GEMINI_API_KEY');
+
+    Configure::write('Ai.providers.openai-compatible', array_merge(
+        (array)Configure::read('Ai.providers.openai-compatible'),
+        [
+            'url' => 'https://generativelanguage.googleapis.com/v1beta/openai',
+            'key' => env('GEMINI_API_KEY'),
+        ],
+    ));
+
+    $response = new MultiStepToolAgent()->stream(
+        'Generate two numbers by calling the tool twice in parallel, then reply with both numbers.',
+        provider: 'openai-compatible',
+        model: 'gemini-3-flash-preview',
+    );
+
+    $events = [];
+
+    foreach ($response as $event) {
+        $events[] = $event;
+    }
+
+    expect(collect($events)->whereInstanceOf(ToolCallEvent::class))->toHaveCount(2)
+        ->and(collect($events)->whereInstanceOf(ToolResultEvent::class))->toHaveCount(2)
+        ->and($response->text)->toContain('72019');
+});
+
+test('openai-compatible prompts with a tool call finished with stop', function (): void {
+    ApiKey::required('GEMINI_API_KEY');
+
+    Configure::write('Ai.providers.openai-compatible', array_merge(
+        (array)Configure::read('Ai.providers.openai-compatible'),
+        [
+            'url' => 'https://generativelanguage.googleapis.com/v1beta/openai',
+            'key' => env('GEMINI_API_KEY'),
+        ],
+    ));
+
+    $response = new MultiStepToolAgent()->prompt(
+        'Generate a number by calling the tool, then reply with the number.',
+        provider: 'openai-compatible',
+        model: 'gemini-3-flash-preview',
+    );
+
+    expect($response->toolResults)->toHaveCount(1)
+        ->and($response->text)->toContain('72019');
+});
 
 test('agent middleware can steer each generation step', function (string $provider, string $apiKey, string $model): void {
     ApiKey::required($apiKey);

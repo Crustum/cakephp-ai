@@ -33,7 +33,7 @@ use Crustum\Ai\Responses\Data\Step;
 use Crustum\Ai\Responses\Data\TextUsage;
 use Crustum\Ai\Responses\Data\ToolCall;
 use Crustum\Ai\Responses\Data\ToolResult;
-use Crustum\Ai\Responses\StreamedAgentResponse;
+use Crustum\Ai\Responses\StructuredAgentResponse;
 use Crustum\Ai\Streaming\Event\TextDelta;
 use Crustum\Ai\Utility\Uuid;
 use Crustum\Ai\Utility\Value;
@@ -184,7 +184,7 @@ class DatabaseConversationStore implements ConversationStore, PaginatesConversat
             'participant_id' => $participantId === null ? null : (string)$participantId,
             'agent' => $prompt->agent::class,
             'role' => 'assistant',
-            'content' => $response->text,
+            'content' => $this->contentFor($response, $steps),
             'attachments' => [],
             'steps' => $steps->toList(),
             'usage_data' => $response->usage->toArray(),
@@ -292,12 +292,7 @@ class DatabaseConversationStore implements ConversationStore, PaginatesConversat
             $steps = $this->withoutReplayBlocks($steps);
         }
 
-        /** @var list<string> $texts */
-        $texts = $steps->map(fn(array $step): string => $step['content'] ?? '')->toList();
-
-        $content = $response instanceof StreamedAgentResponse
-            ? TextDelta::join($texts)
-            : $response->text;
+        $content = $this->contentFor($response, $steps);
 
         if (Value::blank($content)) {
             $content = $paused->content;
@@ -321,6 +316,42 @@ class DatabaseConversationStore implements ConversationStore, PaginatesConversat
         $this->touchConversation($conversationId, $now);
 
         return $paused->id;
+    }
+
+    /**
+     * Join the text of the turn's steps the way TextDelta::combine() joins a stream.
+     *
+     * @param \Crustum\Ai\Responses\AgentResponse $response Agent response
+     * @param \Cake\Collection\CollectionInterface<int, array<string, mixed>> $steps Stored steps
+     * @return string
+     */
+    protected function contentFor(AgentResponse $response, CollectionInterface $steps): string
+    {
+        if ($response instanceof StructuredAgentResponse) {
+            return $response->text;
+        }
+
+        $chunks = [];
+        $current = [];
+        $previousHadTools = false;
+
+        foreach ($steps as $step) {
+            if ($current !== [] && $previousHadTools) {
+                $chunks[] = $current;
+                $current = [];
+                $previousHadTools = false;
+            }
+
+            $current[] = $step['content'] ?? '';
+
+            $previousHadTools = ($step['tool_calls'] ?? []) !== [];
+        }
+
+        if ($current !== []) {
+            $chunks[] = $current;
+        }
+
+        return TextDelta::join(array_map(fn(array $chunk): string => implode('', $chunk), $chunks));
     }
 
     /**

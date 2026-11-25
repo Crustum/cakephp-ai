@@ -3,12 +3,12 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Files;
 
+use Cake\Http\UploadedFile;
 use Crustum\Ai\Contracts\Files\StorableFile;
 use Crustum\Ai\Files\Trait\CanBeUploadedToProviderTrait;
 use Crustum\Ai\Files\Trait\HasLocalContentTrait;
 use InvalidArgumentException;
 use JsonSerializable;
-use Laminas\Diactoros\UploadedFile;
 
 /**
  * Local document file.
@@ -39,7 +39,7 @@ class LocalDocument extends Document implements JsonSerializable, StorableFile
     /**
      * Create a document from an uploaded file, holding the upload so its temporary file is not discarded.
      *
-     * @param \Laminas\Diactoros\UploadedFile $file Uploaded file
+     * @param \Cake\Http\UploadedFile $file Uploaded file
      * @throws \InvalidArgumentException if the upload has no temporary path
      */
     public static function fromUploadedFile(UploadedFile $file): self

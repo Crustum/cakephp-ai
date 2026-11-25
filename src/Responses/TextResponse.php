@@ -6,10 +6,12 @@ namespace Crustum\Ai\Responses;
 use Cake\Collection\Collection;
 use Cake\Collection\CollectionInterface;
 use Crustum\Ai\Messages\AssistantMessage;
+use Crustum\Ai\Messages\Message;
 use Crustum\Ai\Messages\ToolResultMessage;
 use Crustum\Ai\Responses\Data\Meta;
 use Crustum\Ai\Responses\Data\TextUsage;
 use Crustum\Ai\Responses\Trait\HasRawResponseTrait;
+use LogicException;
 use Stringable;
 
 /**
@@ -89,7 +91,7 @@ class TextResponse implements Stringable
         /** @var \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\ToolCall> $toolCalls */
         $toolCalls = $this->messages
             ->filter(fn($message): bool => $message instanceof AssistantMessage)
-            ->map(fn($message) => $message->toolCalls)
+            ->map(fn(Message $message) => $message instanceof AssistantMessage ? $message->toolCalls : throw new LogicException('Unreachable message type.'))
             ->reduce(
                 fn(Collection $carry, CollectionInterface $item): CollectionInterface => $carry->append($item->toList()),
                 collection([]),
@@ -98,7 +100,7 @@ class TextResponse implements Stringable
         /** @var \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\ToolResult> $toolResults */
         $toolResults = $this->messages
             ->filter(fn($message): bool => $message instanceof ToolResultMessage)
-            ->map(fn($message) => $message->toolResults)
+            ->map(fn(Message $message) => $message instanceof ToolResultMessage ? $message->toolResults : throw new LogicException('Unreachable message type.'))
             ->reduce(
                 fn(Collection $carry, CollectionInterface $item): CollectionInterface => $carry->append($item->toList()),
                 collection([]),

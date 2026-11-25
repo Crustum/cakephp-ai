@@ -5,6 +5,7 @@ namespace Crustum\Ai\Streaming\Event;
 
 use Cake\Collection\Collection;
 use Crustum\Ai\Trait\JoinsReasoningTrait;
+use LogicException;
 
 /**
  * Reasoning delta event.
@@ -46,8 +47,8 @@ class ReasoningDelta extends StreamEvent
         /** @var \Cake\Collection\CollectionInterface<int, string> $texts */
         $texts = $events
             ->filter(fn($event): bool => $event instanceof self)
-            ->groupBy(fn(self $event): string => $event->reasoningId)
-            ->map(fn(array $deltas): string => implode('', collection($deltas)->map(fn(self $event): string => $event->delta)->toList()));
+            ->groupBy(fn(StreamEvent $event): string => $event instanceof self ? $event->reasoningId : throw new LogicException('Unreachable event type.'))
+            ->map(fn(array $deltas): string => implode('', collection($deltas)->map(fn(StreamEvent $event): string => $event instanceof self ? $event->delta : throw new LogicException('Unreachable event type.'))->toList()));
 
         return static::joinReasoning($texts->toList());
     }

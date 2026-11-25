@@ -256,7 +256,7 @@ class OpenAiProvider extends Provider implements AudioProvider, ClassificationPr
      */
     public function defaultTextModel(): string
     {
-        return $this->config['models']['text']['default'] ?? 'gpt-6.1-sol';
+        return $this->config['models']['text']['default'] ?? 'gpt-6.2-sol';
     }
 
     /**
@@ -276,7 +276,7 @@ class OpenAiProvider extends Provider implements AudioProvider, ClassificationPr
      */
     public function smartestTextModel(): string
     {
-        return $this->config['models']['text']['smartest'] ?? 'gpt-6-astra';
+        return $this->config['models']['text']['smartest'] ?? 'gpt-6.2-astra';
     }
 
     /**
@@ -326,7 +326,7 @@ class OpenAiProvider extends Provider implements AudioProvider, ClassificationPr
      */
     public function defaultTranscriptionModel(): string
     {
-        return $this->config['models']['transcription']['default'] ?? 'gpt-4o-transcribe-diarize';
+        return $this->config['models']['transcription']['default'] ?? 'gpt-transcribe';
     }
 
     /**

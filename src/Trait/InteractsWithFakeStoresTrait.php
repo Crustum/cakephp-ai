@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Crustum\Ai\Trait;
 
 use Cake\Collection\CollectionInterface;
+use Cake\Http\UploadedFile;
 use Closure;
 use Crustum\Ai\Contracts\Files\HasProviderId;
 use Crustum\Ai\Contracts\Files\StorableFile;
@@ -11,7 +12,6 @@ use Crustum\Ai\Files;
 use Crustum\Ai\Gateway\FakeStoreGateway;
 use Crustum\Ai\Stores;
 use DateInterval;
-use Laminas\Diactoros\UploadedFile;
 use PHPUnit\Framework\Assert as PHPUnit;
 
 /**
@@ -108,7 +108,7 @@ trait InteractsWithFakeStoresTrait
      *
      * @param string $storeId Store ID
      * @param string $fileId File ID
-     * @param \Crustum\Ai\Contracts\Files\StorableFile|\Laminas\Diactoros\UploadedFile|\Crustum\Ai\Contracts\Files\HasProviderId|string $file The file
+     * @param \Crustum\Ai\Contracts\Files\StorableFile|\Cake\Http\UploadedFile|\Crustum\Ai\Contracts\Files\HasProviderId|string $file The file
      * @return $this
      */
     public function recordFileAddition(
@@ -369,7 +369,7 @@ trait InteractsWithFakeStoresTrait
     /**
      * Determine if the given file matches the expected file ID.
      *
-     * @param \Crustum\Ai\Contracts\Files\StorableFile|\Laminas\Diactoros\UploadedFile|\Crustum\Ai\Contracts\Files\HasProviderId|string $file The file
+     * @param \Crustum\Ai\Contracts\Files\StorableFile|\Cake\Http\UploadedFile|\Crustum\Ai\Contracts\Files\HasProviderId|string $file The file
      * @param string|null $expectedFileId Expected file ID
      * @return bool
      */

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Crustum\Ai\Gateway\OpenAi;
 
 use Cake\Event\EventManagerInterface;
+use Cake\Http\UploadedFile;
 use Cake\Utility\Hash;
 use Crustum\Ai\Contracts\Files\StorableFile;
 use Crustum\Ai\Contracts\Files\TranscribableAudio;
@@ -37,7 +38,6 @@ use Crustum\Ai\Responses\ImageResponse;
 use Crustum\Ai\Responses\TranscriptionResponse;
 use Crustum\Ai\Utility\Value;
 use InvalidArgumentException;
-use Laminas\Diactoros\UploadedFile;
 use LogicException;
 
 /**
@@ -140,7 +140,7 @@ class OpenAiGateway implements Gateway, StepTextGateway
             'prompt' => $prompt,
             ...$provider->defaultImageOptions($size, $quality),
             ...(str_starts_with($model, 'gpt-image')
-                ? ['moderation' => 'low']
+                ? ['moderation' => $providerOptions['moderation'] ?? 'low']
                 : ['response_format' => 'b64_json']),
         ]);
     }
@@ -151,7 +151,7 @@ class OpenAiGateway implements Gateway, StepTextGateway
      * @param \Crustum\Ai\Contracts\Providers\ImageProvider $provider Image provider
      * @param string $model Model name
      * @param string $prompt Image prompt
-     * @param array<int, \Crustum\Ai\Files\Image|\Laminas\Diactoros\UploadedFile> $attachments Image attachments
+     * @param array<int, \Crustum\Ai\Files\Image|\Cake\Http\UploadedFile> $attachments Image attachments
      * @param string|null $size Image size
      * @param string|null $quality Image quality
      * @param int|null $timeout Timeout in seconds
@@ -190,7 +190,7 @@ class OpenAiGateway implements Gateway, StepTextGateway
             'prompt' => $prompt,
             ...$provider->defaultImageOptions($size, $quality),
             ...($isGptImage
-                ? ['moderation' => 'low']
+                ? ['moderation' => $providerOptions['moderation'] ?? 'low']
                 : ['response_format' => 'b64_json']),
         ])));
     }
@@ -219,7 +219,7 @@ class OpenAiGateway implements Gateway, StepTextGateway
         $voice = match ($voice) {
             'default-male' => 'ash',
             'default-female' => 'alloy',
-            default => $voice,
+            default => str_starts_with($voice, 'voice_') ? ['id' => $voice] : $voice,
         };
 
         $response = $this->withErrorHandling(
@@ -252,7 +252,7 @@ class OpenAiGateway implements Gateway, StepTextGateway
      * @param int $timeout Timeout in seconds
      * @param array<string, mixed> $providerOptions Provider-specific options
      * @return \Crustum\Ai\Responses\TranscriptionResponse
-     * @throws \LogicException
+     * @throws \LogicException if the model does not support the requested diarization options.
      */
     public function generateTranscription(
         TranscriptionProvider $provider,
@@ -263,6 +263,12 @@ class OpenAiGateway implements Gateway, StepTextGateway
         int $timeout = 30,
         array $providerOptions = [],
     ): TranscriptionResponse {
+        $usesLanguages = str_starts_with($model, 'gpt-transcribe');
+
+        if ($usesLanguages && $diarize) {
+            throw new LogicException('OpenAI model [' . $model . '] does not support diarization.');
+        }
+
         if ($diarize && Value::filled($providerOptions['prompt'] ?? null)) {
             throw new LogicException('OpenAI does not support the `prompt` option for diarized transcriptions.');
         }
@@ -271,15 +277,27 @@ class OpenAiGateway implements Gateway, StepTextGateway
             $model = str_replace('-diarize', '', $model);
         }
 
+        $client = $this->client($provider, $timeout)
+            ->attach('file', $audio->content(), $this->audioFilename($audio), array_filter(['Content-Type' => $audio->mimeType()]));
+
+        if ($usesLanguages) {
+            $languages = $language ?? $providerOptions['languages'] ?? $providerOptions['language'] ?? [];
+            $languages = is_array($languages) ? array_values($languages) : [$languages];
+
+            unset($providerOptions['language'], $providerOptions['languages']);
+
+            foreach ($languages as $value) {
+                $client = $client->attach('languages[]', (string)$value);
+            }
+        }
+
         $response = $this->withErrorHandling(
             $provider->name(),
-            fn(): HttpResponseInterface => $this->client($provider, $timeout)
-                ->attach('file', $audio->content(), $this->audioFilename($audio), array_filter(['Content-Type' => $audio->mimeType()]))
-                ->post('audio/transcriptions', array_merge($providerOptions, array_filter([
-                    'model' => $model,
-                    'language' => $language,
-                    'response_format' => $diarize ? 'diarized_json' : 'json',
-                ]))),
+            fn(): HttpResponseInterface => $client->post('audio/transcriptions', array_merge($providerOptions, array_filter([
+                'model' => $model,
+                'language' => $usesLanguages ? null : $language,
+                'response_format' => $diarize ? 'diarized_json' : 'json',
+            ]))),
         );
 
         $data = $response->getJson() ?? [];

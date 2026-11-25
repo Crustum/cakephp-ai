@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Crustum\Ai\Gateway\Bedrock\Trait;
 
 use Cake\Collection\CollectionInterface;
+use Cake\Http\UploadedFile;
 use Crustum\Ai\Files\Base64Document;
 use Crustum\Ai\Files\Base64Image;
 use Crustum\Ai\Files\Document;
@@ -19,7 +20,6 @@ use Crustum\Ai\Files\S3Document;
 use Crustum\Ai\Files\StoredDocument;
 use Crustum\Ai\Files\StoredImage;
 use InvalidArgumentException;
-use Laminas\Diactoros\UploadedFile;
 
 /**
  * Maps file attachments to Bedrock Converse content blocks.

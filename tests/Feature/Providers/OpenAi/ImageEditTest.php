@@ -145,3 +145,26 @@ test('non gpt-image models send a single image field', function (): void {
     aiAssertHttpSent(fn(AiHttpRequest $request): bool => str_ends_with($request->url(), 'images/edits')
         && hasImageFile($request, 'image', 'source-bytes', 'image.png'));
 });
+
+test('gpt-image edits send moderation low by default', function (): void {
+    aiHttpFake(['*' => fakeOpenAiImageEditResponse()]);
+
+    Image::of('Make it brighter')
+        ->attachments([new Base64Image(base64_encode('source-bytes'), 'image/png')])
+        ->generate(provider: 'openai', model: 'gpt-image-1');
+
+    aiAssertHttpSent(fn(AiHttpRequest $request): bool => str_contains($request->rawBody, 'name="moderation"')
+        && str_contains($request->rawBody, "\r\n\r\nlow\r\n"));
+});
+
+test('gpt-image edits moderation can be set through provider options', function (): void {
+    aiHttpFake(['*' => fakeOpenAiImageEditResponse()]);
+
+    Image::of('Make it brighter')
+        ->attachments([new Base64Image(base64_encode('source-bytes'), 'image/png')])
+        ->withProviderOptions(['moderation' => 'auto'])
+        ->generate(provider: 'openai', model: 'gpt-image-1');
+
+    aiAssertHttpSent(fn(AiHttpRequest $request): bool => str_contains($request->rawBody, 'name="moderation"')
+        && str_contains($request->rawBody, "\r\n\r\nauto\r\n"));
+});

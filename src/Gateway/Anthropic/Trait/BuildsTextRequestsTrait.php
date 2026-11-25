@@ -8,6 +8,7 @@ use Crustum\Ai\Attributes\CacheInstructions;
 use Crustum\Ai\Attributes\CacheToolDefinitions;
 use Crustum\Ai\Contracts\Providers\Provider;
 use Crustum\Ai\Gateway\Anthropic\AnthropicSchemaSanitizer;
+use Crustum\Ai\Gateway\StepContext;
 use Crustum\Ai\Gateway\TextGenerationOptions;
 use Crustum\Ai\Support\ObjectSchema;
 use Crustum\Ai\Support\ToolChoice;
@@ -66,7 +67,7 @@ trait BuildsTextRequestsTrait
 
             if (Value::filled($mappedTools)) {
                 $body['tools'] = $mappedTools;
-                $body['tool_choice'] = ['type' => 'auto'];
+                $body['tool_choice'] = $this->resolveToolChoice(null, $tools, $providerOptions, $options?->toolChoice);
             }
         } else {
             if (Value::filled($schema)) {
@@ -94,6 +95,45 @@ trait BuildsTextRequestsTrait
     }
 
     /**
+     * Run the step in the code execution container the previous step used.
+     *
+     * @param array<string, mixed> $body Request body
+     * @param \Crustum\Ai\Gateway\StepContext $stepContext Step context
+     * @return array<string, mixed>
+     */
+    protected function withContainer(array $body, StepContext $stepContext): array
+    {
+        if (Value::blank($stepContext->continuationToken)) {
+            return $body;
+        }
+
+        if (is_array($body['container'] ?? null)) {
+            $body['container']['id'] ??= $stepContext->continuationToken;
+        } else {
+            $body['container'] ??= $stepContext->continuationToken;
+        }
+
+        return $body;
+    }
+
+    /**
+     * Stream each function tool's input as Claude writes it, rather than once each parameter is complete.
+     *
+     * @param array<string, mixed> $body Request body
+     * @return array<string, mixed>
+     */
+    protected function withEagerInputStreaming(array $body): array
+    {
+        foreach ($body['tools'] ?? [] as $index => $tool) {
+            if (!isset($tool['type'])) {
+                $body['tools'][$index]['eager_input_streaming'] = true;
+            }
+        }
+
+        return $body;
+    }
+
+    /**
      * Stamp the requested cache breakpoints onto the final request body.
      *
      * @param array<string, mixed> $body Request body
@@ -115,7 +155,9 @@ trait BuildsTextRequestsTrait
         }
 
         if (isset($body['tools']) && $options?->cacheToolDefinitions instanceof CacheToolDefinitions) {
-            $body['tools'][array_key_last($body['tools'])]['cache_control'] = $this->cacheControl($options->cacheToolDefinitions->ttl);
+            $index = array_key_last(array_filter($body['tools'], fn(array $tool): bool => ! ($tool['defer_loading'] ?? false)));
+
+            $body['tools'][$index]['cache_control'] = $this->cacheControl($options->cacheToolDefinitions->ttl);
         }
 
         if (isset($body['messages']) && $options?->cacheConversation instanceof CacheConversation) {

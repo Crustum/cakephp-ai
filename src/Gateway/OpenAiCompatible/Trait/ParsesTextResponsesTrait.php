@@ -11,6 +11,7 @@ use Crustum\Ai\Responses\Data\FinishReason;
 use Crustum\Ai\Responses\Data\Meta;
 use Crustum\Ai\Responses\Data\TextUsage;
 use Crustum\Ai\Responses\Data\ToolCall;
+use Crustum\Ai\Utility\Value;
 
 /**
  * Parses OpenAI-compatible Chat Completions text generation responses.
@@ -67,14 +68,19 @@ trait ParsesTextResponsesTrait
             $rawToolCalls,
         );
 
+        $finishReason = $this->extractFinishReason($choice);
+        $reasoningField = isset($message['reasoning_content']) ? 'reasoning_content' : 'reasoning';
+        $reasoning = (string)($message[$reasoningField] ?? '');
+
         return new StepResponse(
             text: $text,
             toolCalls: $mappedToolCalls,
-            finishReason: $this->extractFinishReason($choice),
+            finishReason: Value::filled($mappedToolCalls) && $finishReason === FinishReason::Stop ? FinishReason::ToolCalls : $finishReason,
             usage: $this->extractUsage($data),
             meta: new Meta($provider->name(), $model),
             structured: $structured ? $this->decodeStructuredOutput($text) : null,
-            reasoning: (string)($message['reasoning_content'] ?? $message['reasoning'] ?? ''),
+            replayBlocks: $reasoning === '' ? [] : [['type' => 'reasoning', $reasoningField => $reasoning]],
+            reasoning: $reasoning,
         );
     }
 

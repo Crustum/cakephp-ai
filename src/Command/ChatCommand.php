@@ -101,7 +101,7 @@ class ChatCommand extends Command
         try {
             $response = $agent->prompt($prompt);
         } catch (Throwable $throwable) {
-            $this->io->err($throwable->getMessage());
+            $this->io->error($throwable->getMessage());
 
             return static::CODE_ERROR;
         }

@@ -94,4 +94,8 @@ return Architecture::define()
     ->skipClassViolation('Crustum\\Ai\\Streaming\\Protocols\\AgentUserInteractionProtocol', 'Crustum\\Ai\\Approvals\\ApprovalMismatchException')
     ->skipClassViolation('Crustum\\Ai\\Contracts\\PaginatesConversations', 'Crustum\\Ai\\Storage\\ConversationCursor')
     ->skipClassViolation('Crustum\\Ai\\Contracts\\PaginatesConversations', 'Crustum\\Ai\\Storage\\ConversationMessagePage')
+    // Title generation runs as its own agent run from inside the conversation middleware.
+    ->skipClassViolation('Crustum\\Ai\\Middleware\\RememberConversation', 'Crustum\\Ai\\Agents\\ConversationTitleAgent')
+    // Parent-invocation linkage for the title run travels through the gateway-owned tracker.
+    ->skipClassViolation('Crustum\\Ai\\Middleware\\RememberConversation', 'Crustum\\Ai\\Gateway\\ParentInvocation')
     ;

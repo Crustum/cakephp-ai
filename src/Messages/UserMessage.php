@@ -15,7 +15,7 @@ class UserMessage extends Message
     /**
      * The message's attachments.
      *
-     * @var \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Files\File|\Laminas\Diactoros\UploadedFile>
+     * @var \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Files\File|\Cake\Http\UploadedFile>
      */
     public CollectionInterface $attachments;
 
@@ -23,7 +23,7 @@ class UserMessage extends Message
      * Create a new user message instance.
      *
      * @param string $content The message content
-     * @param \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Files\File|\Laminas\Diactoros\UploadedFile>|array<int, \Crustum\Ai\Files\File|\Laminas\Diactoros\UploadedFile> $attachments The message attachments
+     * @param \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Files\File|\Cake\Http\UploadedFile>|array<int, \Crustum\Ai\Files\File|\Cake\Http\UploadedFile> $attachments The message attachments
      */
     public function __construct(string $content, CollectionInterface|array $attachments = [])
     {

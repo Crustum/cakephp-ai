@@ -8,6 +8,7 @@ use Crustum\Ai\Attributes\CacheToolDefinitions;
 use Crustum\Ai\Contracts\Conversational;
 use Crustum\Ai\Messages\AssistantMessage;
 use Crustum\Ai\Messages\UserMessage;
+use Crustum\Ai\Test\Fixtures\Agents\AnthropicToolSearchAgent;
 use Crustum\Ai\Test\Fixtures\Agents\AssistantAgent;
 use Crustum\Ai\Test\Fixtures\Agents\PromptCacheAgent;
 use Crustum\Ai\Test\Fixtures\Agents\PromptCacheStructuredAgent;
@@ -48,6 +49,29 @@ test('cache tool definitions attribute stamps the last tool', function (): void 
         return is_array($tools)
             && $tools !== []
             && end($tools)['cache_control'] === ['type' => 'ephemeral'];
+    });
+});
+
+test('the tools breakpoint skips deferred tools', function (): void {
+    aiHttpFake(['*' => fakeAnthropicResponse('Hi')]);
+
+    (new #[CacheToolDefinitions] class extends AnthropicToolSearchAgent {
+    })->prompt('Hi', provider: 'anthropic');
+
+    aiAssertHttpSent(function (AiHttpRequest $request): bool {
+        $body = json_decode($request->body(), true);
+        $tools = $body['tools'] ?? [];
+        $byName = [];
+
+        foreach ($tools as $tool) {
+            if (isset($tool['name'])) {
+                $byName[$tool['name']] = $tool;
+            }
+        }
+
+        return ($byName['tool_search_tool_regex']['cache_control'] ?? null) === ['type' => 'ephemeral']
+            && !array_key_exists('cache_control', $byName['NonStrictTool'] ?? [])
+            && !array_key_exists('cache_control', $byName['DeferredTool'] ?? []);
     });
 });
 

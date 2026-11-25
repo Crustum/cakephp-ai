@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use Cake\Core\Configure;
+use Crustum\Ai\Exception\InvalidApiKeyException;
 use Crustum\Ai\Files;
 use Crustum\Ai\Files\Document;
 
@@ -166,3 +167,16 @@ test('file gateway uses custom base url', function (): void {
 
     aiAssertHttpSent(fn($request): bool => str_contains((string)$request->url(), 'custom.api.example.com/v1beta/files/abc123'));
 });
+
+test('a rejected API key hints at the key', function (): void {
+    aiHttpFake([
+        'generativelanguage.googleapis.com/*' => aiHttpResponse(['error' => [
+            'code' => 400,
+            'message' => 'API key not valid. Please pass a valid API key.',
+            'status' => 'INVALID_ARGUMENT',
+            'details' => [['@type' => 'type.googleapis.com/google.rpc.ErrorInfo', 'reason' => 'API_KEY_INVALID']],
+        ]], 400),
+    ]);
+
+    Files::get('abc123', provider: 'gemini');
+})->throws(InvalidApiKeyException::class, 'Missing or invalid API key for AI provider [gemini].');

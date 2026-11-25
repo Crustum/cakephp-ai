@@ -46,7 +46,7 @@ abstract class BakeAiCommand extends BakeCommand
     {
         $name = $this->args->getArgumentAt(0);
         if ($name === null || $name === '') {
-            $this->io->err(sprintf('<error>You must provide a %s name.</error>', $this->typeLabel()));
+            $this->io->error(sprintf('<error>You must provide a %s name.</error>', $this->typeLabel()));
             $this->io->out(sprintf('Example: bin/cake %s Example', static::defaultName()));
 
             return static::CODE_ERROR;
@@ -60,7 +60,7 @@ abstract class BakeAiCommand extends BakeCommand
 
         $content = $this->getContent($name);
         if ($content === false || $content === '') {
-            $this->io->err(sprintf(
+            $this->io->error(sprintf(
                 "<warning>No generated content for '%s', not generating template.</warning>",
                 $name,
             ));

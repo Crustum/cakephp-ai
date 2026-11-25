@@ -269,7 +269,7 @@ class FakeTextGateway implements StepTextGateway
      * @param \Crustum\Ai\Contracts\Providers\TextProvider $provider The provider
      * @param string $model The model
      * @param string $prompt The prompt
-     * @param \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Files\File|\Laminas\Diactoros\UploadedFile> $attachments The attachments
+     * @param \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Files\File|\Cake\Http\UploadedFile> $attachments The attachments
      * @param array<string, \Crustum\JsonSchema\Types\Type>|null $schema The schema
      */
     protected function nextResponse(
@@ -296,7 +296,7 @@ class FakeTextGateway implements StepTextGateway
      * @param \Crustum\Ai\Contracts\Providers\TextProvider $provider The provider
      * @param string $model The model
      * @param string $prompt The prompt
-     * @param \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Files\File|\Laminas\Diactoros\UploadedFile> $attachments The attachments
+     * @param \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Files\File|\Cake\Http\UploadedFile> $attachments The attachments
      * @param array<string, \Crustum\JsonSchema\Types\Type>|null $schema The schema
      */
     protected function marshalResponse(

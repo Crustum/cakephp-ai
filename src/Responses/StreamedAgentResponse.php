@@ -9,10 +9,12 @@ use Crustum\Ai\Responses\Data\Meta;
 use Crustum\Ai\Streaming\Event\Citation;
 use Crustum\Ai\Streaming\Event\ReasoningDelta;
 use Crustum\Ai\Streaming\Event\StreamEnd;
+use Crustum\Ai\Streaming\Event\StreamEvent;
 use Crustum\Ai\Streaming\Event\TextDelta;
 use Crustum\Ai\Streaming\Event\ToolApprovalRequest;
 use Crustum\Ai\Streaming\Event\ToolCall;
 use Crustum\Ai\Streaming\Event\ToolResult;
+use LogicException;
 
 /**
  * Streamed agent response.
@@ -46,11 +48,11 @@ class StreamedAgentResponse extends AgentResponse
         );
 
         /** @var \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\ToolCall> $toolCalls */
-        $toolCalls = $events->filter(fn($e): bool => $e instanceof ToolCall)->map(fn($e) => $e->toolCall);
+        $toolCalls = $events->filter(fn($e): bool => $e instanceof ToolCall)->map(fn(StreamEvent $e) => $e instanceof ToolCall ? $e->toolCall : throw new LogicException('Unreachable event type.'));
         /** @var \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\ToolResult> $toolResults */
         $toolResults = $events->filter(fn($e): bool => $e instanceof ToolResult)
             ->reject(fn(ToolResult $event): bool => $event->preliminary)
-            ->map(fn($e) => $e->toolResult);
+            ->map(fn(StreamEvent $e) => $e instanceof ToolResult ? $e->toolResult : throw new LogicException('Unreachable event type.'));
 
         $this->withToolCallsAndResults(
             toolCalls: $toolCalls,

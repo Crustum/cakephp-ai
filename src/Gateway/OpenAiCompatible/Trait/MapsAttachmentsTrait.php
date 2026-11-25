@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Crustum\Ai\Gateway\OpenAiCompatible\Trait;
 
 use Cake\Collection\CollectionInterface;
+use Cake\Http\UploadedFile;
 use Crustum\Ai\Files\Base64Image;
 use Crustum\Ai\Files\File;
 use Crustum\Ai\Files\LocalImage;
@@ -11,7 +12,6 @@ use Crustum\Ai\Files\RemoteImage;
 use Crustum\Ai\Files\StoredImage;
 use Crustum\Ai\Utility\Reflection;
 use InvalidArgumentException;
-use Laminas\Diactoros\UploadedFile;
 
 /**
  * Maps file attachments to OpenAI-compatible Chat Completions content parts.
@@ -80,7 +80,7 @@ trait MapsAttachmentsTrait
     /**
      * Determine if the given uploaded file is an image.
      *
-     * @param \Laminas\Diactoros\UploadedFile $attachment Uploaded file
+     * @param \Cake\Http\UploadedFile $attachment Uploaded file
      * @return bool
      */
     protected function isImage(UploadedFile $attachment): bool

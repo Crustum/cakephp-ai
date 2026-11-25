@@ -93,9 +93,29 @@ trait MapsChatCompletionMessagesTrait
             $msg['tool_calls'] = $message->toolCalls->map(
                 fn(ToolCall $toolCall): array => $this->serializeToolCallToChat($toolCall),
             )->toList();
+
+            $msg = [...$msg, ...$this->mapReasoningReplay($message)];
         }
 
         $chatMessages[] = $msg;
+    }
+
+    /**
+     * Map the reasoning of a tool call turn back under the field the server returned it in.
+     *
+     * @param \Crustum\Ai\Messages\AssistantMessage $message Assistant message
+     * @return array<string, mixed>
+     */
+    protected function mapReasoningReplay(AssistantMessage $message): array
+    {
+        $block = array_find($message->replayBlocks, fn($replayBlock): bool => ($replayBlock['type'] ?? null) === 'reasoning');
+        if ($block === null) {
+            return [];
+        }
+
+        unset($block['type']);
+
+        return $block;
     }
 
     /**

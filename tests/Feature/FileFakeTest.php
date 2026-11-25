@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use Cake\Http\UploadedFile;
 use Crustum\Ai\Contracts\Files\StorableFile;
 use Crustum\Ai\Files;
 use Crustum\Ai\Files\Document;
@@ -8,7 +9,6 @@ use Crustum\Ai\Files\LocalDocument;
 use Crustum\Ai\Responses\FileResponse;
 use Crustum\Ai\Test\Support\Storage\LocalDisk;
 use Crustum\Ai\Test\Support\TestFile;
-use Laminas\Diactoros\UploadedFile;
 
 test('files can be faked', function (): void {
     Files::fake([

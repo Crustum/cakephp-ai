@@ -6,6 +6,7 @@ namespace Crustum\Ai\Streaming\Event;
 use Cake\Collection\Collection;
 use Cake\Collection\CollectionInterface;
 use Crustum\Ai\Responses\Data\TextUsage;
+use LogicException;
 
 /**
  * Stream end event.
@@ -43,7 +44,7 @@ class StreamEnd extends StreamEvent
         $events = is_array($events) ? collection($events) : $events;
 
         return $events->filter(fn($event): bool => $event instanceof self)
-            ->map(fn(self $event): TextUsage => $event->usage)
+            ->map(fn(StreamEvent $event): TextUsage => $event instanceof self ? $event->usage : throw new LogicException('Unreachable event type.'))
             ->reduce(fn($a, $b) => $a->add($b), new TextUsage());
     }
 

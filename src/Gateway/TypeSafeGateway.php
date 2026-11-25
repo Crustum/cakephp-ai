@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Gateway;
 
+use Cake\Http\UploadedFile;
 use Cake\Utility\Text;
 use Crustum\Ai\Contracts\Gateway\ClassificationGateway;
 use Crustum\Ai\Contracts\Providers\ClassificationProvider;
@@ -17,7 +18,6 @@ use Crustum\Ai\Http\Contract\HttpResponseInterface;
 use Crustum\Ai\Http\HttpClientFactory;
 use Crustum\Ai\Responses\ClassificationResponse;
 use InvalidArgumentException;
-use Laminas\Diactoros\UploadedFile;
 use RuntimeException;
 
 /**
@@ -61,7 +61,7 @@ class TypeSafeGateway implements ClassificationGateway
      * @param array<string, \Crustum\Ai\Contracts\Question> $questions Questions to answer
      * @param int $timeout Timeout in seconds
      * @param array<string, mixed> $providerOptions Provider-specific options
-     * @param array<int|string, \Crustum\Ai\Files\File|\Laminas\Diactoros\UploadedFile> $attachments Attachments to classify alongside the state
+     * @param array<int|string, \Crustum\Ai\Files\File|\Cake\Http\UploadedFile> $attachments Attachments to classify alongside the state
      * @return \Crustum\Ai\Responses\ClassificationResponse
      */
     public function classify(
@@ -128,7 +128,7 @@ class TypeSafeGateway implements ClassificationGateway
     /**
      * Map an image to a base64 System One asset.
      *
-     * @param \Crustum\Ai\Files\File|\Laminas\Diactoros\UploadedFile $attachment Image attachment
+     * @param \Crustum\Ai\Files\File|\Cake\Http\UploadedFile $attachment Image attachment
      * @return array<string, mixed>
      * @throws \InvalidArgumentException if the attachment is not a JPEG or PNG image with inline content.
      */

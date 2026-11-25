@@ -2,9 +2,11 @@
 declare(strict_types=1);
 
 use Cake\Core\Configure;
+use Cake\Http\Client\Exception\ClientException;
 use Cake\Http\Client\Exception\NetworkException;
 use Cake\Http\Client\Request;
 use Crustum\Ai\Exception\AiException;
+use Crustum\Ai\Exception\InvalidApiKeyException;
 use Crustum\Ai\Exception\ProviderConnectionException;
 use Crustum\Ai\Exception\ProviderOverloadedException;
 use Crustum\Ai\Exception\RateLimitedException;
@@ -163,4 +165,54 @@ test('a withheld answer is reported as a content filter finish reason', function
     $response = new AssistantAgent()->prompt('Hi', provider: 'gemini');
 
     expect($response->steps->last()->finishReason)->toBe(FinishReason::ContentFilter);
+});
+
+test('a rejected API key hints at the key', function (int $status, array $body): void {
+    aiHttpFake([
+        'generativelanguage.googleapis.com/*' => aiHttpResponse($body, $status),
+    ]);
+
+    new AssistantAgent()->prompt('Hi', provider: 'gemini');
+})->with([
+    'unauthenticated' => [401, ['error' => [
+        'code' => 'authentication',
+        'message' => 'Request had invalid authentication credentials.',
+    ]]],
+    'invalid key' => [400, [['error' => [
+        'code' => 400,
+        'message' => 'API key not valid. Please pass a valid API key.',
+        'status' => 'INVALID_ARGUMENT',
+        'details' => [['@type' => 'type.googleapis.com/google.rpc.ErrorInfo', 'reason' => 'API_KEY_INVALID']],
+    ]]]],
+    'missing key' => [403, [['error' => [
+        'code' => 403,
+        'message' => "Method doesn't allow unregistered callers (callers without established identity). Please use API Key or other form of API consumer identity to call this API.",
+        'status' => 'PERMISSION_DENIED',
+    ]]]],
+    'leaked key' => [403, [['error' => [
+        'code' => 403,
+        'message' => 'Your API key was reported as leaked. Please use another API key.',
+        'status' => 'PERMISSION_DENIED',
+    ]]]],
+])->throws(InvalidApiKeyException::class, 'Missing or invalid API key for AI provider [gemini].');
+
+test('a permission error unrelated to the API key stays a request exception', function (): void {
+    aiHttpFake([
+        'generativelanguage.googleapis.com/*' => aiHttpResponse([['error' => [
+            'code' => 403,
+            'message' => 'Your project has been denied access. Please contact support.',
+            'status' => 'PERMISSION_DENIED',
+        ]]], 403),
+    ]);
+
+    $thrown = null;
+
+    try {
+        new AssistantAgent()->prompt('Hi', provider: 'gemini');
+    } catch (ClientException $clientException) {
+        $thrown = $clientException;
+    }
+
+    expect($thrown)->toBeInstanceOf(ClientException::class)
+        ->and($thrown)->not->toBeInstanceOf(InvalidApiKeyException::class);
 });

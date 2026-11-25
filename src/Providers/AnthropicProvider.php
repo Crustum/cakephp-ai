@@ -196,6 +196,6 @@ class AnthropicProvider extends Provider implements FileProvider, SupportsCodeEx
      */
     public function smartestTextModel(): string
     {
-        return $this->config['models']['text']['smartest'] ?? 'claude-opus-5-5';
+        return $this->config['models']['text']['smartest'] ?? 'claude-fable-5-2';
     }
 }
