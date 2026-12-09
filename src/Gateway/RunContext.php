@@ -13,6 +13,7 @@ use Crustum\Ai\Event\StepCompleted;
 use Crustum\Ai\Event\StepFailed;
 use Crustum\Ai\Event\ToolFailed;
 use Crustum\Ai\Event\ToolInvoked;
+use Crustum\Ai\Exception\StreamErrorException;
 use Crustum\Ai\Responses\AgentResponse;
 use Crustum\Ai\Responses\Data\Meta;
 use Crustum\Ai\Responses\Data\Step;
@@ -170,6 +171,7 @@ class RunContext
             $step->isFinalStep,
             $exception,
             $time,
+            $exception instanceof StreamErrorException ? $exception->error?->usage : null,
         ));
     }
 

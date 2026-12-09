@@ -298,3 +298,18 @@ test('image response leaves the image token details null when dalle omits them',
     expect($response->usage->imageInputTokens)->toBeNull()
         ->and($response->usage->imageOutputTokens)->toBeNull();
 });
+
+test('chatgpt-image models are generated as gpt-image models', function (): void {
+    aiHttpFake([
+        '*' => fakeOpenAiImageResponse(),
+    ]);
+
+    Image::of('A red apple')->generate(provider: 'openai', model: 'chatgpt-image-latest');
+
+    aiAssertHttpSent(function (AiHttpRequest $request): bool {
+        $body = json_decode($request->rawBody, true);
+
+        return ($body['moderation'] ?? null) === 'low'
+            && !array_key_exists('response_format', $body);
+    });
+});

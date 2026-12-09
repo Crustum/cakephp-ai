@@ -277,6 +277,57 @@ test('a resume after a multi-step pause replays each step with its own signed th
         ->and($signatures)->toBe(['signature-1', 'signature-2']);
 });
 
+test('a second resume replays a mixed batch in the order the first resume sent it', function (): void {
+    $message = fn(array $content, string $stopReason): AiHttpResponseDefinition => aiHttpResponse([
+        'id' => 'msg',
+        'type' => 'message',
+        'role' => 'assistant',
+        'model' => 'claude-sonnet-4-6',
+        'content' => $content,
+        'stop_reason' => $stopReason,
+        'usage' => ['input_tokens' => 10, 'output_tokens' => 5],
+    ]);
+
+    aiHttpFake([
+        'api.anthropic.com/*' => aiHttpSequence([
+            $message([
+                ['type' => 'thinking', 'thinking' => 'Both numbers at once.', 'signature' => 'signature-1'],
+                ['type' => 'tool_use', 'id' => 'toolu_gated', 'name' => 'ApprovableNumberGenerator', 'input' => (object)[]],
+                ['type' => 'tool_use', 'id' => 'toolu_fixed', 'name' => 'FixedNumberGenerator', 'input' => (object)[]],
+            ], 'tool_use'),
+            $message([
+                ['type' => 'thinking', 'thinking' => 'One more gated number.', 'signature' => 'signature-2'],
+                ['type' => 'tool_use', 'id' => 'toolu_gated_again', 'name' => 'ApprovableNumberGenerator', 'input' => (object)[]],
+            ], 'tool_use'),
+            $message([['type' => 'text', 'text' => 'All three are 72019.']], 'end_turn'),
+        ]),
+    ]);
+
+    $user = (object)['id' => '00000000-0000-0000-0000-000000000001'];
+
+    $paused = (new RememberingMultiStepApprovableAgent())->forUser($user)->prompt('Generate the numbers', provider: 'anthropic');
+
+    $pausedAgain = (new RememberingMultiStepApprovableAgent())
+        ->continue($paused->conversationId, $user)
+        ->prompt(Decisions::from(['toolu_gated' => true]), provider: 'anthropic');
+
+    (new RememberingMultiStepApprovableAgent())
+        ->continue($paused->conversationId, $user)
+        ->prompt(Decisions::from(['toolu_gated_again' => true]), provider: 'anthropic');
+
+    $resultOrder = fn(int $request): array => collect(collect(aiHttpRecorded())->toList()[$request][0]->data()['messages'])
+        ->unfold(fn(array $message): array => collect($message['content'] ?? [])
+            ->map(fn($block): ?string => is_array($block) ? ($block['tool_use_id'] ?? null) : null)
+            ->filter()
+            ->toList())
+        ->values()
+        ->toList();
+
+    expect($pausedAgain->pendingApprovals->map(fn($approval): string => $approval->id)->toList())->toBe(['toolu_gated_again'])
+        ->and($resultOrder(1))->toBe(['toolu_gated', 'toolu_fixed'])
+        ->and($resultOrder(2))->toBe(['toolu_gated', 'toolu_fixed', 'toolu_gated_again']);
+});
+
 test('a streamed multi-step pause stores every step so the resume replays each one with its own blocks', function (): void {
     $sse = fn(array $events): AiHttpResponseDefinition => aiHttpResponse(
         implode("\n\n", array_map(fn(array $event): string => 'data: ' . json_encode($event), $events)) . "\n\n",
@@ -536,7 +587,17 @@ test('a valid streamed resume checks a gated tool call for approval exactly once
     aiHttpFake([
         'api.anthropic.com/*' => aiHttpSequence([
             fakeAnthropicToolUse('toolu_1'),
-            fakeAnthropicText('The number is 72019.'),
+            aiHttpResponse(
+                implode("\n\n", array_map(fn(array $event): string => 'data: ' . json_encode($event), [
+                    ['type' => 'message_start', 'message' => ['id' => 'msg_2', 'model' => 'claude-sonnet-4-6', 'role' => 'assistant', 'content' => [], 'usage' => ['input_tokens' => 10, 'output_tokens' => 0]]],
+                    ['type' => 'content_block_start', 'index' => 0, 'content_block' => ['type' => 'text', 'text' => '']],
+                    ['type' => 'content_block_delta', 'index' => 0, 'delta' => ['type' => 'text_delta', 'text' => 'The number is 72019.']],
+                    ['type' => 'content_block_stop', 'index' => 0],
+                    ['type' => 'message_delta', 'delta' => ['stop_reason' => 'end_turn'], 'usage' => ['output_tokens' => 5]],
+                ])) . "\n\n",
+                200,
+                ['Content-Type' => 'text/event-stream'],
+            ),
         ]),
     ]);
 

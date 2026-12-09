@@ -159,6 +159,13 @@ Configure::write('Ai.conversations.connection', 'test');
 Configure::write('Ai.conversations.tables.conversations', 'agent_conversations');
 Configure::write('Ai.conversations.tables.messages', 'agent_conversation_messages');
 
+// Dev suite enables MCP by default. Set AI_MCP_DRIVER=disabled to exercise disabled mode.
+if (getenv('AI_MCP_DRIVER') === false) {
+    Configure::write('Ai.mcp.driver', 'crustum/mcp');
+} else {
+    Configure::write('Ai.mcp.driver', getenv('AI_MCP_DRIVER'));
+}
+
 // Dedicated Ai queue (names from Ai.queue config, defaults `ai`).
 QueueManager::setConfig(AiQueue::connection(), [
     'url' => 'null:',

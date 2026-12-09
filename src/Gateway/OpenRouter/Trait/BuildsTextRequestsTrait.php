@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace Crustum\Ai\Gateway\OpenRouter\Trait;
 
 use Cake\Utility\Hash;
+use Crustum\Ai\Attributes\CacheInstructions;
+use Crustum\Ai\Attributes\CacheMessages;
 use Crustum\Ai\Attributes\Strict;
 use Crustum\Ai\Contracts\Providers\Provider;
 use Crustum\Ai\Gateway\StepContext;
@@ -11,6 +13,7 @@ use Crustum\Ai\Gateway\TextGenerationOptions;
 use Crustum\Ai\Support\ObjectSchema;
 use Crustum\Ai\Support\ToolChoice;
 use Crustum\Ai\Utility\Value;
+use InvalidArgumentException;
 
 /**
  * Builds OpenRouter text generation request bodies.
@@ -96,10 +99,89 @@ trait BuildsTextRequestsTrait
         $providerOptions = $options?->providerOptions($provider->driver());
 
         if (Value::filled($providerOptions)) {
-            return array_merge($body, $providerOptions);
+            $body = array_merge($body, $providerOptions);
         }
 
+        return $this->applyPromptCacheBreakpoints($body, $options);
+    }
+
+    /**
+     * Stamp the requested cache breakpoints onto the final request body.
+     *
+     * @param array<string, mixed> $body Request body
+     * @param \Crustum\Ai\Gateway\TextGenerationOptions|null $options Generation options
+     * @return array<string, mixed>
+     */
+    protected function applyPromptCacheBreakpoints(array $body, ?TextGenerationOptions $options): array
+    {
+        $this->ensureValidPromptCacheOrder($body, $options);
+
+        $cacheMessages = $this->messagesCache($body, $options);
+
+        if ($cacheMessages instanceof CacheMessages) {
+            $body['cache_control'] = $this->cacheControl($cacheMessages->ttl);
+        }
+
+        if (
+            !$options?->cacheInstructions instanceof CacheInstructions
+            || ($body['messages'][0]['role'] ?? null) !== 'system'
+        ) {
+            return $body;
+        }
+
+        $content = $body['messages'][0]['content'];
+
+        $content = is_string($content)
+            ? [['type' => 'text', 'text' => $content]]
+            : $content;
+
+        $content[array_key_last($content)]['cache_control'] = $this->cacheControl($options->cacheInstructions->ttl);
+
+        $body['messages'][0]['content'] = $content;
+
         return $body;
+    }
+
+    /**
+     * Ensure longer-lived cache breakpoints precede shorter-lived breakpoints.
+     *
+     * @param array<string, mixed> $body Request body
+     * @param \Crustum\Ai\Gateway\TextGenerationOptions|null $options Generation options
+     * @return void
+     * @throws \InvalidArgumentException When cache TTL ordering is invalid
+     */
+    protected function ensureValidPromptCacheOrder(array $body, ?TextGenerationOptions $options): void
+    {
+        if (
+            $this->messagesCache($body, $options)?->ttl === '1h'
+            && $options->cacheInstructions instanceof CacheInstructions
+            && $options->cacheInstructions->ttl !== '1h'
+        ) {
+            throw new InvalidArgumentException('A one-hour messages cache requires the instructions cache to also use a one-hour TTL.');
+        }
+    }
+
+    /**
+     * Get the messages cache, unless a top-level cache control from provider options replaces it.
+     *
+     * @param array<string, mixed> $body Request body
+     * @param \Crustum\Ai\Gateway\TextGenerationOptions|null $options Generation options
+     * @return \Crustum\Ai\Attributes\CacheMessages|null
+     */
+    protected function messagesCache(array $body, ?TextGenerationOptions $options): ?CacheMessages
+    {
+        return isset($body['cache_control']) ? null : $options?->cacheMessages;
+    }
+
+    /**
+     * Build the cache control block for the given TTL.
+     *
+     * @param string|null $ttl Cache TTL
+     * @return array<string, string>
+     */
+    protected function cacheControl(?string $ttl): array
+    {
+        return array_filter(['type' => 'ephemeral', 'ttl' => $ttl]);
     }
 
     /**

@@ -7,6 +7,7 @@ use Cake\Collection\Collection;
 use Cake\Event\EventManagerInterface;
 use Cake\Utility\Text;
 use Crustum\Ai\Attributes\CacheInstructions;
+use Crustum\Ai\Attributes\CacheMessages;
 use Crustum\Ai\Attributes\CacheToolDefinitions;
 use Crustum\Ai\Contracts\Gateway\EmbeddingGateway;
 use Crustum\Ai\Contracts\Gateway\StepTextGateway;
@@ -328,7 +329,7 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
      * @param string $model Model name
      * @param mixed $stream Converse stream events
      * @param bool $structured Whether structured output is active
-     * @return \Generator<int, \Crustum\Ai\Streaming\Event\StreamEvent, mixed, \Crustum\Ai\Gateway\StepResponse>
+     * @return \Generator<int, \Crustum\Ai\Streaming\Event\StreamEvent, mixed, \Crustum\Ai\Gateway\StepResponse|null>
      */
     protected function processTextStream(
         string $invocationId,
@@ -363,7 +364,7 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
         $currentReasoningSignature = '';
         $currentReasoningRedacted = '';
         $hasReasoningBlocks = false;
-        $stopReason = 'stop';
+        $stopReason = null;
 
         $emitTextStart = function () use (&$textId, $invocationId, $timestamp): ?StreamEvent {
             if ($textId !== '') {
@@ -579,6 +580,10 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
             if (isset($event['metadata']['usage'])) {
                 $totalUsage = $totalUsage->add($this->extractUsage($event['metadata']));
             }
+        }
+
+        if ($stopReason === null) {
+            return null;
         }
 
         if ($structuredOutput !== null) {
@@ -835,7 +840,7 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
             $parameters['system'][] = ['text' => $this->jsonInstruction($jsonSchema)];
         }
 
-        $this->ensureValidPromptCacheOrder($options);
+        $this->ensureValidPromptCacheOrder($parameters, $options);
 
         if (isset($parameters['system']) && $options?->cacheInstructions instanceof CacheInstructions) {
             $parameters['system'][] = $this->cachePoint($options->cacheInstructions->ttl);
@@ -845,17 +850,24 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
             $parameters['toolConfig']['tools'][] = $this->cachePoint($options->cacheToolDefinitions->ttl);
         }
 
+        $cacheMessages = $this->messagesCache($parameters, $options);
+
+        if ($cacheMessages instanceof CacheMessages) {
+            $parameters['messages'] = $this->withMessagesCachePoint($parameters['messages'], $cacheMessages->ttl);
+        }
+
         return $parameters;
     }
 
     /**
      * Ensure longer-lived cache points precede shorter-lived cache points.
      *
+     * @param array<string, mixed> $parameters Converse parameters
      * @param \Crustum\Ai\Gateway\TextGenerationOptions|null $options Generation options
      * @return void
      * @throws \InvalidArgumentException When cache TTL ordering is invalid
      */
-    protected function ensureValidPromptCacheOrder(?TextGenerationOptions $options): void
+    protected function ensureValidPromptCacheOrder(array $parameters, ?TextGenerationOptions $options): void
     {
         if (
             $options?->cacheInstructions?->ttl === '1h'
@@ -864,6 +876,56 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
         ) {
             throw new InvalidArgumentException('A one-hour instructions cache requires the tool definitions cache to also use a one-hour TTL.');
         }
+
+        if ($this->messagesCache($parameters, $options)?->ttl === '1h' && $this->hasShortLivedCachePoint($options)) {
+            throw new InvalidArgumentException('A one-hour messages cache requires the instructions and tool definitions caches to also use a one-hour TTL.');
+        }
+    }
+
+    /**
+     * Determine if the instructions or tool definitions cache uses a TTL shorter than one hour.
+     *
+     * @param \Crustum\Ai\Gateway\TextGenerationOptions|null $options Generation options
+     * @return bool
+     */
+    protected function hasShortLivedCachePoint(?TextGenerationOptions $options): bool
+    {
+        return ($options?->cacheInstructions instanceof CacheInstructions && $options->cacheInstructions->ttl !== '1h')
+            || ($options?->cacheToolDefinitions instanceof CacheToolDefinitions && $options->cacheToolDefinitions->ttl !== '1h');
+    }
+
+    /**
+     * Get the messages cache, unless automatic caching through provider options replaces it.
+     *
+     * @param array<string, mixed> $parameters Converse parameters
+     * @param \Crustum\Ai\Gateway\TextGenerationOptions|null $options Generation options
+     * @return \Crustum\Ai\Attributes\CacheMessages|null
+     */
+    protected function messagesCache(array $parameters, ?TextGenerationOptions $options): ?CacheMessages
+    {
+        return isset($parameters['additionalModelRequestFields']['cache_control'])
+            ? null
+            : $options?->cacheMessages;
+    }
+
+    /**
+     * Add a cache point after the last message so the next step reads the history from cache.
+     *
+     * @param array<int, array<string, mixed>> $messages Conversation messages
+     * @param string|null $ttl Cache TTL
+     * @return array<int, array<string, mixed>>
+     */
+    protected function withMessagesCachePoint(array $messages, ?string $ttl): array
+    {
+        $last = array_key_last($messages);
+
+        if ($last === null || Value::blank($messages[$last]['content'] ?? null)) {
+            return $messages;
+        }
+
+        $messages[$last]['content'][] = $this->cachePoint($ttl);
+
+        return $messages;
     }
 
     /**
@@ -1037,13 +1099,13 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
      */
     protected function formatMessages(array $messages): array
     {
-        return (new Collection($messages))->map(fn(AssistantMessage|ToolResultMessage|UserMessage|Message|array $message): array => match (true) {
+        return $this->ensureUniqueDocumentNames((new Collection($messages))->map(fn(AssistantMessage|ToolResultMessage|UserMessage|Message|array $message): array => match (true) {
             $message instanceof AssistantMessage => $this->formatAssistantMessage($message),
             $message instanceof ToolResultMessage => $this->formatToolResultMessage($message),
             $message instanceof UserMessage => $this->formatUserMessage($message),
             $message instanceof Message => $this->formatGenericMessage($message),
             default => $this->formatArrayMessage($message),
-        })->toList();
+        })->toList());
     }
 
     /**

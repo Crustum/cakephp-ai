@@ -115,6 +115,9 @@ test('can add and remove file from store', function (string $provider, string $a
 
     expect($documentId)->not->toBeEmpty();
 
+    // List the documents in the store...
+    expect($store->documents()->map(fn($document) => $document->id())->toList())->toContain($documentId->id());
+
     $refreshed = $store->refresh();
 
     expect($refreshed->fileCounts->completed + $refreshed->fileCounts->pending)->toBeGreaterThanOrEqual(0);

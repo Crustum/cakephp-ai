@@ -43,6 +43,11 @@ trait CreatesOpenAiCompatibleClientTrait
     protected array $openAiCompatibleHttpAttachments = [];
 
     /**
+     * Pre-encoded JSON body for the pending HTTP request.
+     */
+    protected ?string $openAiCompatibleHttpBody = null;
+
+    /**
      * Configure an HTTP client for the OpenAI-compatible API.
      *
      * @param \Crustum\Ai\Contracts\Providers\Provider $provider Provider instance
@@ -54,6 +59,7 @@ trait CreatesOpenAiCompatibleClientTrait
         $this->openAiCompatibleHttpTimeout = $timeout ?? 60;
         $this->openAiCompatibleHttpStream = false;
         $this->openAiCompatibleHttpAttachments = [];
+        $this->openAiCompatibleHttpBody = null;
 
         return $this;
     }
@@ -86,6 +92,18 @@ trait CreatesOpenAiCompatibleClientTrait
             'filename' => $filename,
             'headers' => $headers,
         ];
+
+        return $this;
+    }
+
+    /**
+     * Set a pre-encoded JSON body for the pending POST request.
+     *
+     * @param string $body Pre-encoded JSON request body
+     */
+    protected function withBody(string $body): static
+    {
+        $this->openAiCompatibleHttpBody = $body;
 
         return $this;
     }
@@ -133,7 +151,7 @@ trait CreatesOpenAiCompatibleClientTrait
             $options['stream'] = true;
         }
 
-        return $http->post($url, json_encode($body) ?: '{}', $options);
+        return $http->post($url, $this->openAiCompatibleHttpBody ?? json_encode($body) ?: '{}', $options);
     }
 
     /**

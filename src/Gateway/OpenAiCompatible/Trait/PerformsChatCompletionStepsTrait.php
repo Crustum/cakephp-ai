@@ -48,7 +48,7 @@ trait PerformsChatCompletionStepsTrait
 
         $response = $this->withErrorHandling(
             $provider->name(),
-            fn() => $this->client($provider, $timeout)->post('chat/completions', $body),
+            fn() => $this->client($provider, $timeout)->withBody($this->encodeBody($body))->post('chat/completions'),
         );
 
         $data = $response->getJson() ?? [];
@@ -98,10 +98,19 @@ trait PerformsChatCompletionStepsTrait
             $provider->name(),
             fn() => $this->client($provider, $timeout)
                 ->withOptions(['stream' => true])
-                ->post('chat/completions', $body),
+                ->withBody($this->encodeBody($body))
+                ->post('chat/completions'),
         );
 
         return yield from $this->processTextStream($invocationId, $provider, $model, $this->stoppableBody($response->getBody(), $stepContext));
+    }
+
+    /**
+     * Encode the request body without escaping slashes, which OpenRouter misreads in large data URLs.
+     */
+    protected function encodeBody(array $body): string
+    {
+        return json_encode($body, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
     }
 
     /**

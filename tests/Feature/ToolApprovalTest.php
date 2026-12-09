@@ -303,7 +303,17 @@ test('an approved streamed resume dispatches the tool approval resolved event', 
     aiHttpFake([
         'api.anthropic.com/*' => aiHttpSequence([
             toolApprovalToolUse('toolu_1'),
-            toolApprovalText('The number is 72019.'),
+            aiHttpResponse(
+                implode("\n\n", array_map(fn(array $event): string => 'data: ' . json_encode($event), [
+                    ['type' => 'message_start', 'message' => ['id' => 'msg_2', 'model' => 'claude-sonnet-4-6', 'role' => 'assistant', 'content' => [], 'usage' => ['input_tokens' => 10, 'output_tokens' => 0]]],
+                    ['type' => 'content_block_start', 'index' => 0, 'content_block' => ['type' => 'text', 'text' => '']],
+                    ['type' => 'content_block_delta', 'index' => 0, 'delta' => ['type' => 'text_delta', 'text' => 'The number is 72019.']],
+                    ['type' => 'content_block_stop', 'index' => 0],
+                    ['type' => 'message_delta', 'delta' => ['stop_reason' => 'end_turn'], 'usage' => ['output_tokens' => 5]],
+                ])) . "\n\n",
+                200,
+                ['Content-Type' => 'text/event-stream'],
+            ),
         ]),
     ]);
 

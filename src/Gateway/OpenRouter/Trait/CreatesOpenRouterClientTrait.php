@@ -43,6 +43,11 @@ trait CreatesOpenRouterClientTrait
     protected array $openRouterHttpAttachments = [];
 
     /**
+     * Pre-encoded JSON body for the pending HTTP request.
+     */
+    protected ?string $openRouterHttpBody = null;
+
+    /**
      * Configure an HTTP client for the OpenRouter API.
      *
      * @param \Crustum\Ai\Contracts\Providers\Provider $provider Provider instance
@@ -54,6 +59,7 @@ trait CreatesOpenRouterClientTrait
         $this->openRouterHttpTimeout = $timeout ?? 60;
         $this->openRouterHttpStream = false;
         $this->openRouterHttpAttachments = [];
+        $this->openRouterHttpBody = null;
 
         return $this;
     }
@@ -91,13 +97,25 @@ trait CreatesOpenRouterClientTrait
     }
 
     /**
+     * Set a pre-encoded JSON body for the pending POST request.
+     *
+     * @param string $body Pre-encoded JSON request body
+     */
+    protected function withBody(string $body): static
+    {
+        $this->openRouterHttpBody = $body;
+
+        return $this;
+    }
+
+    /**
      * Send a POST request to the OpenRouter API.
      *
      * @param string $path API path
      * @param array<string, mixed> $body Request body
      * @return \Crustum\Ai\Http\Contract\HttpResponseInterface
      */
-    protected function post(string $path, array $body): HttpResponseInterface
+    protected function post(string $path, array $body = []): HttpResponseInterface
     {
         $provider = $this->openRouterHttpProvider;
 
@@ -145,7 +163,7 @@ trait CreatesOpenRouterClientTrait
             $options['stream'] = true;
         }
 
-        return $http->post($url, json_encode($body) ?: '{}', $options);
+        return $http->post($url, $this->openRouterHttpBody ?? json_encode($body) ?: '{}', $options);
     }
 
     /**

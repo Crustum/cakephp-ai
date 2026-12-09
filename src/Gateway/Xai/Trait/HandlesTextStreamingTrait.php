@@ -301,15 +301,30 @@ trait HandlesTextStreamingTrait
             }
         }
 
+        if ($responseData === []) {
+            return null;
+        }
+
         return new StepResponse(
             text: $currentText,
             toolCalls: $toolCalls,
             finishReason: $this->extractFinishReason($responseData),
-            usage: $usage ?? new TextUsage(0, 0),
+            usage: $this->usageOrEmpty($usage),
             meta: new Meta($provider->name(), $responseData['model'] ?? $model),
             continuationToken: $responseId,
             providerToolCalls: $this->extractProviderToolCalls($responseData['output'] ?? []),
         );
+    }
+
+    /**
+     * Resolve a possibly missing usage report to an empty one.
+     *
+     * @param \Crustum\Ai\Responses\Data\TextUsage|null $usage Usage report
+     * @return \Crustum\Ai\Responses\Data\TextUsage
+     */
+    private function usageOrEmpty(?TextUsage $usage): TextUsage
+    {
+        return $usage ?? new TextUsage(0, 0);
     }
 
     /**

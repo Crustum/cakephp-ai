@@ -6,6 +6,7 @@ namespace Crustum\Ai\Gateway;
 use ArgumentCountError;
 use Crustum\Ai\Attributes\CacheConversation;
 use Crustum\Ai\Attributes\CacheInstructions;
+use Crustum\Ai\Attributes\CacheMessages;
 use Crustum\Ai\Attributes\CacheToolDefinitions;
 use Crustum\Ai\Attributes\MaxSteps;
 use Crustum\Ai\Attributes\MaxTokens;
@@ -39,6 +40,7 @@ class TextGenerationOptions
      * @param \Crustum\Ai\Attributes\CacheToolDefinitions|null $cacheToolDefinitions Cache tool definitions attribute
      * @param \Crustum\Ai\Attributes\CacheConversation|null $cacheConversation Cache conversation attribute
      * @param array<string, mixed>|null $providerOptions Step-level provider options
+     * @param \Crustum\Ai\Attributes\CacheMessages|null $cacheMessages Cache messages attribute
      */
     public function __construct(
         public readonly ?int $maxSteps = null,
@@ -51,6 +53,7 @@ class TextGenerationOptions
         public readonly ?CacheToolDefinitions $cacheToolDefinitions = null,
         public readonly ?CacheConversation $cacheConversation = null,
         public readonly ?array $providerOptions = null,
+        public readonly ?CacheMessages $cacheMessages = null,
     ) {
     }
 
@@ -154,6 +157,7 @@ class TextGenerationOptions
             cacheInstructions: self::resolveAttribute($reflection, CacheInstructions::class),
             cacheToolDefinitions: self::resolveAttribute($reflection, CacheToolDefinitions::class),
             cacheConversation: self::resolveAttribute($reflection, CacheConversation::class),
+            cacheMessages: self::resolveAttribute($reflection, CacheMessages::class),
         );
     }
 

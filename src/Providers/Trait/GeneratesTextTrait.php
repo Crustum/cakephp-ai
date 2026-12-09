@@ -20,6 +20,7 @@ use Crustum\Ai\Event\ToolApprovalResolved;
 use Crustum\Ai\Exception\ApprovalNotResumableException;
 use Crustum\Ai\Gateway\RunContext;
 use Crustum\Ai\Gateway\TextGenerationOptions;
+use Crustum\Ai\Mcp\Mcp;
 use Crustum\Ai\Messages\UserMessage;
 use Crustum\Ai\Middleware\RememberConversation;
 use Crustum\Ai\Pipeline\Pipeline;
@@ -30,11 +31,7 @@ use Crustum\Ai\Responses\StructuredAgentResponse;
 use Crustum\Ai\Responses\StructuredTextResponse;
 use Crustum\Ai\Tools\AgentTool;
 use Crustum\Ai\Tools\LoadSkill;
-use Crustum\Ai\Tools\McpServerTool;
-use Crustum\Ai\Tools\McpTool;
 use Crustum\JsonSchema\JsonSchemaTypeFactory;
-use Crustum\Mcp\Client\Primitives\Tool as McpClientTool;
-use Crustum\Mcp\Server\Tool as McpServerToolContract;
 use Throwable;
 
 /**
@@ -216,8 +213,7 @@ trait GeneratesTextTrait
             $tool instanceof ToolSearch => $tool->withTools(
                 array_map(fn($nested) => $this->resolveTool($nested), $tool->tools),
             ),
-            $tool instanceof McpClientTool => new McpTool($tool),
-            $tool instanceof McpServerToolContract => new McpServerTool($tool),
+            Mcp::supports($tool) => Mcp::wrap($tool),
             default => $tool,
         };
     }

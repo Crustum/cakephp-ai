@@ -4,6 +4,7 @@ declare(strict_types=1);
 use Cake\Core\Configure;
 use Crustum\Ai\Ai;
 use Crustum\Ai\Providers\Tools\FileSearch;
+use Crustum\Ai\Responses\Data\StoreDocument;
 use Crustum\Ai\Stores;
 use Crustum\Ai\Test\Support\Http\AiHttpRequest;
 
@@ -78,4 +79,25 @@ test('remove file encodes the store and document ids as single path segments', f
 
     aiAssertHttpSent(fn(AiHttpRequest $request): bool => $request->method() === 'DELETE'
         && $request->url() === 'https://test-resource.openai.azure.com/openai/v1/vector_stores/vs-123/files/..%2F..');
+});
+
+test('list files sends request to the v1 endpoint with the api-key header', function (): void {
+    aiHttpFake([
+        'test-resource.openai.azure.com/*' => aiHttpResponse([
+            'object' => 'list',
+            'data' => [['id' => 'file-1', 'object' => 'vector_store.file', 'status' => 'completed']],
+            'last_id' => 'file-1',
+            'has_more' => false,
+        ]),
+    ]);
+
+    $provider = Ai::getManager()->storeProvider('azure');
+
+    expect($provider->listStoreFiles('vs-123')
+        ->map(fn(StoreDocument $document): string => $document->id)
+        ->toList())->toBe(['file-1']);
+
+    aiAssertHttpSent(fn(AiHttpRequest $request): bool => $request->method() === 'GET'
+        && $request->url() === 'https://test-resource.openai.azure.com/openai/v1/vector_stores/vs-123/files?limit=100'
+        && $request->hasHeader('api-key', 'test-key'));
 });

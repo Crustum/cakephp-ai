@@ -48,6 +48,7 @@ return Architecture::define()
     ->layerPattern('Middleware', '/^Crustum\\\\Ai\\\\(Middleware|Pipeline)\\\\.*$/')
     ->layerPattern('Model', '/^Crustum\\\\Ai\\\\Model\\\\.*$/')
     ->layerPattern('Tools', '/^Crustum\\\\Ai\\\\Tools\\\\.*$/')
+    ->layerPattern('Mcp', '/^Crustum\\\\Ai\\\\Mcp\\\\.*$/')
     ->layerPattern('Prompts', '/^Crustum\\\\Ai\\\\Prompts\\\\.*$/')
     ->layerPattern('Approvals', '/^Crustum\\\\Ai\\\\Approvals\\\\.*$/')
     ->layerPattern('TestSuite', '/^Crustum\\\\Ai\\\\TestSuite\\\\.*$/')
@@ -62,11 +63,12 @@ return Architecture::define()
         'Prompts' => ['+Approvals'],
         'Files' => ['Model', '+Prompts', 'PendingResponses'],
         'Tools' => ['Files', 'Foundation'],
+        'Mcp' => ['Tools', 'Foundation'],
         'Middleware' => ['+Prompts', 'Model', 'RunContext'],
         'Stores' => ['Files', 'Foundation'],
         'Storage' => ['Foundation', 'Model', 'Approvals', 'Files'],
         'Gateway' => ['+Tools', '+Prompts', 'Stores', 'Event', 'RunContext'],
-        'Providers' => ['+Gateway', 'Middleware', 'Model', 'Event'],
+        'Providers' => ['+Gateway', 'Middleware', 'Model', 'Event', 'Mcp'],
         'Event' => ['Providers', '+Prompts', 'Stores'],
         'PendingResponses' => ['+Providers'],
         'Agents' => ['+Providers', '+PendingResponses'],

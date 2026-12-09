@@ -3,10 +3,13 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Gateway;
 
+use Cake\Collection\Collection;
 use Cake\Collection\CollectionInterface;
 use Closure;
 use Crustum\Ai\Contracts\Gateway\StoreGateway;
 use Crustum\Ai\Contracts\Providers\StoreProvider;
+use Crustum\Ai\Enums\StoreDocumentStatus;
+use Crustum\Ai\Responses\Data\StoreDocument;
 use Crustum\Ai\Responses\Data\StoreFileCounts;
 use Crustum\Ai\Store;
 use Crustum\Ai\Stores;
@@ -30,6 +33,13 @@ class FakeStoreGateway implements StoreGateway
      * Whether to prevent operations without fake responses
      */
     protected bool $preventStrayOperations = false;
+
+    /**
+     * The documents in each fake vector store, keyed by store ID and then document ID.
+     *
+     * @var array<string, array<string, \Crustum\Ai\Responses\Data\StoreDocument>>
+     */
+    protected array $documents = [];
 
     /**
      * Constructor.
@@ -158,7 +168,25 @@ class FakeStoreGateway implements StoreGateway
         string $fileId,
         array $metadata = [],
     ): string {
+        $this->documents[$storeId][$fileId] = new StoreDocument($fileId, $fileId, StoreDocumentStatus::Completed, $metadata);
+
         return $fileId;
+    }
+
+    /**
+     * List the documents in a vector store.
+     *
+     * @param \Crustum\Ai\Contracts\Providers\StoreProvider $provider The store provider instance
+     * @param string $storeId The store identifier
+     * @return \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\StoreDocument>
+     */
+    public function listFiles(
+        StoreProvider $provider,
+        string $storeId,
+    ): CollectionInterface {
+        return new Collection((function () use ($storeId): iterable {
+            yield from array_values($this->documents[$storeId] ?? []);
+        })());
     }
 
     /**
@@ -174,6 +202,8 @@ class FakeStoreGateway implements StoreGateway
         string $storeId,
         string $documentId,
     ): bool {
+        unset($this->documents[$storeId][$documentId]);
+
         return true;
     }
 
@@ -188,6 +218,8 @@ class FakeStoreGateway implements StoreGateway
         StoreProvider $provider,
         string $storeId,
     ): bool {
+        unset($this->documents[$storeId]);
+
         return true;
     }
 
@@ -199,6 +231,25 @@ class FakeStoreGateway implements StoreGateway
     public function preventStrayOperations(bool $prevent = true): static
     {
         $this->preventStrayOperations = $prevent;
+
+        return $this;
+    }
+
+    /**
+     * Seed a fake vector store with the given documents or file IDs.
+     *
+     * @param string $storeId Store identifier
+     * @param array<int, \Crustum\Ai\Responses\Data\StoreDocument|string> $documents Documents or file IDs
+     */
+    public function withDocuments(string $storeId, array $documents): static
+    {
+        foreach ($documents as $document) {
+            $document = is_string($document)
+                ? new StoreDocument($document, $document, StoreDocumentStatus::Completed)
+                : $document;
+
+            $this->documents[$storeId][$document->id] = $document;
+        }
 
         return $this;
     }

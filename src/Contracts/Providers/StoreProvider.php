@@ -75,6 +75,14 @@ interface StoreProvider extends Provider
     public function storeGateway(): StoreGateway;
 
     /**
+     * List the documents in a vector store, fetching further pages as the collection is iterated.
+     *
+     * @param string $storeId Store ID
+     * @return \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\StoreDocument>
+     */
+    public function listStoreFiles(string $storeId): CollectionInterface;
+
+    /**
      * Set the provider's store gateway.
      *
      * @param \Crustum\Ai\Contracts\Gateway\StoreGateway $gateway Store gateway

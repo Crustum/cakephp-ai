@@ -129,7 +129,7 @@ trait MapsAttachmentsTrait
     }
 
     /**
-     * Build a unique, Bedrock-compliant document name.
+     * Build a document name from Bedrock's allowed characters, at most 200 long.
      *
      * @param \Crustum\Ai\Files\Document $document Document attachment
      * @return string
@@ -140,7 +140,41 @@ trait MapsAttachmentsTrait
         $name = pathinfo($name, PATHINFO_FILENAME) ?: $name;
         $name = preg_replace('/[^A-Za-z0-9\-\(\)\[\] ]+/', '-', $name);
 
-        return trim((string)preg_replace('/\s+/', ' ', (string)$name)) ?: 'document';
+        return rtrim(substr(trim((string)preg_replace('/\s+/', ' ', (string)$name)), 0, 200)) ?: 'document';
+    }
+
+    /**
+     * Number every repeat of a document name in message order ("report", "report (2)"), as Bedrock rejects duplicates.
+     *
+     * @param array<int, array<string, mixed>> $messages Formatted messages
+     * @return array<int, array<string, mixed>>
+     */
+    protected function ensureUniqueDocumentNames(array $messages): array
+    {
+        $used = [];
+
+        foreach ($messages as $m => $message) {
+            foreach ($message['content'] ?? [] as $b => $block) {
+                if (!isset($block['document']['name'])) {
+                    continue;
+                }
+
+                $base = $block['document']['name'];
+                $name = $block['document']['name'];
+
+                $suffix = 2;
+
+                while (isset($used[strtolower($name)])) {
+                    $name = rtrim(substr($base, 0, 200 - strlen(" ({$suffix})"))) . " ({$suffix})";
+                    $suffix++;
+                }
+
+                $used[strtolower($name)] = true;
+                $messages[$m]['content'][$b]['document']['name'] = $name;
+            }
+        }
+
+        return $messages;
     }
 
     /**

@@ -168,3 +168,50 @@ test('gpt-image edits moderation can be set through provider options', function 
     aiAssertHttpSent(fn(AiHttpRequest $request): bool => str_contains($request->rawBody, 'name="moderation"')
         && str_contains($request->rawBody, "\r\n\r\nauto\r\n"));
 });
+
+test('chatgpt-image models send the image as a gpt-image edit', function (): void {
+    aiHttpFake(['*' => fakeOpenAiImageEditResponse()]);
+
+    Image::of('Make it brighter')
+        ->attachments([new Base64Image(base64_encode('source-bytes'), 'image/png')])
+        ->generate(provider: 'openai', model: 'chatgpt-image-latest');
+
+    aiAssertHttpSent(fn(AiHttpRequest $request): bool => str_ends_with($request->url(), 'images/edits')
+        && hasImageFile($request, 'image[]', 'source-bytes', 'image.png')
+        && str_contains($request->rawBody, 'name="moderation"')
+        && !str_contains($request->rawBody, 'name="response_format"'));
+});
+
+test('a mask given as a provider option is sent as the mask file', function (): void {
+    aiHttpFake(['*' => fakeOpenAiImageEditResponse()]);
+
+    LocalDisk::put('images', 'mask.png', 'mask-bytes');
+
+    Image::of('Remove the selected object')
+        ->attachments([new Base64Image(base64_encode('source-bytes'), 'image/png')])
+        ->withProviderOptions(['mask' => new StoredImage('mask.png', 'images')])
+        ->generate(provider: 'openai', model: 'gpt-image-2');
+
+    aiAssertHttpSent(fn(AiHttpRequest $request): bool => str_ends_with($request->url(), 'images/edits')
+        && hasImageFile($request, 'image[]', 'source-bytes', 'image.png')
+        && hasImageFile($request, 'mask', 'mask-bytes', 'mask.png'));
+
+    LocalDisk::cleanup('images');
+});
+
+test('a provider image cannot be used as a mask', function (): void {
+    aiHttpFake(['*' => fakeOpenAiImageEditResponse()]);
+
+    Image::of('Remove the selected object')
+        ->attachments([new Base64Image(base64_encode('source-bytes'), 'image/png')])
+        ->withProviderOptions(['mask' => new ProviderImage('file-123')])
+        ->generate(provider: 'openai', model: 'gpt-image-2');
+})->throws(InvalidArgumentException::class, 'Unsupported image attachment type');
+
+test('a mask cannot be used without an image to edit', function (): void {
+    aiHttpFake(['*' => fakeOpenAiImageEditResponse()]);
+
+    Image::of('Remove the selected object')
+        ->withProviderOptions(['mask' => new Base64Image(base64_encode('mask-bytes'), 'image/png')])
+        ->generate(provider: 'openai', model: 'gpt-image-2');
+})->throws(InvalidArgumentException::class, 'An image mask can only be used when editing an attached image.');

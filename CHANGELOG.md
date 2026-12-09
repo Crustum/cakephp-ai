@@ -17,6 +17,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Boolean classification criteria may be arrays: they are sent through `toText()` so arrays arrive as JSON on the OpenAI decisions endpoint.
 - Streaming tool input: text-streaming gateways yield `ToolInputStart` / `ToolInputDelta` as a tool call's arguments arrive (Anthropic requests `eager_input_streaming` on streamed function tools); a call cut off by the length limit is withheld from the run and surfaces as `ToolInputError` instead. The Vercel (`tool-input-start/delta/error`) and AG-UI (`TOOL_CALL_START` / `TOOL_CALL_ARGS` / `TOOL_CALL_END` / `TOOL_CALL_RESULT`) protocols carry the streamed input through.
 - Mistral and OpenRouter tools marked `#[Strict]` are sent with strict function definitions (`strict: true`) through the shared `supportsStrictTools()` gate (default off, so Groq keeps omitting it).
+- Open Responses provider driver (`open-responses`): Responses-API text generation with multi-step tool loops, structured output, streaming (reasoning deltas, tool input events), and attachments whose provider options resolve by provider name. Requests are stateless by default (`store: false`) unless the `store` option opts in, in which case continuations reuse `previous_response_id`.
+- Laravel Cloud AI gateway provider (`laravel-cloud`): Claude models are sent unprefixed to the Messages endpoint with Bearer auth and configurable version/beta headers (the meta model still reports the requested catalog id, including on streams); every other model goes to the Open Responses endpoint and always stays stateless. Provider options merge per route with the `laravel-cloud` options winning, and configured URLs normalize to the gateway root.
+- Vector store document listing: `Store::documents()` lazily pages through a store's documents (`StoreDocument` with id, source file id, processing status, and metadata); faked stores track added/removed documents and can be seeded.
+- Conversation history caching with the `#[CacheMessages]` attribute: Anthropic and OpenRouter stamp an automatic top-level cache breakpoint, Bedrock appends a cache point after the last message on every step. A `1h` messages cache requires the explicit breakpoints to use the same TTL (validated with descriptive errors), and an automatic cache from provider options takes precedence.
+- OpenRouter honors the `CacheInstructions` attribute: the system message is sent as a cached block (with TTL support) instead of plain text.
+- Audio attachments on the OpenAI-compatible driver: audio maps to `input_audio` parts with the format derived from the MIME type (or sniffed from the content, `finfo` fallback), covering stored, remote, and uploaded audio. Cohere keeps rejecting audio attachments.
+- Image masks for OpenAI image edits: a `mask` provider option is sent as the edit mask (rejected without an attached image), and `chatgpt-image` models are handled like the `gpt-image` family.
+- Failed steps and stream errors keep the usage the provider reported before the failure (`StepFailed::$usage`, streaming `Error::$usage`).
+- Provider tool events carry the `invocation_id` they belong to.
+- The run logs a warning naming the provider tools a provider skipped because it does not support them.
+- `SimilaritySearch` subclasses can override the search through `search()`; the `using` callback is now optional.
+- Optional MCP support: MCP is disabled by default and no longer required to install. Install either the `crustum/mcp` or the `cakedc/cakephp-mcp` package and select it with the `Ai.mcp.driver` setting (`AI_MCP_DRIVER` env). Without a package the application boots and agents run normally; any explicit MCP use fails with a clear error telling what to install and enable.
+- Second MCP stack: agents can use tools from `cakedc/cakephp-mcp` servers through a named `Mcp.clients` entry, with the same tool behavior as the `crustum/mcp` stack (raw server tool names, structured results as JSON, tool errors with the standard prefix). Only app mode is supported: per-user OAuth sign-in, the tool catalog, and in-process hosting of `cakedc` server tools are out of scope.
 
 ### Changed
 
@@ -34,6 +47,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Replaying an AG-UI tool result keeps the provider call id on both the rebuilt call and the result.
 - OpenAI-compatible tool loops replay reasoning under the field the server used (`reasoning` vs `reasoning_content`); the DeepSeek message mapper was collapsed onto the shared mapper with an empty `reasoning_content` default.
 - Provider text-model defaults refreshed (Anthropic smartest `claude-fable-5-2`; OpenAI/Azure `gpt-6.2-sol` / `gpt-6.2-astra`; Bedrock cheapest `global.anthropic.claude-haiku-5-5`; Gemini `gemini-4-hydrogen` / `gemini-4-carbon`; OpenRouter `claude-haiku-5.5` / `claude-fable-5.2`), with the matching `config/ai.php` env defaults.
+- OpenRouter errors delivered inside a `200` response now throw failover exceptions (`429` → rate-limited, overloaded codes → provider-overloaded) instead of a generic error.
+- A provider stream that ends before its finish event now throws instead of returning an incomplete step (all streaming gateways); a later empty Anthropic `message_delta` without a stop reason keeps the earlier one.
+- Ollama sends a tool step's thinking back with its tool call, so thinking models see their reasoning within the turn (streamed and parsed).
+- Repeated Bedrock document names are numbered in message order (`report`, `report (2)`, case-insensitive) and truncated to 200 characters, since Bedrock rejects duplicates.
+- ElevenLabs transcribes remote audio through `source_url` instead of downloading the file; the Laravel Cloud gateway rejects provider file IDs and remote file URLs on both routes.
+- Resumed approval tool results are sent in the order the calls were made, so signed follow-ups keep verifying.
+- Generated conversation titles are trimmed before shortening.
+- Gemini audio that already is WAV is returned unchanged instead of being PCM-wrapped.
+- OpenAI-compatible request bodies no longer escape forward slashes, fixing large PDF attachments rejected by OpenRouter.
 
 ### Fixed
 
@@ -41,6 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - OpenAI custom `voice_*` voice IDs are sent as `{"id": ...}` objects; built-in voices still pass through unchanged.
 - OpenAI-compatible gateways run tool calls sent without an index (inferred from id/name boundaries) or finished with `stop` instead of `tool_calls`; `length`-cut tool calls are still discarded.
 - Structured output is decoded from a code fence even when its backticks are unpaired (leading run plus an optional trailing fragment).
+- Fake reranking responses that are not rankings now throw instead of being returned as-is.
 
 ## [2.2.0]
 

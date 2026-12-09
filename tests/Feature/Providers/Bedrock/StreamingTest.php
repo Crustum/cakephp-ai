@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use Aws\MockHandler;
 use Aws\Result;
+use Crustum\Ai\Exception\StreamErrorException;
 use Crustum\Ai\Gateway\TextGenerationLoop;
 use Crustum\Ai\Streaming\Event\ReasoningDelta;
 use Crustum\Ai\Streaming\Event\ReasoningEnd;
@@ -401,3 +402,12 @@ describe('text streaming', function (): void {
         ]);
     });
 });
+
+test('streaming without a message stop throws', function (): void {
+    $client = $this->fakeBedrockStream([
+        $this->contentBlockStart(0),
+        $this->contentBlockDelta(0, ['text' => 'Partial']),
+    ]);
+
+    iterator_to_array((new TextGenerationLoop($this->gatewayWithClient($client)))->stream('inv-1', $this->bedrockProvider(), 'anthropic.claude-opus-4-7-v1:0', null));
+})->throws(StreamErrorException::class, 'The provider ended the stream without completing the step.');

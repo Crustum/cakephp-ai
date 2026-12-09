@@ -160,6 +160,10 @@ trait HandlesTextStreamingTrait
             }
         }
 
+        if ($finishReason === null) {
+            return null;
+        }
+
         yield from $this->endReasoning($invocationId, $reasoningId);
 
         if ($textStartEmitted) {

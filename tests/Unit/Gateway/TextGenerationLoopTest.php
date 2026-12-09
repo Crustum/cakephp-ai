@@ -2,6 +2,8 @@
 declare(strict_types=1);
 
 use Cake\Event\EventManager;
+use Cake\Log\Engine\ArrayLog;
+use Cake\Log\Log;
 use Crustum\Ai\Approvals\ApprovalMismatchException;
 use Crustum\Ai\Approvals\Decision;
 use Crustum\Ai\Attributes\RepairToolCalls;
@@ -561,7 +563,8 @@ test('it resumes a paused step running only the still-pending gated call', funct
     expect($gated->calls)->toBe(1)
         ->and($ungated->calls)->toBe(0)
         ->and($response->hasPendingApprovals())->toBeFalse()
-        ->and($response->toolResults->map(fn($r): string => $r->id)->toList())->toBe(['call-ungated', 'call-gated'])
+        ->and($response->toolResults->map(fn($r): string => $r->id)->toList())->toBe(['call-gated', 'call-ungated'])
+        ->and(collect($gateway->messages[0])->filter(fn($message): bool => $message instanceof ToolResultMessage)->first()->toolResults->map(fn($r): string => $r->id)->toList())->toBe(['call-gated', 'call-ungated'])
         ->and($response->text)->toBe('done');
 });
 
@@ -1114,24 +1117,35 @@ test('it sends the deferred tools as regular tools on a streamed generation when
 });
 
 test('it drops provider tools the provider does not support before calling the gateway', function (): void {
-    $gateway = new TextGenerationLoopFakeGateway([
-        new StepResponse('done', [], FinishReason::Stop, new TextUsage(), new Meta('fake', 'model')),
-    ]);
-    $regular = new TextGenerationLoopCountingTool();
-    $webSearch = new WebSearch();
+    Log::setConfig('text_generation_loop_test', ['className' => ArrayLog::class, 'levels' => ['warning']]);
 
-    $provider = Double::for(TextProvider::class, SupportsWebSearch::class);
-    $provider->allows('name')->returns('fake');
+    try {
+        $gateway = new TextGenerationLoopFakeGateway([
+            new StepResponse('done', [], FinishReason::Stop, new TextUsage(), new Meta('fake', 'model')),
+        ]);
+        $regular = new TextGenerationLoopCountingTool();
+        $webSearch = new WebSearch();
 
-    (new TextGenerationLoop($gateway))->generate(
-        $provider,
-        'model',
-        null,
-        [],
-        [$regular, new WebFetch(), $webSearch, new CodeExecution()],
-    );
+        $provider = Double::for(TextProvider::class, SupportsWebSearch::class);
+        $provider->allows('name')->returns('fake');
 
-    expect($gateway->tools)->toBe([[$regular, $webSearch]]);
+        (new TextGenerationLoop($gateway))->generate(
+            $provider,
+            'model',
+            null,
+            [],
+            [$regular, new WebFetch(), $webSearch, new CodeExecution()],
+        );
+
+        expect($gateway->tools)->toBe([[$regular, $webSearch]]);
+
+        /** @var \Cake\Log\Engine\ArrayLog $engine */
+        $engine = Log::engine('text_generation_loop_test');
+
+        expect($engine->read())->toBe(['warning: AI provider [fake] skipped provider tools it does not support: [WebFetch, CodeExecution].']);
+    } finally {
+        Log::drop('text_generation_loop_test');
+    }
 });
 
 test('it rejects more than one tool search wrapper on a supporting provider', function (): void {

@@ -11,7 +11,7 @@
 
     <arg value="s"/>
 
-    <description>AI Plugin coding standard - Laravel AI port to CakePHP</description>
+    <description>AI Plugin coding standard</description>
     <rule ref="./vendor/cakephp/cakephp-codesniffer/CakePHP">
         <exclude name="CakePHP.Commenting.FunctionComment.MissingParamComment"/>
         <exclude name="Generic.Files.LineEndings.InvalidEOLChar"/>

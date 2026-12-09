@@ -274,6 +274,6 @@ class RememberConversation
             return Text::truncate($prompt->prompt, 100);
         }
 
-        return Text::truncate($response->text, 100);
+        return Text::truncate(trim($response->text), 100);
     }
 }

@@ -20,6 +20,7 @@ use Crustum\Ai\Streaming\Event\ToolInputError;
 use Crustum\Ai\Streaming\Event\ToolInputStart;
 use Crustum\Ai\StructuredAnonymousAgent;
 use Crustum\Ai\Test\Support\Database\ConversationTable;
+use Crustum\Ai\Test\Support\Http\AiHttpResponseDefinition;
 use Crustum\JsonSchema\Types\Type;
 
 if (!class_exists('RequestException', false)) {
@@ -236,6 +237,28 @@ if (!function_exists('configureOpenAiCompatible')) {
             'url' => 'http://localhost:1234/v1',
             'key' => 'test-key',
             'models' => ['text' => ['default' => 'local-model']],
+        ]);
+    }
+}
+
+if (!function_exists('fakeOpenAiCompatibleResponse')) {
+    /**
+     * Fake a simple OpenAI-compatible chat completion response (test helper).
+     *
+     * @param string $content Response content.
+     */
+    function fakeOpenAiCompatibleResponse(string $content): AiHttpResponseDefinition
+    {
+        return aiHttpResponse([
+            'id' => 'chatcmpl-123',
+            'object' => 'chat.completion',
+            'model' => 'local-model',
+            'choices' => [[
+                'index' => 0,
+                'message' => ['role' => 'assistant', 'content' => $content],
+                'finish_reason' => 'stop',
+            ]],
+            'usage' => ['prompt_tokens' => 1, 'completion_tokens' => 1],
         ]);
     }
 }

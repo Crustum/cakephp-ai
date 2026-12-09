@@ -5,6 +5,7 @@ namespace Crustum\Ai\Event;
 
 use Crustum\Ai\Contracts\Agent;
 use Crustum\Ai\Contracts\Providers\TextProvider;
+use Crustum\Ai\Responses\Data\TextUsage;
 use Throwable;
 
 /**
@@ -25,6 +26,7 @@ class StepFailed extends AiEvent
      * @param bool $isFinalStep Whether this is the final step
      * @param \Throwable $exception The failure
      * @param float $time Wall time spent in the provider call before it failed, in milliseconds
+     * @param \Crustum\Ai\Responses\Data\TextUsage|null $usage The usage the provider reported before the step failed, if any
      */
     public function __construct(
         public string $invocationId,
@@ -35,6 +37,7 @@ class StepFailed extends AiEvent
         public bool $isFinalStep,
         public Throwable $exception,
         public float $time,
+        public ?TextUsage $usage = null,
     ) {
         parent::__construct([
             'invocationId' => $invocationId,
@@ -45,6 +48,7 @@ class StepFailed extends AiEvent
             'isFinalStep' => $isFinalStep,
             'exception' => $exception,
             'time' => $time,
+            'usage' => $usage,
         ], $agent);
     }
 }

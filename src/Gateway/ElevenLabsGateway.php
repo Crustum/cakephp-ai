@@ -11,6 +11,7 @@ use Crustum\Ai\Contracts\Gateway\TranscriptionGateway;
 use Crustum\Ai\Contracts\Providers\AudioProvider;
 use Crustum\Ai\Contracts\Providers\Provider;
 use Crustum\Ai\Contracts\Providers\TranscriptionProvider;
+use Crustum\Ai\Files\RemoteAudio;
 use Crustum\Ai\Gateway\Trait\HandlesFailoverErrorsTrait;
 use Crustum\Ai\Gateway\Trait\MergesHeadersTrait;
 use Crustum\Ai\Http\Contract\HttpResponseInterface;
@@ -125,16 +126,20 @@ class ElevenLabsGateway implements AudioGateway, TranscriptionGateway
     ): TranscriptionResponse {
         [$query, $body] = $this->splitQueryOptions($providerOptions, ['enable_logging']);
 
+        $client = $this->client($provider, $timeout)->withQueryParameters($query);
+
+        if (!$audio instanceof RemoteAudio) {
+            $client = $client->attach('file', $audio->content(), 'file', array_filter(['Content-Type' => $audio->mimeType()]));
+        }
+
         $response = $this->withErrorHandling(
             $provider->name(),
-            fn(): HttpResponseInterface => $this->client($provider, $timeout)
-                ->withQueryParameters($query)
-                ->attach('file', $audio->content(), 'file', array_filter(['Content-Type' => $audio->mimeType()]))
-                ->post('speech-to-text', array_merge($body, array_filter([
-                    'model_id' => $model,
-                    'language_code' => $language,
-                    'diarize' => $diarize ? 'true' : 'false',
-                ]))),
+            fn(): HttpResponseInterface => $client->post('speech-to-text', array_merge($body, array_filter([
+                'model_id' => $model,
+                'source_url' => $audio instanceof RemoteAudio ? $audio->url : null,
+                'language_code' => $language,
+                'diarize' => $diarize ? 'true' : 'false',
+            ]))),
         );
 
         $data = $response->getJson() ?? [];

@@ -38,7 +38,7 @@ trait MapsAttachmentsTrait
      */
     protected function mapAttachments(CollectionInterface $attachments, Provider $provider): array
     {
-        $providerKey = Lab::tryFrom($provider->driver()) ?? $provider->driver();
+        $providerKey = $this->attachmentProviderKey($provider);
 
         return $attachments->map(function ($attachment) use ($providerKey): array {
             if (!$attachment instanceof File && !$attachment instanceof UploadedFile) {
@@ -122,6 +122,17 @@ trait MapsAttachmentsTrait
                 ? array_merge($attachment->providerOptions($providerKey), $part)
                 : $part;
         })->toList();
+    }
+
+    /**
+     * Resolve the provider key passed to attachment provider options callbacks.
+     *
+     * @param \Crustum\Ai\Contracts\Providers\Provider $provider Provider instance
+     * @return \Crustum\Ai\Enums\Lab|string
+     */
+    protected function attachmentProviderKey(Provider $provider): Lab|string
+    {
+        return Lab::tryFrom($provider->driver()) ?? $provider->driver();
     }
 
     /**

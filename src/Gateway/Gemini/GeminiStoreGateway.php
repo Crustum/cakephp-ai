@@ -9,14 +9,17 @@ use Cake\Event\EventManagerInterface;
 use Cake\Utility\Hash;
 use Crustum\Ai\Contracts\Gateway\StoreGateway;
 use Crustum\Ai\Contracts\Providers\StoreProvider;
+use Crustum\Ai\Enums\StoreDocumentStatus;
 use Crustum\Ai\Exception\AiException;
 use Crustum\Ai\Gateway\Gemini\Trait\CreatesGeminiClientTrait;
 use Crustum\Ai\Gateway\Gemini\Trait\HandlesGeminiErrorsTrait;
 use Crustum\Ai\Gateway\Trait\EncodesResourceIdsTrait;
 use Crustum\Ai\Http\Contract\HttpResponseInterface;
+use Crustum\Ai\Responses\Data\StoreDocument;
 use Crustum\Ai\Responses\Data\StoreFileCounts;
 use Crustum\Ai\Store;
 use Crustum\Ai\Support\Sleeper;
+use Crustum\Ai\Utility\Value;
 use DateInterval;
 
 /**
@@ -195,6 +198,92 @@ class GeminiStoreGateway implements StoreGateway
             is_array($value) => ['key' => $key, 'stringListValue' => ['values' => $value]],
             default => ['key' => $key, 'stringValue' => (string)$value],
         })->values()->toList();
+    }
+
+    /**
+     * List the documents in a vector store, without file IDs, which Gemini does not return.
+     *
+     * @param \Crustum\Ai\Contracts\Providers\StoreProvider $provider Store provider
+     * @param string $storeId Store identifier
+     * @return \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\StoreDocument>
+     */
+    public function listFiles(
+        StoreProvider $provider,
+        string $storeId,
+    ): CollectionInterface {
+        return new Collection((function () use ($provider, $storeId): iterable {
+            $storeId = $this->normalizeStoreId($storeId);
+            $pageToken = null;
+
+            do {
+                $query = http_build_query(array_filter([
+                    'pageSize' => 20,
+                    'pageToken' => $pageToken,
+                ]));
+
+                $response = $this->withErrorHandling(
+                    $provider->name(),
+                    fn(): HttpResponseInterface => $this->client($provider)
+                        ->get("{$storeId}/documents" . ($query === '' ? '' : '?' . $query)),
+                );
+
+                $data = $response->getJson() ?? [];
+
+                foreach ($data['documents'] ?? [] as $document) {
+                    yield new StoreDocument(
+                        id: basename((string)($document['name'] ?? '')),
+                        status: $this->documentStatus($document['state'] ?? null),
+                        metadata: $this->parseMetadata(is_array($document['customMetadata'] ?? null) ? $document['customMetadata'] : []),
+                    );
+                }
+
+                $pageToken = $data['nextPageToken'] ?? null;
+            } while (Value::filled($pageToken));
+        })());
+    }
+
+    /**
+     * Map a Gemini document state to a document status.
+     */
+    protected function documentStatus(?string $state): ?StoreDocumentStatus
+    {
+        return match ($state) {
+            'STATE_ACTIVE' => StoreDocumentStatus::Completed,
+            'STATE_PENDING' => StoreDocumentStatus::Pending,
+            'STATE_FAILED' => StoreDocumentStatus::Failed,
+            default => null,
+        };
+    }
+
+    /**
+     * Parse metadata from the custom metadata format of Gemini.
+     *
+     * @param array<int, mixed> $metadata Custom metadata entries
+     * @return array<string, mixed>
+     */
+    protected function parseMetadata(array $metadata): array
+    {
+        $parsed = [];
+
+        foreach ($metadata as $entry) {
+            if (!is_array($entry)) {
+                continue;
+            }
+
+            $key = $entry['key'] ?? null;
+
+            if (!is_string($key) && !is_int($key)) {
+                continue;
+            }
+
+            $parsed[$key] = match (true) {
+                isset($entry['numericValue']) => $entry['numericValue'],
+                isset($entry['stringListValue']) && is_array($entry['stringListValue']) => $entry['stringListValue']['values'] ?? [],
+                default => $entry['stringValue'] ?? null,
+            };
+        }
+
+        return $parsed;
     }
 
     /**

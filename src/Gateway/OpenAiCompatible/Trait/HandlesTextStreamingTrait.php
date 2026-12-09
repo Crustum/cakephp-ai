@@ -194,6 +194,10 @@ trait HandlesTextStreamingTrait
             }
         }
 
+        if ($finishReason === null) {
+            return null;
+        }
+
         if ($reasoningId !== null) {
             yield (new ReasoningEnd(
                 $this->generateEventId(),
@@ -228,7 +232,7 @@ trait HandlesTextStreamingTrait
             toolCalls: $toolCalls,
             finishReason: $toolCalls !== []
                 ? FinishReason::ToolCalls
-                : $this->extractFinishReason(['finish_reason' => $finishReason ?? '']),
+                : $this->extractFinishReason(['finish_reason' => $finishReason]),
             usage: $usage ?? new TextUsage(0, 0),
             meta: new Meta($provider->name(), $responseModel),
             replayBlocks: $currentReasoning === '' ? [] : [['type' => 'reasoning', $reasoningField => $currentReasoning]],

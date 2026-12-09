@@ -7,6 +7,7 @@ use Crustum\Ai\Approvals\Approval;
 use Crustum\Ai\Contracts\Approvable;
 use Crustum\Ai\Contracts\Tool;
 use Crustum\Ai\Schema\SchemaNormalizer;
+use Crustum\Ai\Support\McpDriver;
 use Crustum\Ai\Tools\Trait\NormalizesMcpResultTrait;
 use Crustum\Ai\Trait\InteractsWithApprovalsTrait;
 use Crustum\JsonSchema\Contracts\JsonSchema;
@@ -31,6 +32,9 @@ class McpTool implements Approvable, Tool
      */
     public function __construct(protected McpClientTool $tool)
     {
+        if (!McpDriver::isCrustumMcp() || !McpDriver::isCrustumMcpAvailable()) {
+            McpDriver::requireCrustumMcp();
+        }
     }
 
     /**

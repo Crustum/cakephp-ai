@@ -92,6 +92,7 @@ jobs:
         export CODECOVERAGE=1
         export REDIS_HOST=localhost
         export REDIS_PORT=6379
+        export AI_MCP_DRIVER=crustum/mcp
         if [[ "${{ matrix.db-type }}" == 'mysql' ]]; then export db_dsn='mysql://root:root@127.0.0.1:3306/ai_test?encoding=utf8mb4&timezone=UTC&cacheMetadata=true&quoteIdentifiers=true&persistent=false'; fi
         if [[ "${{ matrix.db-type }}" == 'pgsql' ]]; then export db_dsn='postgres://postgres:postgres@127.0.0.1:5432/rhythm_test?encoding=utf8&timezone=UTC&cacheMetadata=true&quoteIdentifiers=true&persistent=false'; fi
         vendor/bin/pest --compact --configuration=phpunit.xml.dist --coverage-clover=coverage.xml
@@ -101,6 +102,7 @@ jobs:
       run: |
         export REDIS_HOST=localhost
         export REDIS_PORT=6379
+        export AI_MCP_DRIVER=crustum/mcp
         if [[ "${{ matrix.db-type }}" == 'mysql' ]]; then export db_dsn='mysql://root:root@127.0.0.1:3306/ai_test?encoding=utf8mb4&timezone=UTC&cacheMetadata=true&quoteIdentifiers=true&persistent=false'; fi
         if [[ "${{ matrix.db-type }}" == 'pgsql' ]]; then export db_dsn='postgres://postgres:postgres@127.0.0.1:5432/rhythm_test?encoding=utf8&timezone=UTC&cacheMetadata=true&quoteIdentifiers=true&persistent=false'; fi
         vendor/bin/pest --compact --configuration=phpunit.xml.dist
@@ -108,6 +110,47 @@ jobs:
     - name: Submit code coverage
       if: matrix.db-type == 'mysql' && matrix.dependencies == 'highest'
       uses: codecov/codecov-action@v4
+
+  testsuite-mcp-disabled:
+    runs-on: ubuntu-24.04
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: ai_test
+        ports:
+          - 3306:3306
+        options: --health-cmd="mysql -h 127.0.0.1 -P 3306 -u root -proot -e 'SELECT 1;'" --health-interval=10s --health-timeout=5s --health-retries=5
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Setup PHP
+      uses: shivammathur/setup-php@v2
+      with:
+        php-version: '8.4'
+        extensions: mbstring, intl, curl, simplexml, pdo_mysql, redis
+        coverage: none
+        ini-values: apc.enable_cli = 1, zend.assertions = 1
+
+    - name: Cache composer dependencies
+      uses: actions/cache@v4
+      with:
+        path: ~/.composer/cache
+        key: ${{ runner.os }}-composer-${{ hashFiles('composer.json') }}
+
+    - name: composer install
+      run: composer install --prefer-dist --no-progress
+
+    - name: Run Pest in MCP disabled mode
+      run: |
+        export REDIS_HOST=localhost
+        export REDIS_PORT=6379
+        export AI_MCP_DRIVER=disabled
+        export db_dsn='mysql://root:root@127.0.0.1:3306/ai_test?encoding=utf8mb4&timezone=UTC&cacheMetadata=true&quoteIdentifiers=true&persistent=false'
+        vendor/bin/pest --compact --configuration=phpunit.xml.dist tests/Unit/Support/McpDriverTest.php tests/Unit/Tools/AgentToolTest.php
 
   cs-stan:
     name: Coding Standard & Static Analysis

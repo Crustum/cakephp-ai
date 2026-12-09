@@ -1,8 +1,10 @@
 <?php
 declare(strict_types=1);
 
+use Crustum\Ai\Event\StepFailed;
 use Crustum\Ai\Exception\StreamErrorException;
 use Crustum\Ai\Responses\Data\FinishReason;
+use Crustum\Ai\Responses\Data\TextUsage;
 use Crustum\Ai\Streaming\Event\Citation as CitationEvent;
 use Crustum\Ai\Streaming\Event\Error;
 use Crustum\Ai\Streaming\Event\ProviderToolEvent;
@@ -17,6 +19,7 @@ use Crustum\Ai\Streaming\Event\TextStart;
 use Crustum\Ai\Streaming\Event\ToolCall as ToolCallEvent;
 use Crustum\Ai\Streaming\Event\ToolResult as ToolResultEvent;
 use Crustum\Ai\Test\Fixtures\Agents\ProviderOptionsWithToolsAgent;
+use Crustum\Ai\TestSuite\AiFlow;
 
 describe('text streaming', function (): void {
     test('streaming emits text events', function (): void {
@@ -139,15 +142,17 @@ describe('tool calls', function (): void {
                     status: 200,
                     headers: ['Content-Type' => 'text/event-stream'],
                 ),
-                aiHttpResponse([
-                    'id' => 'msg_2',
-                    'type' => 'message',
-                    'role' => 'assistant',
-                    'model' => 'claude-sonnet-4-6',
-                    'content' => [['type' => 'text', 'text' => 'The number is 72019']],
-                    'stop_reason' => 'end_turn',
-                    'usage' => ['input_tokens' => 20, 'output_tokens' => 10],
-                ]),
+                aiHttpResponse(
+                    body: $this->ssePayload([
+                        $this->messageStart(),
+                        $this->contentBlockStart(0, ['type' => 'text', 'text' => '']),
+                        $this->contentBlockDelta(0, ['type' => 'text_delta', 'text' => 'The number is 72019']),
+                        $this->contentBlockStop(0),
+                        $this->messageDelta('end_turn', 10),
+                    ]),
+                    status: 200,
+                    headers: ['Content-Type' => 'text/event-stream'],
+                ),
             ]),
         ]);
 
@@ -176,15 +181,17 @@ describe('tool calls', function (): void {
                     status: 200,
                     headers: ['Content-Type' => 'text/event-stream'],
                 ),
-                aiHttpResponse([
-                    'id' => 'msg_2',
-                    'type' => 'message',
-                    'role' => 'assistant',
-                    'model' => 'claude-sonnet-4-6',
-                    'content' => [['type' => 'text', 'text' => 'The number is 72019']],
-                    'stop_reason' => 'end_turn',
-                    'usage' => ['input_tokens' => 20, 'output_tokens' => 10],
-                ]),
+                aiHttpResponse(
+                    body: $this->ssePayload([
+                        $this->messageStart(),
+                        $this->contentBlockStart(0, ['type' => 'text', 'text' => '']),
+                        $this->contentBlockDelta(0, ['type' => 'text_delta', 'text' => 'The number is 72019']),
+                        $this->contentBlockStop(0),
+                        $this->messageDelta('end_turn', 10),
+                    ]),
+                    status: 200,
+                    headers: ['Content-Type' => 'text/event-stream'],
+                ),
             ]),
         ]);
 
@@ -658,6 +665,86 @@ describe('error handling', function (): void {
 
         expect($error)->toBeInstanceOf(Error::class)->type->toBe('overloaded_error')->message->toBe('Server overloaded');
     });
+
+    test('streaming error keeps the usage reported before it', function (): void {
+        aiHttpFake([
+            'api.anthropic.com/*' => aiHttpResponse(
+                body: $this->ssePayload([
+                    $this->messageStart(),
+                    $this->contentBlockStart(0, ['type' => 'text', 'text' => '']),
+                    $this->contentBlockDelta(0, ['type' => 'text_delta', 'text' => 'Partial']),
+                    ['type' => 'error', 'error' => ['type' => 'overloaded_error', 'message' => 'Server overloaded']],
+                ]),
+                status: 200,
+                headers: ['Content-Type' => 'text/event-stream'],
+            ),
+        ]);
+
+        $error = null;
+
+        try {
+            $this->collectStreamEvents();
+        } catch (StreamErrorException $streamErrorException) {
+            $error = $streamErrorException->error;
+        }
+
+        $failed = collect(AiFlow::getAiEvents())->filter(fn($event): bool => $event instanceof StepFailed)->toList()[0];
+
+        expect($error->usage)->toEqual(new TextUsage(10, 0))
+            ->and($error->toArray()['usage'])->toBe([
+                'input_tokens' => 10,
+                'output_tokens' => 0,
+                'cache_read_input_tokens' => null,
+                'cache_write_input_tokens' => null,
+                'reasoning_tokens' => null,
+            ])
+            ->and($failed->usage)->toBe($error->usage);
+    });
+
+    test('streaming error after a message delta keeps its cumulative usage', function (): void {
+        aiHttpFake([
+            'api.anthropic.com/*' => aiHttpResponse(
+                body: $this->ssePayload([
+                    $this->messageStart(),
+                    $this->contentBlockStart(0, ['type' => 'text', 'text' => '']),
+                    $this->contentBlockDelta(0, ['type' => 'text_delta', 'text' => 'Partial']),
+                    $this->messageDelta('end_turn', 12),
+                    ['type' => 'error', 'error' => ['type' => 'overloaded_error', 'message' => 'Server overloaded']],
+                ]),
+                status: 200,
+                headers: ['Content-Type' => 'text/event-stream'],
+            ),
+        ]);
+
+        $error = null;
+
+        try {
+            $this->collectStreamEvents();
+        } catch (StreamErrorException $streamErrorException) {
+            $error = $streamErrorException->error;
+        }
+
+        expect($error->usage)->toEqual(new TextUsage(10, 12));
+    });
+
+    test('streaming error before any usage reports none', function (): void {
+        aiHttpFake([
+            'api.anthropic.com/*' => aiHttpResponse(
+                body: $this->ssePayload([
+                    ['type' => 'error', 'error' => ['type' => 'overloaded_error', 'message' => 'Server overloaded']],
+                ]),
+                status: 200,
+                headers: ['Content-Type' => 'text/event-stream'],
+            ),
+        ]);
+
+        try {
+            $this->collectStreamEvents();
+        } catch (StreamErrorException) {
+        }
+
+        expect(collect(AiFlow::getAiEvents())->filter(fn($event): bool => $event instanceof StepFailed)->toList()[0]->usage)->toBeNull();
+    });
 });
 
 describe('usage tracking', function (): void {
@@ -945,4 +1032,41 @@ describe('provider tool citations', function (): void {
 
         expect($citations)->toBe([['https://example.com/framework-13', 'Framework 13']]);
     });
+});
+
+test('streaming without a stop reason throws', function (): void {
+    aiHttpFake([
+        'api.anthropic.com/*' => aiHttpResponse(
+            body: $this->ssePayload([
+                $this->messageStart(),
+                $this->contentBlockStart(0, ['type' => 'text', 'text' => '']),
+                $this->contentBlockDelta(0, ['type' => 'text_delta', 'text' => 'Partial']),
+            ]),
+            status: 200,
+            headers: ['Content-Type' => 'text/event-stream'],
+        ),
+    ]);
+
+    $this->collectStreamEvents();
+})->throws(StreamErrorException::class, 'The provider ended the stream without completing the step.');
+
+test('a later message delta without a stop reason keeps the stop reason', function (): void {
+    aiHttpFake([
+        'api.anthropic.com/*' => aiHttpResponse(
+            body: $this->ssePayload([
+                $this->messageStart(),
+                $this->contentBlockStart(0, ['type' => 'text', 'text' => '']),
+                $this->contentBlockDelta(0, ['type' => 'text_delta', 'text' => 'Hello']),
+                $this->contentBlockStop(0),
+                $this->messageDelta('end_turn', 5),
+                ['type' => 'message_delta', 'delta' => [], 'usage' => ['output_tokens' => 7]],
+            ]),
+            status: 200,
+            headers: ['Content-Type' => 'text/event-stream'],
+        ),
+    ]);
+
+    $events = $this->collectStreamEvents();
+
+    expect(end($events))->toBeInstanceOf(StreamEnd::class)->reason->toBe(FinishReason::Stop->value);
 });
