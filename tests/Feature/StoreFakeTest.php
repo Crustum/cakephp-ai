@@ -2,12 +2,20 @@
 declare(strict_types=1);
 
 use Cake\Collection\Collection;
+use Cake\Collection\CollectionInterface;
 use Cake\Http\UploadedFile;
+use Crustum\Ai\Ai;
 use Crustum\Ai\Contracts\Files\StorableFile;
+use Crustum\Ai\Contracts\Providers\StoreProvider;
+use Crustum\Ai\Enums\StoreDocumentStatus;
 use Crustum\Ai\Files;
 use Crustum\Ai\Files\Document;
 use Crustum\Ai\Files\LocalDocument;
 use Crustum\Ai\Files\ProviderDocument;
+use Crustum\Ai\Gateway\FakeStoreGateway;
+use Crustum\Ai\Responses\Data\StoreDocument;
+use Crustum\Ai\Responses\Data\StoreFileCounts;
+use Crustum\Ai\Store;
 use Crustum\Ai\Stores;
 use Crustum\Ai\Test\Support\TestFile;
 
@@ -248,4 +256,109 @@ describe('file assertions', function (): void {
 
         $store->assertNotRemoved(fn($fileId): bool => $fileId === 'file_456');
     });
+});
+
+describe('listing documents', function (): void {
+    test('documents added to a fake store are listed', function (): void {
+        Stores::fake();
+
+        $store = Stores::create('My Store');
+
+        $store->add('file_1', ['company' => 'cakephp']);
+        $store->add('file_2');
+
+        $documents = $store->documents()->toList();
+
+        expect($documents)->toHaveCount(2)
+            ->and($documents[0])->toBeInstanceOf(StoreDocument::class)
+            ->and($documents[0]->id)->toBe('file_1')
+            ->and($documents[0]->fileId)->toBe('file_1')
+            ->and($documents[0]->status)->toBe(StoreDocumentStatus::Completed)
+            ->and($documents[0]->metadata)->toBe(['company' => 'cakephp'])
+            ->and($documents[1]->id)->toBe('file_2');
+    });
+
+    test('documents removed from a fake store are no longer listed', function (): void {
+        Stores::fake();
+
+        $store = Stores::create('My Store');
+
+        $store->add('file_1');
+        $store->add('file_2');
+        $store->remove('file_1');
+
+        expect($store->documents()->map(fn(StoreDocument $document): string => $document->id)->toList())->toBe(['file_2']);
+    });
+
+    test('fake store documents are read when the collection is iterated', function (): void {
+        Stores::fake();
+
+        $store = Stores::create('My Store');
+
+        $documents = $store->documents();
+
+        $store->add('file_1');
+
+        expect($documents->map(fn(StoreDocument $document): string => $document->id)->toList())->toBe(['file_1']);
+    });
+
+    test('documents are listed per store', function (): void {
+        Stores::fake();
+
+        $first = Stores::create('First Store');
+        $second = Stores::create('Second Store');
+
+        $first->add('file_1');
+        $second->add('file_2');
+
+        expect($first->documents()->map(fn(StoreDocument $document): string => $document->id)->toList())->toBe(['file_1'])
+            ->and($second->documents()->map(fn(StoreDocument $document): string => $document->id)->toList())->toBe(['file_2']);
+    });
+
+    test('a fake store can be seeded with documents', function (): void {
+        Stores::fake()->withDocuments('vs_1', [
+            'file_1',
+            new StoreDocument('doc_2', status: StoreDocumentStatus::Pending),
+        ]);
+
+        $documents = Stores::get('vs_1')->documents()->toList();
+
+        expect($documents)->toHaveCount(2)
+            ->and($documents[0]->id)->toBe('file_1')
+            ->and($documents[0]->completed())->toBeTrue()
+            ->and($documents[1]->id)->toBe('doc_2')
+            ->and($documents[1]->fileId)->toBeNull()
+            ->and($documents[1]->completed())->toBeFalse();
+    });
+
+    test('an unknown fake store has no documents', function (): void {
+        Stores::fake();
+
+        expect(Stores::get('vs_unknown')->documents()->toList())->toBe([]);
+    });
+
+    test('listing documents throws when the store gateway cannot list them', function (): void {
+        $gateway = new class extends FakeStoreGateway {
+            public function listFiles(StoreProvider $provider, string $storeId): CollectionInterface
+            {
+                throw new LogicException('Provider [openai] does not support listing store files.');
+            }
+        };
+
+        Ai::manager()->storeProvider('openai')
+            ->useStoreGateway($gateway)
+            ->listStoreFiles('vs-123');
+    })->throws(LogicException::class, 'Provider [openai] does not support listing store files.');
+
+    test('listing documents throws when the store provider cannot list them', function (): void {
+        $provider = Ai::manager()->storeProvider('openai');
+        $provider->useStoreGateway(new class extends FakeStoreGateway {
+            public function listFiles(StoreProvider $provider, string $storeId): CollectionInterface
+            {
+                throw new LogicException('Provider [custom] does not support listing store files.');
+            }
+        });
+
+        new Store($provider, 'vs-1', 'Store', new StoreFileCounts(0, 0, 0), true)->documents();
+    })->throws(LogicException::class, 'Provider [custom] does not support listing store files.');
 });

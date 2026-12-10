@@ -6,6 +6,8 @@ namespace Crustum\Ai\Responses;
 use Cake\Collection\Collection;
 use Cake\Collection\CollectionInterface;
 use Crustum\Ai\Responses\Data\Meta;
+use Crustum\Ai\Responses\Data\ToolCall as ToolCallData;
+use Crustum\Ai\Responses\Data\ToolResult as ToolResultData;
 use Crustum\Ai\Streaming\Event\Citation;
 use Crustum\Ai\Streaming\Event\ReasoningDelta;
 use Crustum\Ai\Streaming\Event\StreamEnd;
@@ -48,11 +50,11 @@ class StreamedAgentResponse extends AgentResponse
         );
 
         /** @var \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\ToolCall> $toolCalls */
-        $toolCalls = $events->filter(fn($e): bool => $e instanceof ToolCall)->map(fn(StreamEvent $e) => $e instanceof ToolCall ? $e->toolCall : throw new LogicException('Unreachable event type.'));
+        $toolCalls = $events->filter(fn($e): bool => $e instanceof ToolCall)->map(fn(StreamEvent $e): ToolCallData => $e instanceof ToolCall ? $e->toolCall : throw new LogicException('Unreachable event type.'));
         /** @var \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\ToolResult> $toolResults */
         $toolResults = $events->filter(fn($e): bool => $e instanceof ToolResult)
             ->reject(fn(ToolResult $event): bool => $event->preliminary)
-            ->map(fn(StreamEvent $e) => $e instanceof ToolResult ? $e->toolResult : throw new LogicException('Unreachable event type.'));
+            ->map(fn(StreamEvent $e): ToolResultData => $e instanceof ToolResult ? $e->toolResult : throw new LogicException('Unreachable event type.'));
 
         $this->withToolCallsAndResults(
             toolCalls: $toolCalls,

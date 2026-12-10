@@ -71,6 +71,7 @@ trait HandlesTextGenerationTrait
                     $error['message'] ?? 'Unknown error',
                     false,
                     time(),
+                    usage: isset($data['response']['usage']) ? $this->extractUsage($data['response']) : null,
                 )->withInvocationId($invocationId);
 
                 return null;
@@ -324,12 +325,23 @@ trait HandlesTextGenerationTrait
             text: $currentText,
             toolCalls: $toolCalls,
             finishReason: $this->extractFinishReason($responseData),
-            usage: $usage ?? new TextUsage(0, 0),
+            usage: $this->usageOrEmpty($usage),
             meta: new Meta($provider->name(), $responseData['model'] ?? $model),
             continuationToken: $responseId,
             replayBlocks: $this->extractReplayBlocks($responseData['output'] ?? []),
             providerToolCalls: $this->extractProviderToolCalls($responseData['output'] ?? []),
         );
+    }
+
+    /**
+     * Resolve a possibly missing usage report to an empty one.
+     *
+     * @param \Crustum\Ai\Responses\Data\TextUsage|null $usage Usage report
+     * @return \Crustum\Ai\Responses\Data\TextUsage
+     */
+    private function usageOrEmpty(?TextUsage $usage): TextUsage
+    {
+        return $usage ?? new TextUsage(0, 0);
     }
 
     /**

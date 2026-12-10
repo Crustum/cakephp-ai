@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use Cake\Core\Configure;
 use Cake\Http\UploadedFile;
+use Crustum\Ai\Files\Audio;
 use Crustum\Ai\Files\Base64Image;
 use Crustum\Ai\Files\Document;
 use Crustum\Ai\Files\RemoteImage;
@@ -124,6 +125,21 @@ test('document attachments throw', function (): void {
     expect(fn(): AgentResponse => agent('You are helpful.')->prompt(
         'What is in this document?',
         attachments: [Document::fromString('contents', 'text/plain')],
+        provider: 'cohere',
+    ))->toThrow(
+        InvalidArgumentException::class,
+        'Cohere does not support document attachments. Only image attachments are supported.',
+    );
+
+    aiAssertHttpNothingSent();
+});
+
+test('audio attachments throw', function (): void {
+    aiHttpFake(['*' => $this->fakeTextResponse()]);
+
+    expect(fn(): AgentResponse => agent('You are helpful.')->prompt(
+        'What is in this recording?',
+        attachments: [Audio::fromBase64(base64_encode('fake-audio'), 'audio/mpeg')],
         provider: 'cohere',
     ))->toThrow(
         InvalidArgumentException::class,

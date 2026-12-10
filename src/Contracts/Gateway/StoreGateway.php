@@ -86,4 +86,16 @@ interface StoreGateway
         StoreProvider $provider,
         string $storeId,
     ): bool;
+
+    /**
+     * List the documents in a vector store, fetching further pages as the collection is iterated.
+     *
+     * @param \Crustum\Ai\Contracts\Providers\StoreProvider $provider The store provider instance
+     * @param string $storeId The store identifier
+     * @return \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\StoreDocument>
+     */
+    public function listFiles(
+        StoreProvider $provider,
+        string $storeId,
+    ): CollectionInterface;
 }

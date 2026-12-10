@@ -156,6 +156,7 @@ trait HandlesTextStreamingTrait
                     $data['error']['message'] ?? 'Unknown error',
                     false,
                     time(),
+                    usage: $usage ?? ($messageUsage === [] ? null : $this->extractUsage(['usage' => $messageUsage])),
                 )->withInvocationId($invocationId);
 
                 return null;
@@ -394,12 +395,16 @@ trait HandlesTextStreamingTrait
             }
 
             if ($type === 'message_delta') {
-                $stopReason = $data['delta']['stop_reason'] ?? '';
+                $stopReason = $data['delta']['stop_reason'] ?? $stopReason;
                 $container = $data['delta']['container']['id'] ?? $container;
 
                 // TextUsage on message_delta is cumulative for the whole message...
                 $usage = $this->extractUsage(['usage' => array_merge($messageUsage, $data['usage'] ?? [])]);
             }
+        }
+
+        if ($stopReason === '') {
+            return null;
         }
 
         if ($textStartEmitted) {
@@ -422,11 +427,22 @@ trait HandlesTextStreamingTrait
             content: array_values($responseContent),
             provider: $provider,
             model: $model,
-            usage: $usage ?? new TextUsage(0, 0),
+            usage: $this->usageOrEmpty($usage),
             finishReason: $finishReason,
             structured: false,
             container: $container,
         );
+    }
+
+    /**
+     * Resolve a possibly missing usage report to an empty one.
+     *
+     * @param \Crustum\Ai\Responses\Data\TextUsage|null $usage Usage report
+     * @return \Crustum\Ai\Responses\Data\TextUsage
+     */
+    private function usageOrEmpty(?TextUsage $usage): TextUsage
+    {
+        return $usage ?? new TextUsage(0, 0);
     }
 
     /**

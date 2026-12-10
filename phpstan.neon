@@ -11,12 +11,20 @@ parameters:
         - src/Providers/Trait/ReranksTrait.php
         - src/Trait/RemembersConversationsTrait.php
         - src/Trait/InteractsWithApprovalsTrait.php
+        # Temporary: cakedc/cakephp-mcp has no Cake 6 port yet.
+        - src/Mcp/CakedcMcpBridge.php
+        - src/Tools/CakedcMcpTool.php
     ignoreErrors:
         -
             identifier: missingType.iterableValue
         -
             identifier: new.static
             path: src/Trait/PromptableTrait.php
+            reportUnmatched: false
+        # Temporary: cakedc/cakephp-mcp has no Cake 6 port yet.
+        -
+            identifier: class.notFound
+            path: src/Support/McpDriver.php
             reportUnmatched: false
 
 services:

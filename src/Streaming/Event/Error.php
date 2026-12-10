@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Streaming\Event;
 
+use Crustum\Ai\Responses\Data\TextUsage;
+
 /**
  * Error event.
  *
@@ -26,6 +28,7 @@ class Error extends StreamEvent
      * @param bool $recoverable Whether the error is recoverable
      * @param int $timestamp Unix timestamp
      * @param array<string, mixed>|null $metadata Optional metadata
+     * @param \Crustum\Ai\Responses\Data\TextUsage|null $usage The usage the provider reported before the stream failed, if any
      */
     public function __construct(
         public string $id,
@@ -34,6 +37,7 @@ class Error extends StreamEvent
         public bool $recoverable,
         public int $timestamp,
         public ?array $metadata = null,
+        public ?TextUsage $usage = null,
     ) {
         $this->type = (string)$type;
     }
@@ -61,6 +65,7 @@ class Error extends StreamEvent
             'recoverable' => $this->recoverable,
             'timestamp' => $this->timestamp,
             'metadata' => $this->metadata,
+            'usage' => $this->usage?->toArray(),
         ];
     }
 }

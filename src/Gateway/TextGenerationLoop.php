@@ -1143,7 +1143,7 @@ class TextGenerationLoop
     }
 
     /**
-     * Drop provider tools the provider cannot run, unwrapping tool search into its deferred tools.
+     * Drop and log provider tools the provider cannot run, unwrapping tool search into its deferred tools.
      *
      * @param array<int, \Crustum\Ai\Contracts\Tool|\Crustum\Ai\Providers\Tools\ProviderTool> $tools Available tools
      * @return array<int, \Crustum\Ai\Contracts\Tool|\Crustum\Ai\Providers\Tools\ProviderTool>
@@ -1163,7 +1163,18 @@ class TextGenerationLoop
             },
         );
 
-        return $supported->toList();
+        $supportedList = $supported->toList();
+
+        /** @var \Cake\Collection\CollectionInterface<int, string> $skipped */
+        $skipped = collection($tools)
+            ->filter(fn(mixed $tool): bool => $tool instanceof ProviderTool && !$tool instanceof ToolSearch && !in_array($tool, $supportedList, true))
+            ->map(fn(ProviderTool $tool): string => class_basename($tool));
+
+        if (!$skipped->isEmpty()) {
+            Log::warning('AI provider [' . $provider->name() . '] skipped provider tools it does not support: [' . implode(', ', $skipped->toList()) . '].');
+        }
+
+        return $supportedList;
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 use Cake\Core\Configure;
 use Crustum\Ai\Attributes\CacheConversation;
 use Crustum\Ai\Attributes\CacheInstructions;
+use Crustum\Ai\Attributes\CacheMessages;
 use Crustum\Ai\Attributes\CacheToolDefinitions;
 use Crustum\Ai\Contracts\Conversational;
 use Crustum\Ai\Messages\AssistantMessage;
@@ -17,6 +18,20 @@ use Crustum\Ai\Test\Support\Http\AiHttpResponseDefinition;
 
 beforeEach(function (): void {
     Configure::write('Ai.providers.anthropic.key', 'test-key');
+
+    aiHttpFake(fn(AiHttpRequest $request): AiHttpResponseDefinition => $request->data()['stream'] ?? false
+        ? aiHttpResponse(
+            body: $this->ssePayload([
+                $this->messageStart(),
+                $this->contentBlockStart(0, ['type' => 'text', 'text' => '']),
+                $this->contentBlockDelta(0, ['type' => 'text_delta', 'text' => 'Hi']),
+                $this->contentBlockStop(0),
+                $this->messageDelta('end_turn', 5),
+            ]),
+            status: 200,
+            headers: ['Content-Type' => 'text/event-stream'],
+        )
+        : fakeAnthropicResponse('Hi'));
 });
 
 test('cache instructions attribute converts instructions to a cached block', function (): void {
@@ -309,20 +324,6 @@ test('the tools target is a no-op when the request carries no tools', function (
 });
 
 test('the streaming path stamps the same breakpoints', function (): void {
-    aiHttpFake([
-        'api.anthropic.com/*' => aiHttpResponse(
-            body: $this->ssePayload([
-                $this->messageStart(),
-                $this->contentBlockStart(0, ['type' => 'text', 'text' => '']),
-                $this->contentBlockDelta(0, ['type' => 'text_delta', 'text' => 'Hi']),
-                $this->contentBlockStop(0),
-                $this->messageDelta('end_turn', 5),
-            ]),
-            status: 200,
-            headers: ['Content-Type' => 'text/event-stream'],
-        ),
-    ]);
-
     $this->collectStreamEvents(new #[CacheInstructions] #[CacheToolDefinitions] class extends PromptCacheAgent {
     });
 
@@ -332,6 +333,37 @@ test('the streaming path stamps the same breakpoints', function (): void {
         return isset($body['system'][0]['cache_control'])
             && end($body['tools'])['cache_control'] === ['type' => 'ephemeral'];
     });
+});
+
+test('cache messages attribute enables automatic caching', function (): void {
+    (new #[CacheInstructions('1h')] #[CacheMessages('5m')] class extends PromptCacheAgent {
+    })->prompt('Hi', provider: 'anthropic');
+
+    aiAssertHttpSent(function (AiHttpRequest $request): bool {
+        $body = json_decode($request->body(), true);
+
+        return $body['cache_control'] === ['type' => 'ephemeral', 'ttl' => '5m']
+            && $body['system'][0]['cache_control'] === ['type' => 'ephemeral', 'ttl' => '1h'];
+    });
+});
+
+test('an automatic cache from provider options takes precedence over the messages attribute', function (): void {
+    (new #[CacheMessages('1h')] class (options: ['cache_control' => ['type' => 'ephemeral']]) extends PromptCacheAgent {
+    })->prompt('Hi', provider: 'anthropic');
+
+    aiAssertHttpSent(fn(AiHttpRequest $request): bool => json_decode($request->body(), true)['cache_control'] === ['type' => 'ephemeral']);
+});
+
+test('a one-hour messages cache requires explicit breakpoints to use the same ttl', function (): void {
+    (new #[CacheToolDefinitions('5m')] #[CacheMessages('1h')] class extends PromptCacheAgent {
+    })->prompt('Hi', provider: 'anthropic');
+})->throws(InvalidArgumentException::class, 'A one-hour messages cache requires the instructions and tool definitions caches to also use a one-hour TTL.');
+
+test('a one-hour messages cache is not validated when provider options replace it', function (): void {
+    (new #[CacheInstructions('5m')] #[CacheMessages('1h')] class (options: ['cache_control' => ['type' => 'ephemeral']]) extends PromptCacheAgent {
+    })->prompt('Hi', provider: 'anthropic');
+
+    aiAssertHttpSent(fn(AiHttpRequest $request): bool => json_decode($request->body(), true)['cache_control'] === ['type' => 'ephemeral']);
 });
 
 function fakeAnthropicResponse(string $text): AiHttpResponseDefinition

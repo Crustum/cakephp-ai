@@ -6,6 +6,7 @@ use Cake\Utility\Hash;
 use Crustum\Ai\Contracts\Agent;
 use Crustum\Ai\Contracts\HasProviderOptions;
 use Crustum\Ai\Enums\Lab;
+use Crustum\Ai\Exception\StreamErrorException;
 use Crustum\Ai\Providers\OpenAiCompatibleProvider;
 use Crustum\Ai\Responses\AgentResponse;
 use Crustum\Ai\Streaming\Event\ToolCall as ToolCallEvent;
@@ -492,21 +493,6 @@ function fakeOpenAiCompatibleToolCallStream(array $toolCallDeltas, string $finis
     return aiHttpResponse($body, 200, ['Content-Type' => 'text/event-stream']);
 }
 
-function fakeOpenAiCompatibleResponse(string $content): AiHttpResponseDefinition
-{
-    return aiHttpResponse([
-        'id' => 'chatcmpl-123',
-        'object' => 'chat.completion',
-        'model' => 'local-model',
-        'choices' => [[
-            'index' => 0,
-            'message' => ['role' => 'assistant', 'content' => $content],
-            'finish_reason' => 'stop',
-        ]],
-        'usage' => ['prompt_tokens' => 1, 'completion_tokens' => 1],
-    ]);
-}
-
 function fakeOpenAiCompatibleStream(): AiHttpResponseDefinition
 {
     $chunk = fn(array $delta, ?string $finish = null): string => 'data: ' . json_encode([
@@ -524,3 +510,14 @@ function fakeOpenAiCompatibleStream(): AiHttpResponseDefinition
 
     return aiHttpResponse($body, 200, ['Content-Type' => 'text/event-stream']);
 }
+
+test('streaming without a finish reason throws', function (): void {
+    aiHttpFake(['*' => aiHttpResponse('data: ' . json_encode([
+        'id' => 'chatcmpl-123',
+        'object' => 'chat.completion.chunk',
+        'model' => 'local-model',
+        'choices' => [['index' => 0, 'delta' => ['role' => 'assistant', 'content' => 'Partial'], 'finish_reason' => null]],
+    ]) . "\n\n", 200, ['Content-Type' => 'text/event-stream'])]);
+
+    iterator_to_array(agent()->stream('Hi', provider: 'openai-compatible'));
+})->throws(StreamErrorException::class, 'The provider ended the stream without completing the step.');

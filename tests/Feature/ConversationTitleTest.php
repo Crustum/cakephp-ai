@@ -9,6 +9,7 @@ use Crustum\Ai\Ai;
 use Crustum\Ai\AiPlugin;
 use Crustum\Ai\Event\AgentPrompted;
 use Crustum\Ai\Providers\GroqProvider;
+use Crustum\Ai\Storage\DatabaseConversationStore;
 use Crustum\Ai\Test\Fixtures\Agents\RememberingAssistantAgent;
 use Crustum\Ai\Test\Fixtures\Agents\SupportTitleAgent;
 use Crustum\Ai\Test\Fixtures\ConversationStores\InMemoryConversationStore;
@@ -37,6 +38,10 @@ beforeEach(function (): void {
         'key' => 'test-key',
         'name' => 'groq',
     ]);
+});
+
+afterEach(function (): void {
+    Ai::manager()->setConversationStore(new DatabaseConversationStore());
 });
 
 test('a conversation is titled by the title agent on the cheapest model of its provider', function (): void {
@@ -169,3 +174,15 @@ test('a bound title agent is faked under its own class', function (): void {
         Ai::setContainer($container);
     }
 });
+
+test('the generated title is trimmed before it is shortened', function (string $title, string $expected): void {
+    $store = titleTestStore();
+
+    RememberingAssistantAgent::fake(['First answer']);
+    ConversationTitleAgent::fake([$title]);
+
+    expect(titleOfConversationStartedWith($store, 'Hello'))->toBe($expected);
+})->with([
+    'surrounding whitespace' => ["\n\nGreeting Conversation\n", 'Greeting Conversation'],
+    'whitespace past the limit' => ["\n\n" . str_repeat('a', 100), str_repeat('a', 100)],
+]);

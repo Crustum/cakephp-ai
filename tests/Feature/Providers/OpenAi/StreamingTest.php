@@ -4,6 +4,7 @@ declare(strict_types=1);
 use Cake\Core\Configure;
 use Crustum\Ai\Exception\StreamErrorException;
 use Crustum\Ai\Responses\Data\FinishReason;
+use Crustum\Ai\Responses\Data\TextUsage;
 use Crustum\Ai\Streaming\Event\Citation as CitationEvent;
 use Crustum\Ai\Streaming\Event\Error;
 use Crustum\Ai\Streaming\Event\ProviderToolEvent;
@@ -299,6 +300,64 @@ test('streaming error event stops stream', function (array $event): void {
     'nested error event' => [['type' => 'error', 'error' => ['code' => 'server_error', 'message' => 'Server overloaded']]],
     'failed response' => [['type' => 'response.failed', 'response' => ['id' => 'resp_1', 'status' => 'failed', 'error' => ['code' => 'server_error', 'message' => 'Server overloaded']]]],
 ]);
+
+test('streaming failed response keeps its usage', function (): void {
+    aiHttpFake([
+        'api.openai.com/*' => aiHttpResponse(
+            body: $this->ssePayload([
+                $this->responseCreated(),
+                $this->outputTextDelta('Partial'),
+                ['type' => 'response.failed', 'response' => [
+                    'id' => 'resp_1',
+                    'status' => 'failed',
+                    'error' => ['code' => 'server_error', 'message' => 'Server overloaded'],
+                    'usage' => ['input_tokens' => 42, 'output_tokens' => 7, 'input_tokens_details' => ['cached_tokens' => 0], 'output_tokens_details' => ['reasoning_tokens' => 0]],
+                ]],
+            ]),
+            status: 200,
+            headers: ['Content-Type' => 'text/event-stream'],
+        ),
+    ]);
+
+    $error = null;
+
+    try {
+        $this->collectStreamEvents();
+    } catch (StreamErrorException $streamErrorException) {
+        $error = $streamErrorException->error;
+    }
+
+    expect($error->usage)->toEqual(new TextUsage(42, 7, 0, null, 0));
+});
+
+test('streaming failed response without usage reports none', function (): void {
+    aiHttpFake([
+        'api.openai.com/*' => aiHttpResponse(
+            body: $this->ssePayload([
+                $this->responseCreated(),
+                ['type' => 'response.failed', 'response' => [
+                    'id' => 'resp_1',
+                    'status' => 'failed',
+                    'error' => ['code' => 'server_error', 'message' => 'Server overloaded'],
+                    'usage' => null,
+                ]],
+            ]),
+            status: 200,
+            headers: ['Content-Type' => 'text/event-stream'],
+        ),
+    ]);
+
+    $error = null;
+
+    try {
+        $this->collectStreamEvents();
+    } catch (StreamErrorException $streamErrorException) {
+        $error = $streamErrorException->error;
+    }
+
+    expect($error->message)->toBe('Server overloaded')
+        ->and($error->usage)->toBeNull();
+});
 
 test('streaming without a terminal response throws', function (): void {
     aiHttpFake([

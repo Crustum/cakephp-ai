@@ -91,7 +91,7 @@ class TextResponse implements Stringable
         /** @var \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\ToolCall> $toolCalls */
         $toolCalls = $this->messages
             ->filter(fn($message): bool => $message instanceof AssistantMessage)
-            ->map(fn(Message $message) => $message instanceof AssistantMessage ? $message->toolCalls : throw new LogicException('Unreachable message type.'))
+            ->map(fn(Message $message): CollectionInterface => $message instanceof AssistantMessage ? $message->toolCalls : throw new LogicException('Unreachable message type.'))
             ->reduce(
                 fn(Collection $carry, CollectionInterface $item): CollectionInterface => $carry->append($item->toList()),
                 collection([]),
@@ -100,7 +100,7 @@ class TextResponse implements Stringable
         /** @var \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\ToolResult> $toolResults */
         $toolResults = $this->messages
             ->filter(fn($message): bool => $message instanceof ToolResultMessage)
-            ->map(fn(Message $message) => $message instanceof ToolResultMessage ? $message->toolResults : throw new LogicException('Unreachable message type.'))
+            ->map(fn(Message $message): CollectionInterface => $message instanceof ToolResultMessage ? $message->toolResults : throw new LogicException('Unreachable message type.'))
             ->reduce(
                 fn(Collection $carry, CollectionInterface $item): CollectionInterface => $carry->append($item->toList()),
                 collection([]),

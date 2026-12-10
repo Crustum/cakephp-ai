@@ -42,6 +42,11 @@ trait CreatesMistralClientTrait
     protected array $mistralHttpAttachments = [];
 
     /**
+     * Pre-encoded JSON body for the pending HTTP request.
+     */
+    protected ?string $mistralHttpBody = null;
+
+    /**
      * Configure an HTTP client for the Mistral API.
      *
      * @param \Crustum\Ai\Contracts\Providers\Provider $provider Provider instance
@@ -53,6 +58,7 @@ trait CreatesMistralClientTrait
         $this->mistralHttpTimeout = $timeout ?? 60;
         $this->mistralHttpStream = false;
         $this->mistralHttpAttachments = [];
+        $this->mistralHttpBody = null;
 
         return $this;
     }
@@ -85,6 +91,18 @@ trait CreatesMistralClientTrait
             'filename' => $filename,
             'headers' => $headers,
         ];
+
+        return $this;
+    }
+
+    /**
+     * Set a pre-encoded JSON body for the pending POST request.
+     *
+     * @param string $body Pre-encoded JSON request body
+     */
+    protected function withBody(string $body): static
+    {
+        $this->mistralHttpBody = $body;
 
         return $this;
     }
@@ -132,7 +150,7 @@ trait CreatesMistralClientTrait
             $options['stream'] = true;
         }
 
-        return $http->post($url, json_encode($body) ?: '{}', $options);
+        return $http->post($url, $this->mistralHttpBody ?? json_encode($body) ?: '{}', $options);
     }
 
     /**

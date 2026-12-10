@@ -185,4 +185,15 @@ trait ManagesStoresTrait
 
         return $result;
     }
+
+    /**
+     * List the documents in a vector store, fetching further pages as the collection is iterated.
+     *
+     * @param string $storeId Store ID
+     * @return \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\StoreDocument>
+     */
+    public function listStoreFiles(string $storeId): CollectionInterface
+    {
+        return $this->storeGateway()->listFiles($this, $storeId);
+    }
 }

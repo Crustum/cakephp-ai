@@ -75,11 +75,45 @@ trait HandlesToolApprovalsTrait
             $toolResults = [...array_values(iterator_to_array($last->toolResults)), ...$toolResults];
         }
 
-        $answer = new ToolResultMessage(new Collection($toolResults));
+        $answer = new ToolResultMessage($this->inCallOrder(new Collection($toolResults), $messages));
 
         $messages[] = $answer;
 
         return [$messages, [$answer]];
+    }
+
+    /**
+     * Order a turn's tool results by its calls, as a stored conversation replays them.
+     *
+     * @param \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\ToolResult> $toolResults Tool results to order
+     * @param array<int, \Crustum\Ai\Messages\Message> $messages Conversation messages
+     * @return \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\ToolResult>
+     */
+    protected function inCallOrder(CollectionInterface $toolResults, array $messages): CollectionInterface
+    {
+        /** @var \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Messages\AssistantMessage> $assistants */
+        $assistants = new Collection($messages)->filter(
+            fn($message): bool => $message instanceof AssistantMessage,
+        );
+
+        $assistant = $assistants->last();
+
+        /** @var array<int, string> $callIds */
+        $callIds = $assistant instanceof AssistantMessage
+            ? $assistant->toolCalls->map(fn(ToolCall $toolCall): string => $toolCall->id)->toList()
+            : [];
+
+        $positions = array_flip($callIds);
+
+        /** @var \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\ToolResult> $ordered */
+        $ordered = new Collection(
+            $toolResults
+                ->sortBy(fn(ToolResult $result): int => $positions[$result->id] ?? PHP_INT_MAX, SORT_ASC)
+                ->values()
+                ->toList(),
+        );
+
+        return $ordered;
     }
 
     /**

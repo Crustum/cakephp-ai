@@ -63,7 +63,7 @@ trait HandlesFailoverErrorsTrait
     {
         try {
             return $callback();
-        } catch (NetworkException | ConnectException $networkException) {
+        } catch (NetworkException|ConnectException $networkException) {
             throw ProviderConnectionException::forProvider(
                 $providerName,
                 $networkException->getCode(),

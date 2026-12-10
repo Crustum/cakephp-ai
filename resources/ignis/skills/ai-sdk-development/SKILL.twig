@@ -1,14 +1,14 @@
 ---
 name: ai-sdk-development
-description: "CakePHP AI SDK (crustum/ai, alpha): agents, tools, streaming/queue, embeddings/images/audio/transcription, reranking, vector stores, files, providers, fakes, and provider failover across OpenAI, Anthropic, Gemini, Azure, Groq, xAI, DeepSeek, Mistral, Ollama, ElevenLabs, Cohere, Jina, VoyageAI. Activates when editing App\\Ai\\*, config/ai.php, bake agent/tool, or Crustum\\Ai\\* APIs."
+description: "CakePHP AI SDK (crustum/cakephp-ai): agents, tools, streaming/queue, embeddings/images/audio/transcription, reranking, vector stores, files, providers, fakes, and provider failover across OpenAI, Anthropic, Gemini, Azure, Groq, xAI, DeepSeek, Mistral, Ollama, ElevenLabs, Cohere, Jina, VoyageAI. Activates when editing App\\Ai\\*, config/ai.php, bake agent/tool, or Crustum\\Ai\\* APIs."
 license: MIT
 metadata:
   author: crustum
 ---
 
-# CakePHP AI (`crustum/ai`)
+# CakePHP AI (`crustum/cakephp-ai`)
 
-**1.0** — prefer the `Crustum\Ai\*` sources and the package documentation in docs/index.md over the README. Never invent APIs. Depends on `crustum/mcp` for MCP-backed tools.
+**1.0** — prefer the `Crustum\Ai\*` sources and the package documentation in docs/index.md over the README. Never invent APIs. MCP-backed tools are optional and disabled by default (`Ai.mcp.driver`, `crustum/mcp`).
 
 ## Searching the Documentation
 
@@ -31,7 +31,7 @@ Use these section headings as query terms for accurate results:
 ## Installation
 
 ```bash
-composer require crustum/ai
+composer require crustum/cakephp-ai
 ```
 
 ```bash
@@ -49,6 +49,7 @@ Determine the right entry point before writing code:
 |------|--------|
 | Text / chat | Agent + `PromptableTrait` |
 | Conversation memory | `Conversational` + `RemembersConversationsTrait` (automatic) or manual `messages()` |
+| Client-supplied conversation ID | Authorize with `conversationBelongsTo()` before `continue()` |
 | Structured JSON | Agent + `HasStructuredOutput` interface |
 | Images | `Image::of()->generate()` |
 | Audio / TTS | `Audio::of()->generate()` |
@@ -57,7 +58,7 @@ Determine the right entry point before writing code:
 | Reranking | `Reranking::of()->rerank()` |
 | File storage | `Document::fromPath()->put()` |
 | Vector stores | `Stores::create()` |
-| MCP tools inside an agent | `McpTool` / `McpServerTool` (requires crustum/mcp) |
+| MCP tools inside an agent | `McpTool` / `McpServerTool` (optional, requires `crustum/mcp` + `Ai.mcp.driver=crustum/mcp`) |
 
 ## Basic Usage Examples
 
@@ -155,6 +156,20 @@ $conversationId = $response->conversationId;
 
 // Continue an existing conversation
 $response = (new SalesCoach)->continue($conversationId, as: $user)->prompt('Tell me more.');
+```
+
+`continue()` and approval resumes never check ownership. Authorize a client-supplied ID first:
+
+```php
+use Cake\Http\Exception\ForbiddenException;
+use Crustum\Ai\Ai;
+use Crustum\Ai\Contracts\VerifiesConversationOwnership;
+
+$store = Ai::manager()->conversationStore();
+
+if (!$store instanceof VerifiesConversationOwnership || !$store->conversationBelongsTo($conversationId, $user->getMorphClass(), $user->getKey())) {
+    throw new ForbiddenException();
+}
 ```
 
 ### Structured Output
@@ -359,7 +374,7 @@ public function tools(): iterable
 
 ### MCP Servers
 
-Register the server once, then return its tools from `tools()`. The SDK automatically wraps each `Crustum\Mcp\Client\Primitives\Tool` and presents it to the model as `mcp_tools_<name>`. Return your own `Crustum\Mcp\Server\Tool` instances in the same way and they retain their names and run in-process.
+Register the server once, then return its tools from `tools()`. Enable MCP first (`composer require crustum/mcp`, `Ai.mcp.driver=crustum/mcp`). The SDK automatically wraps each `Crustum\Mcp\Client\Primitives\Tool` and presents it to the model as `mcp_tools_<name>`. Return your own `Crustum\Mcp\Server\Tool` instances in the same way and they retain their names and run in-process.
 
 ```php
 use Crustum\Mcp\Client;
@@ -453,7 +468,7 @@ $store->assertAdded('file_id');
 ## Key Patterns
 
 - Namespace: `Crustum\Ai\`
-- Package: `composer require crustum/ai`
+- Package: `composer require crustum/cakephp-ai`
 - Agent pattern: Implement the `Agent` interface and use the `PromptableTrait` trait
 - Optional interfaces: `HasTools`, `HasMiddleware`, `HasStructuredOutput`, `Conversational`, `RemembersConversations`
 - Entry-point classes: `Image`, `Audio`, `Transcription`, `Embeddings`, `Reranking`, `Stores`, `Files`

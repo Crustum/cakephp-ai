@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use Cake\Core\Configure;
 use Cake\Utility\Hash;
+use Crustum\Ai\Files\Document;
 use Crustum\Ai\Test\Fixtures\Agents\AssistantAgent;
 use Crustum\Ai\Test\Fixtures\Agents\AttributeAgent;
 use Crustum\Ai\Test\Fixtures\Agents\AttributeToolChoiceAgent;
@@ -368,4 +369,15 @@ test('response with no annotations has empty citations collection', function ():
     $response = agent()->prompt('Hi', provider: 'openrouter');
 
     expect($response->meta->citations)->toHaveCount(0);
+});
+
+test('request body does not escape forward slashes', function (): void {
+    aiHttpFake(['*' => fakeOpenRouterResponse('Hello')]);
+
+    agent()->prompt('Read this', attachments: [
+        Document::fromString('%PDF-1.7', 'application/pdf'),
+    ], provider: 'openrouter');
+
+    aiAssertHttpSent(fn(AiHttpRequest $request): bool => str_contains($request->body(), 'data:application/pdf;base64,')
+        && !str_contains($request->body(), '\\/'));
 });

@@ -33,9 +33,9 @@ class SimilaritySearch implements Approvable, Tool
     protected ?int $rerankLimit = null;
 
     /**
-     * @param \Closure(string): mixed $using Search callback.
+     * @param \Closure(string): mixed|null $using Search callback.
      */
-    public function __construct(public Closure $using)
+    public function __construct(public ?Closure $using = null)
     {
     }
 
@@ -116,7 +116,7 @@ class SimilaritySearch implements Approvable, Tool
      */
     public function handle(Request $request): string
     {
-        $results = call_user_func($this->using, $request->string('query'));
+        $results = $this->search($request);
 
         if (!$results instanceof AiCollection) {
             $results = new AiCollection(
@@ -138,6 +138,17 @@ class SimilaritySearch implements Approvable, Tool
 
         return "Relevant results found. They are listed below in order of relevance:\n\n"
             . json_encode($results->toList(), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
+    /**
+     * Run the similarity search for the given request.
+     *
+     * @param \Crustum\Ai\Tools\Request $request Tool request.
+     * @return mixed Search results.
+     */
+    protected function search(Request $request): mixed
+    {
+        return call_user_func($this->using, $request->string('query'));
     }
 
     /**

@@ -30,6 +30,7 @@ use Crustum\Ai\Streaming\Event\ToolInputError;
 use Crustum\Ai\Streaming\Event\ToolInputStart;
 use Crustum\Ai\Streaming\Event\ToolResult;
 use Generator;
+
 use function ulid;
 
 /**

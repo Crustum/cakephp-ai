@@ -239,6 +239,16 @@ class CohereGateway implements EmbeddingGateway, RerankingGateway, StepTextGatew
     }
 
     /**
+     * Determine if the provider accepts audio attachments as input_audio content parts.
+     *
+     * @return bool
+     */
+    protected function supportsAudioAttachments(): bool
+    {
+        return false;
+    }
+
+    /**
      * Get an HTTP client for the Cohere API.
      *
      * @param \Crustum\Ai\Contracts\Providers\Provider $provider Provider instance

@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use Cake\Core\Configure;
+use Crustum\Ai\Files\Audio;
 use Crustum\Ai\Test\Support\Http\AiHttpRequest;
 use Crustum\Ai\Test\Support\Http\AiHttpResponseDefinition;
 use Crustum\Ai\Transcription;
@@ -26,6 +27,32 @@ test('transcription request posts to speech-to-text with model, language code, a
         && multipartField($request, 'model_id') === 'scribe_v2'
         && multipartField($request, 'language_code') === 'en'
         && multipartField($request, 'diarize') === 'false');
+});
+
+test('transcription sends a remote audio url as source_url instead of downloading the file', function (): void {
+    aiHttpFake(['*' => fakeElevenTranscriptionResponse()]);
+
+    Transcription::of(Audio::fromUrl('https://example.com/audio.mp3'))
+        ->generate(provider: 'eleven', model: 'scribe_v2');
+
+    aiAssertHttpSentCount(1);
+    aiAssertHttpSent(fn(AiHttpRequest $request): bool => $request->url() === 'https://api.elevenlabs.io/v1/speech-to-text'
+        && !$request->isMultipart()
+        && ($body = json_decode($request->body(), true))
+        && ($body['source_url'] ?? null) === 'https://example.com/audio.mp3'
+        && ($body['model_id'] ?? null) === 'scribe_v2'
+        && !array_key_exists('file', $body));
+});
+
+test('transcription uploads local audio as a file without a source_url', function (): void {
+    aiHttpFake(['*' => fakeElevenTranscriptionResponse()]);
+
+    Transcription::fromPath(__DIR__ . '/../../../Fixtures/audio.mp3')
+        ->generate(provider: 'eleven', model: 'scribe_v2');
+
+    aiAssertHttpSent(fn(AiHttpRequest $request): bool => $request->isMultipart()
+        && collect($request->attachments)->filter(fn($attachment): bool => ($attachment['field'] ?? null) === 'file')->toList() !== []
+        && !isset($request->body['source_url']));
 });
 
 test('transcription request sends diarize=true when enabled', function (): void {

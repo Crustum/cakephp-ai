@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Crustum\Ai;
 
+use Cake\Collection\CollectionInterface;
 use Cake\Http\UploadedFile;
 use Closure;
 use Crustum\Ai\Contracts\Files\HasProviderId;
@@ -70,6 +71,16 @@ class Store
             is_string($file) => new ProviderDocument($file),
             default => $file,
         }, $metadata), $file instanceof HasProviderId ? $file->id() : $file);
+    }
+
+    /**
+     * List the documents in the store, fetching further pages as the collection is iterated.
+     *
+     * @return \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\StoreDocument>
+     */
+    public function documents(): CollectionInterface
+    {
+        return $this->provider->listStoreFiles($this->id);
     }
 
     /**

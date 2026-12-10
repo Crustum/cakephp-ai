@@ -141,7 +141,7 @@ trait BuildsTextRequestsTrait
             'top_p' => $options?->topP,
         ], static fn(mixed $value): bool => $value !== null));
 
-        $providerOptions = $options?->providerOptions($provider->driver());
+        $providerOptions = $this->resolveProviderOptions($options, $provider);
 
         if (isset($body['text'], $providerOptions['text'])) {
             $providerOptions['text'] = array_merge($body['text'], $providerOptions['text']);
@@ -151,8 +151,10 @@ trait BuildsTextRequestsTrait
             $body = array_merge($body, $providerOptions);
         }
 
-        if ($this->isStateless($provider)) {
-            $body['store'] = false;
+        $store = $this->storeRequestValue($provider);
+
+        if ($store !== null) {
+            $body['store'] = $store;
         }
 
         if ($this->isReasoningModel($body['model'] ?? '')) {
@@ -163,6 +165,29 @@ trait BuildsTextRequestsTrait
         }
 
         return $body;
+    }
+
+    /**
+     * Resolve the explicit store flag to include on the request body, if any.
+     *
+     * @param \Crustum\Ai\Contracts\Providers\Provider $provider Provider instance
+     * @return bool|null
+     */
+    protected function storeRequestValue(Provider $provider): ?bool
+    {
+        return $this->isStateless($provider) ? false : null;
+    }
+
+    /**
+     * Resolve the provider options the agent and prompt set for this provider.
+     *
+     * @param \Crustum\Ai\Gateway\TextGenerationOptions|null $options Generation options
+     * @param \Crustum\Ai\Contracts\Providers\Provider $provider Provider instance
+     * @return array<string, mixed>|null
+     */
+    protected function resolveProviderOptions(?TextGenerationOptions $options, Provider $provider): ?array
+    {
+        return $options?->providerOptions($provider->driver());
     }
 
     /**

@@ -5,6 +5,8 @@ namespace Crustum\Ai\Gateway\OpenRouter\Trait;
 
 use Crustum\Ai\Contracts\Providers\Provider;
 use Crustum\Ai\Exception\AiException;
+use Crustum\Ai\Exception\ProviderOverloadedException;
+use Crustum\Ai\Exception\RateLimitedException;
 use Crustum\Ai\Gateway\StepResponse;
 use Crustum\Ai\Gateway\Trait\DecodesStructuredOutputTrait;
 use Crustum\Ai\Responses\Data\FinishReason;
@@ -33,11 +35,23 @@ trait ParsesTextResponsesTrait
     protected function validateTextResponse(array $data): void
     {
         if (!$data || isset($data['error'])) {
-            throw new AiException(sprintf(
+            $message = sprintf(
                 'OpenRouter Error: [%s] %s',
                 $data['error']['type'] ?? $data['error']['code'] ?? 'unknown',
                 $data['error']['message'] ?? 'Unknown OpenRouter error.',
-            ));
+            );
+
+            $code = $data['error']['code'] ?? null;
+
+            if ($code === 429) {
+                throw new RateLimitedException($message);
+            }
+
+            if (in_array($code, $this->overloadedStatusCodes(), true)) {
+                throw new ProviderOverloadedException($message);
+            }
+
+            throw new AiException($message);
         }
     }
 

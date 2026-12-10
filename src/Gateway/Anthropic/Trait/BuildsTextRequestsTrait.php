@@ -5,6 +5,7 @@ namespace Crustum\Ai\Gateway\Anthropic\Trait;
 
 use Crustum\Ai\Attributes\CacheConversation;
 use Crustum\Ai\Attributes\CacheInstructions;
+use Crustum\Ai\Attributes\CacheMessages;
 use Crustum\Ai\Attributes\CacheToolDefinitions;
 use Crustum\Ai\Contracts\Providers\Provider;
 use Crustum\Ai\Gateway\Anthropic\AnthropicSchemaSanitizer;
@@ -53,7 +54,7 @@ trait BuildsTextRequestsTrait
 
         $mappedTools = Value::filled($tools) ? $this->mapTools($tools, $provider) : [];
 
-        $providerOptions = $options?->providerOptions($provider->driver()) ?? [];
+        $providerOptions = $this->resolveProviderOptions($options, $provider) ?? [];
 
         if (Value::filled($schema) && $this->supportsNativeStructuredOutput($provider)) {
             $body['output_config'] = [
@@ -92,6 +93,18 @@ trait BuildsTextRequestsTrait
         }
 
         return $this->applyPromptCacheBreakpoints(array_merge($body, $providerOptions), $options);
+    }
+
+    /**
+     * Resolve the provider options the agent and prompt set for this provider.
+     *
+     * @param \Crustum\Ai\Gateway\TextGenerationOptions|null $options Generation options
+     * @param \Crustum\Ai\Contracts\Providers\Provider $provider Provider instance
+     * @return array<string, mixed>|null
+     */
+    protected function resolveProviderOptions(?TextGenerationOptions $options, Provider $provider): ?array
+    {
+        return $options?->providerOptions($provider->driver());
     }
 
     /**
@@ -143,6 +156,12 @@ trait BuildsTextRequestsTrait
     protected function applyPromptCacheBreakpoints(array $body, ?TextGenerationOptions $options): array
     {
         $this->ensureValidPromptCacheOrder($body, $options);
+
+        $cacheMessages = $this->messagesCache($body, $options);
+
+        if ($cacheMessages instanceof CacheMessages) {
+            $body['cache_control'] = $this->cacheControl($cacheMessages->ttl);
+        }
 
         if (isset($body['system']) && $options?->cacheInstructions instanceof CacheInstructions) {
             $system = is_string($body['system'])
@@ -215,14 +234,42 @@ trait BuildsTextRequestsTrait
             throw new InvalidArgumentException('A one-hour instructions cache requires the tool definitions cache to also use a one-hour TTL.');
         }
 
-        if (
-            ($body['cache_control']['ttl'] ?? null) === '1h'
-            && (($options?->cacheInstructions instanceof CacheInstructions && $options->cacheInstructions->ttl !== '1h')
-                || ($options?->cacheToolDefinitions instanceof CacheToolDefinitions && $options->cacheToolDefinitions->ttl !== '1h')
-                || ($options?->cacheConversation instanceof CacheConversation && $options->cacheConversation->ttl !== '1h'))
-        ) {
+        if (!$this->hasShortLivedCacheBreakpoint($options)) {
+            return;
+        }
+
+        if ($this->messagesCache($body, $options)?->ttl === '1h') {
+            throw new InvalidArgumentException('A one-hour messages cache requires the instructions and tool definitions caches to also use a one-hour TTL.');
+        }
+
+        if (($body['cache_control']['ttl'] ?? null) === '1h') {
             throw new InvalidArgumentException('A one-hour automatic cache requires all explicit cache breakpoints to also use a one-hour TTL.');
         }
+    }
+
+    /**
+     * Determine if the instructions, tool definitions, or conversation cache uses a TTL shorter than one hour.
+     *
+     * @param \Crustum\Ai\Gateway\TextGenerationOptions|null $options Generation options
+     * @return bool
+     */
+    protected function hasShortLivedCacheBreakpoint(?TextGenerationOptions $options): bool
+    {
+        return ($options?->cacheInstructions instanceof CacheInstructions && $options->cacheInstructions->ttl !== '1h')
+            || ($options?->cacheToolDefinitions instanceof CacheToolDefinitions && $options->cacheToolDefinitions->ttl !== '1h')
+            || ($options?->cacheConversation instanceof CacheConversation && $options->cacheConversation->ttl !== '1h');
+    }
+
+    /**
+     * Get the messages cache, unless a top-level cache control from provider options replaces it.
+     *
+     * @param array<string, mixed> $body Request body
+     * @param \Crustum\Ai\Gateway\TextGenerationOptions|null $options Generation options
+     * @return \Crustum\Ai\Attributes\CacheMessages|null
+     */
+    protected function messagesCache(array $body, ?TextGenerationOptions $options): ?CacheMessages
+    {
+        return isset($body['cache_control']) ? null : $options?->cacheMessages;
     }
 
     /**

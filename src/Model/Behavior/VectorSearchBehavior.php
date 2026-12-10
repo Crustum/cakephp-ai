@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Model\Behavior;
 
+use Cake\Database\Driver\Mariadb;
 use Cake\Database\Driver\Mysql;
 use Cake\Database\Driver\Postgres;
 use Cake\ORM\Behavior;
@@ -149,8 +150,12 @@ class VectorSearchBehavior extends Behavior
             return 'postgres';
         }
 
-        if ($driver instanceof Mysql && $driver->isMariadb()) {
+        if ($driver instanceof Mariadb) {
             return 'mariadb';
+        }
+
+        if ($driver instanceof Mysql) {
+            throw new RuntimeException('Vector distance queries require MariaDB 11.7+; plain MySQL is not supported.');
         }
 
         throw new RuntimeException('Vector distance queries are only supported by Postgres and MariaDB.');

@@ -57,6 +57,8 @@ trait ParsesTextResponsesTrait
         $text = $message['content'] ?? '';
         $rawToolCalls = $message['tool_calls'] ?? [];
 
+        $thinking = (string)($message['thinking'] ?? '');
+
         $mappedToolCalls = array_map($this->mapToolCall(...), $rawToolCalls);
 
         return new StepResponse(
@@ -66,8 +68,20 @@ trait ParsesTextResponsesTrait
             usage: $this->extractUsage($data),
             meta: new Meta($provider->name(), $model),
             structured: $structured ? $this->decodeStructuredOutput($text) : null,
-            reasoning: (string)($message['thinking'] ?? ''),
+            replayBlocks: $this->thinkingReplayBlocks($thinking),
+            reasoning: $thinking,
         );
+    }
+
+    /**
+     * The step's thinking, replayed with its tool calls: thinking models expect it back within the turn.
+     *
+     * @param string $thinking Thinking text
+     * @return array<int, array{type: string, thinking: string}>
+     */
+    protected function thinkingReplayBlocks(string $thinking): array
+    {
+        return $thinking === '' ? [] : [['type' => 'reasoning', 'thinking' => $thinking]];
     }
 
     /**

@@ -91,6 +91,10 @@ class OpenAiGateway implements Gateway, StepTextGateway
     ): ImageResponse {
         $hasAttachments = Value::filled($attachments);
 
+        if (!$hasAttachments && isset($providerOptions['mask'])) {
+            throw new InvalidArgumentException('An image mask can only be used when editing an attached image.');
+        }
+
         $response = $this->withErrorHandling(
             $provider->name(),
             fn(): HttpResponseInterface => $hasAttachments
@@ -139,7 +143,7 @@ class OpenAiGateway implements Gateway, StepTextGateway
             'model' => $model,
             'prompt' => $prompt,
             ...$provider->defaultImageOptions($size, $quality),
-            ...(str_starts_with($model, 'gpt-image')
+            ...(str_starts_with($model, 'gpt-image') || str_starts_with($model, 'chatgpt-image')
                 ? ['moderation' => $providerOptions['moderation'] ?? 'low']
                 : ['response_format' => 'b64_json']),
         ]);
@@ -170,19 +174,17 @@ class OpenAiGateway implements Gateway, StepTextGateway
     ): HttpResponseInterface {
         $request = $this->client($provider, $timeout ?? 120);
 
-        $isGptImage = str_starts_with($model, 'gpt-image');
+        $isGptImage = str_starts_with($model, 'gpt-image') || str_starts_with($model, 'chatgpt-image');
         $field = $isGptImage ? 'image[]' : 'image';
 
         foreach ($attachments as $attachment) {
-            $content = match (true) {
-                $attachment instanceof Image && $attachment instanceof StorableFile => $attachment->content(),
-                $attachment instanceof UploadedFile => $attachment->getStream()->getContents(),
-                default => throw new InvalidArgumentException(
-                    'Unsupported image attachment type [' . get_debug_type($attachment) . ']',
-                ),
-            };
+            $request = $request->attach($field, $this->imageEditContent($attachment), 'image.png');
+        }
 
-            $request = $request->attach($field, $content, 'image.png');
+        $mask = $providerOptions['mask'] ?? null;
+        unset($providerOptions['mask']);
+        if ($mask !== null) {
+            $request = $request->attach('mask', $this->imageEditContent($mask), 'mask.png');
         }
 
         return $request->post('images/edits', array_merge($providerOptions, array_filter([
@@ -193,6 +195,20 @@ class OpenAiGateway implements Gateway, StepTextGateway
                 ? ['moderation' => $providerOptions['moderation'] ?? 'low']
                 : ['response_format' => 'b64_json']),
         ])));
+    }
+
+    /**
+     * Get the contents of an image sent to the edits endpoint.
+     */
+    protected function imageEditContent(mixed $image): string
+    {
+        return match (true) {
+            $image instanceof Image && $image instanceof StorableFile => $image->content(),
+            $image instanceof UploadedFile => $image->getStream()->getContents(),
+            default => throw new InvalidArgumentException(
+                'Unsupported image attachment type [' . get_debug_type($image) . ']',
+            ),
+        };
     }
 
     /**

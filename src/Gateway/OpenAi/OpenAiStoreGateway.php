@@ -3,13 +3,16 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Gateway\OpenAi;
 
+use Cake\Collection\Collection;
 use Cake\Collection\CollectionInterface;
 use Crustum\Ai\Contracts\Gateway\StoreGateway;
 use Crustum\Ai\Contracts\Providers\StoreProvider;
+use Crustum\Ai\Enums\StoreDocumentStatus;
 use Crustum\Ai\Gateway\OpenAi\Trait\CreatesOpenAiClientTrait;
 use Crustum\Ai\Gateway\Trait\EncodesResourceIdsTrait;
 use Crustum\Ai\Gateway\Trait\HandlesFailoverErrorsTrait;
 use Crustum\Ai\Http\Contract\HttpResponseInterface;
+use Crustum\Ai\Responses\Data\StoreDocument;
 use Crustum\Ai\Responses\Data\StoreFileCounts;
 use Crustum\Ai\Store;
 use Crustum\Ai\Utility\Value;
@@ -117,6 +120,65 @@ class OpenAiStoreGateway implements StoreGateway
         $data = $response->getJson() ?? [];
 
         return (string)($data['id'] ?? '');
+    }
+
+    /**
+     * List the documents in a vector store, fetching further pages as the collection is iterated.
+     *
+     * @param \Crustum\Ai\Contracts\Providers\StoreProvider $provider Store provider
+     * @param string $storeId Store ID
+     * @return \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\StoreDocument>
+     */
+    public function listFiles(
+        StoreProvider $provider,
+        string $storeId,
+    ): CollectionInterface {
+        return new Collection((function () use ($provider, $storeId): iterable {
+            $after = null;
+
+            do {
+                $query = http_build_query(array_filter([
+                    'limit' => 100,
+                    'after' => $after,
+                ]));
+
+                $response = $this->withErrorHandling(
+                    $provider->name(),
+                    fn(): HttpResponseInterface => $this->client($provider)
+                        ->get(sprintf(
+                            'vector_stores/%s/files%s',
+                            $this->resourceId($storeId),
+                            $query === '' ? '' : '?' . $query,
+                        )),
+                );
+
+                $data = $response->getJson() ?? [];
+
+                foreach ($data['data'] ?? [] as $file) {
+                    yield new StoreDocument(
+                        id: (string)($file['id'] ?? ''),
+                        fileId: isset($file['id']) ? (string)$file['id'] : null,
+                        status: $this->documentStatus($file['status'] ?? null),
+                        metadata: is_array($file['attributes'] ?? null) ? $file['attributes'] : [],
+                    );
+                }
+
+                $after = $data['last_id'] ?? null;
+            } while (($data['has_more'] ?? false) === true && Value::filled($after));
+        })());
+    }
+
+    /**
+     * Map an OpenAI vector store file status to a document status.
+     */
+    protected function documentStatus(?string $status): ?StoreDocumentStatus
+    {
+        return match ($status) {
+            'completed' => StoreDocumentStatus::Completed,
+            'in_progress' => StoreDocumentStatus::Pending,
+            'failed', 'cancelled' => StoreDocumentStatus::Failed,
+            default => null,
+        };
     }
 
     /**

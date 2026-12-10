@@ -111,6 +111,16 @@ return [
                     ],
                 ],
             ],
+            'open-responses' => [
+                'className' => 'Crustum\Ai\Providers\OpenResponsesProvider',
+                'url' => env('OPEN_RESPONSES_URL'),
+                'key' => env('OPEN_RESPONSES_API_KEY'),
+                'models' => [
+                    'text' => [
+                        'default' => env('OPEN_RESPONSES_TEXT_MODEL'),
+                    ],
+                ],
+            ],
             'ollama' => [
                 'className' => 'Crustum\Ai\Providers\OllamaProvider',
                 'key' => env('OLLAMA_API_KEY', ''),
@@ -306,6 +316,11 @@ return [
                     ],
                 ],
             ],
+            'laravel-cloud' => [
+                'className' => 'Crustum\Ai\Providers\LaravelCloudProvider',
+                'key' => env('LARAVEL_CLOUD_MODEL_GATEWAY_API_KEY'),
+                'url' => env('LARAVEL_CLOUD_MODEL_GATEWAY_URL', 'https://gateway.laravel.cloud'),
+            ],
             'eleven' => [
                 'className' => 'Crustum\Ai\Providers\ElevenLabsProvider',
                 'key' => env('ELEVENLABS_API_KEY'),
@@ -370,6 +385,17 @@ return [
                 // Or register non-local adapters in bootstrap:
                 // FilesystemRegistry::register('s3', $operator);
             ],
+        ],
+
+        /**
+         * MCP integration configuration
+         *
+         * MCP support is disabled by default. Set driver to `crustum/mcp` and
+         * install `crustum/mcp` to use MCP tools. Use `auto` to enable
+         * automatically when the package is installed.
+         */
+        'mcp' => [
+            'driver' => env('AI_MCP_DRIVER', 'disabled'),
         ],
 
         /**
