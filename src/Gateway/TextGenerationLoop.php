@@ -22,6 +22,7 @@ use Crustum\Ai\Contracts\Providers\SupportsToolSearch;
 use Crustum\Ai\Contracts\Providers\SupportsWebFetch;
 use Crustum\Ai\Contracts\Providers\SupportsWebSearch;
 use Crustum\Ai\Contracts\Providers\TextProvider;
+use Crustum\Ai\Contracts\RunProviderEnricher;
 use Crustum\Ai\Contracts\Tool;
 use Crustum\Ai\Exception\NoSuchToolException;
 use Crustum\Ai\Exception\StoppedException;
@@ -138,6 +139,8 @@ class TextGenerationLoop
         ?Closure $recordApprovalResults = null,
         ?RunContext $context = null,
     ): TextResponse {
+        $provider = $this->enrichProviderForRun($provider, $context);
+
         $this->ensureSingleToolSearch($tools);
 
         $tools = $this->toolsSupportedBy($provider, $tools);
@@ -296,6 +299,8 @@ class TextGenerationLoop
         ?RunContext $context = null,
         ?Closure $stopCheck = null,
     ): Generator {
+        $provider = $this->enrichProviderForRun($provider, $context);
+
         $this->ensureSingleToolSearch($tools);
 
         $tools = $this->toolsSupportedBy($provider, $tools);
@@ -501,6 +506,24 @@ class TextGenerationLoop
         ))->withInvocationId($invocationId);
 
         return null;
+    }
+
+    /**
+     * Get the provider enriched for this run, when the provider enriches itself.
+     *
+     * Applied once, before the first step, so every step of the run uses the
+     * same enriched instance; providers that do not implement the interface
+     * pass through unchanged.
+     *
+     * @param \Crustum\Ai\Contracts\Providers\TextProvider $provider Provider for this run
+     * @param \Crustum\Ai\Gateway\RunContext|null $context Run context, or null outside an agent run
+     * @return \Crustum\Ai\Contracts\Providers\TextProvider
+     */
+    protected function enrichProviderForRun(TextProvider $provider, ?RunContext $context): TextProvider
+    {
+        return $provider instanceof RunProviderEnricher
+            ? $provider->enrichProviderForRun($provider, $context)
+            : $provider;
     }
 
     /**
