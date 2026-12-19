@@ -43,6 +43,11 @@ trait CreatesOpenAiCompatibleClientTrait
     protected array $openAiCompatibleHttpAttachments = [];
 
     /**
+     * Pre-encoded JSON body for the pending HTTP request.
+     */
+    protected ?string $openAiCompatibleHttpBody = null;
+
+    /**
      * Configure an HTTP client for the OpenAI-compatible API.
      *
      * @param \Crustum\Ai\Contracts\Providers\Provider $provider Provider instance
@@ -54,6 +59,7 @@ trait CreatesOpenAiCompatibleClientTrait
         $this->openAiCompatibleHttpTimeout = $timeout ?? 60;
         $this->openAiCompatibleHttpStream = false;
         $this->openAiCompatibleHttpAttachments = [];
+        $this->openAiCompatibleHttpBody = null;
 
         return $this;
     }
@@ -91,13 +97,25 @@ trait CreatesOpenAiCompatibleClientTrait
     }
 
     /**
+     * Set a pre-encoded JSON body for the pending POST request.
+     *
+     * @param string $body Pre-encoded JSON request body
+     */
+    protected function withBody(string $body): static
+    {
+        $this->openAiCompatibleHttpBody = $body;
+
+        return $this;
+    }
+
+    /**
      * Send a POST request to the OpenAI-compatible API.
      *
      * @param string $path API path
      * @param array<string, mixed> $body Request body
      * @return \Crustum\Ai\Http\Contract\HttpResponseInterface
      */
-    protected function post(string $path, array $body): HttpResponseInterface
+    protected function post(string $path, array $body = []): HttpResponseInterface
     {
         $provider = $this->openAiCompatibleHttpProvider;
 
@@ -133,7 +151,7 @@ trait CreatesOpenAiCompatibleClientTrait
             $options['stream'] = true;
         }
 
-        return $http->post($url, json_encode($body) ?: '{}', $options);
+        return $http->post($url, $this->openAiCompatibleHttpBody ?? json_encode($body) ?: '{}', $options);
     }
 
     /**

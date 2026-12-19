@@ -93,9 +93,38 @@ trait MapsChatCompletionMessagesTrait
             $msg['tool_calls'] = $message->toolCalls->map(
                 fn(ToolCall $toolCall): array => $this->serializeToolCallToChat($toolCall),
             )->toList();
+
+            $msg = [...$msg, ...$this->mapReasoningReplay($message)];
         }
 
         $chatMessages[] = $msg;
+    }
+
+    /**
+     * Map the reasoning of a tool call turn back under the field the server returned it in.
+     *
+     * @param \Crustum\Ai\Messages\AssistantMessage $message Assistant message
+     * @return array<string, mixed>
+     */
+    protected function mapReasoningReplay(AssistantMessage $message): array
+    {
+        $block = null;
+
+        foreach ($message->replayBlocks as $replayBlock) {
+            if (($replayBlock['type'] ?? null) === 'reasoning') {
+                $block = $replayBlock;
+
+                break;
+            }
+        }
+
+        if ($block === null) {
+            return [];
+        }
+
+        unset($block['type']);
+
+        return $block;
     }
 
     /**
@@ -115,7 +144,7 @@ trait MapsChatCompletionMessagesTrait
             $chatMessages[] = [
                 'role' => 'tool',
                 'tool_call_id' => $toolResult->resultId ?? $toolResult->id,
-                'content' => $this->serializeToolResultOutput($toolResult->result),
+                'content' => $toolResult->text(),
             ];
         }
     }
@@ -136,20 +165,5 @@ trait MapsChatCompletionMessagesTrait
                 'arguments' => json_encode($toolCall->arguments ?: (object)[]),
             ],
         ];
-    }
-
-    /**
-     * Serialize a tool result output value to a string.
-     *
-     * @param mixed $output Tool result output
-     * @return string
-     */
-    protected function serializeToolResultOutput(mixed $output): string
-    {
-        if (is_string($output)) {
-            return $output;
-        }
-
-        return is_array($output) ? json_encode($output) : strval($output);
     }
 }

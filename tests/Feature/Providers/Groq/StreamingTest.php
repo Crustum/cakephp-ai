@@ -5,6 +5,7 @@ use Cake\Core\Configure;
 use Crustum\Ai\Exception\StreamErrorException;
 use Crustum\Ai\Responses\Data\FinishReason;
 use Crustum\Ai\Streaming\Event\Error;
+use Crustum\Ai\Streaming\Event\ProviderToolEvent;
 use Crustum\Ai\Streaming\Event\StreamEnd;
 use Crustum\Ai\Streaming\Event\StreamStart;
 use Crustum\Ai\Streaming\Event\TextDelta;
@@ -43,6 +44,34 @@ test('streaming emits text events', function (): void {
         ->and($events[3])->toBeInstanceOf(TextDelta::class)->delta->toBe(' world')
         ->and($events[count($events) - 2])->toBeInstanceOf(TextEnd::class)
         ->and($events[count($events) - 1])->toBeInstanceOf(StreamEnd::class);
+});
+
+test('streaming emits provider tool events for executed built-in tools', function (): void {
+    $running = ['name' => 'python', 'index' => 0, 'type' => 'function', 'arguments' => 'print(1 + 1)'];
+    $finished = [...$running, 'output' => "2\n", 'code_results' => [['text' => '2']]];
+
+    aiHttpFake([
+        'api.groq.com/*' => aiHttpResponse(
+            body: $this->ssePayload([
+                $this->chatChunk(['executed_tools' => [$running]]),
+                $this->chatChunk(['executed_tools' => [$finished]]),
+                $this->chatChunk(['content' => '2']),
+                $this->chatChunkFinish('stop', ['prompt_tokens' => 10, 'completion_tokens' => 5]),
+                '[DONE]',
+            ]),
+            status: 200,
+            headers: ['Content-Type' => 'text/event-stream'],
+        ),
+    ]);
+
+    $events = array_values(array_filter($this->collectStreamEvents(), fn($event): bool => $event instanceof ProviderToolEvent));
+
+    expect($events)->toHaveCount(2)
+        ->and($events[0]->type)->toBe('python')
+        ->and($events[0]->status)->toBe('in_progress')
+        ->and($events[1]->status)->toBe('completed')
+        ->and($events[1]->data)->toBe($finished)
+        ->and($events[1]->provider)->toBe('groq');
 });
 
 test('streaming handles tool calls', function (): void {
@@ -110,8 +139,45 @@ test('streaming tool call loop emits a single accumulated stream end', function 
 
     expect($streamEnds)->toHaveCount(1)
         ->and($streamEnds[0]->reason)->toBe(FinishReason::Stop->value)
-        ->and($streamEnds[0]->usage->promptTokens)->toBe(30)
-        ->and($streamEnds[0]->usage->completionTokens)->toBe(15);
+        ->and($streamEnds[0]->usage->inputTokens)->toBe(30)
+        ->and($streamEnds[0]->usage->outputTokens)->toBe(15);
+});
+
+test('streaming emits the tool input as it arrives, before the tool call', function (): void {
+    aiHttpFake([
+        'api.groq.com/*' => aiHttpSequence([
+            aiHttpResponse(
+                body: $this->ssePayload([
+                    $this->chatChunkToolCallStart(0, 'call_1', 'FixedNumberGenerator'),
+                    $this->chatChunkToolCallDelta(0, ''),
+                    $this->chatChunkToolCallDelta(0, '{"sta'),
+                    $this->chatChunkToolCallDelta(0, 'rt":1}'),
+                    $this->chatChunkFinish('tool_calls', ['prompt_tokens' => 10, 'completion_tokens' => 5]),
+                    '[DONE]',
+                ]),
+                status: 200,
+                headers: ['Content-Type' => 'text/event-stream'],
+            ),
+            aiHttpResponse(
+                body: $this->ssePayload([
+                    $this->chatChunk(['role' => 'assistant', 'content' => 'The number is 72019']),
+                    $this->chatChunkFinish('stop', ['prompt_tokens' => 20, 'completion_tokens' => 10]),
+                    '[DONE]',
+                ]),
+                status: 200,
+                headers: ['Content-Type' => 'text/event-stream'],
+            ),
+        ]),
+    ]);
+
+    $events = $this->collectStreamEvents(agent: new ProviderOptionsWithToolsAgent());
+
+    expect(toolInputEvents($events))->toBe([
+        ['start', 'call_1', 'FixedNumberGenerator'],
+        ['delta', 'call_1', '{"sta'],
+        ['delta', 'call_1', 'rt":1}'],
+        ['call', 'call_1', ['start' => 1]],
+    ]);
 });
 
 test('streaming error event stops stream', function (): void {
@@ -155,8 +221,8 @@ test('streaming captures usage from final chunk', function (): void {
 
     $streamEnd = array_values(array_filter($events, fn($e): bool => $e instanceof StreamEnd))[0];
 
-    expect($streamEnd->usage->promptTokens)->toBe(42)
-        ->and($streamEnd->usage->completionTokens)->toBe(10);
+    expect($streamEnd->usage->inputTokens)->toBe(42)
+        ->and($streamEnd->usage->outputTokens)->toBe(10);
 });
 
 test('streaming captures reasoning tokens', function (): void {
@@ -183,8 +249,8 @@ test('streaming captures reasoning tokens', function (): void {
 
     $streamEnd = array_values(array_filter($events, fn($e): bool => $e instanceof StreamEnd))[0];
 
-    expect($streamEnd->usage->promptTokens)->toBe(100)
-        ->and($streamEnd->usage->completionTokens)->toBe(50)
+    expect($streamEnd->usage->inputTokens)->toBe(100)
+        ->and($streamEnd->usage->outputTokens)->toBe(50)
         ->and($streamEnd->usage->reasoningTokens)->toBe(20);
 });
 
@@ -213,3 +279,17 @@ test('streaming finish reason maps correctly', function (string $apiReason, $exp
     'content_filter maps to ContentFilter' => ['content_filter', FinishReason::ContentFilter],
     'unknown maps to Unknown' => ['unknown_reason', FinishReason::Unknown],
 ]);
+
+test('streaming without a finish reason throws', function (): void {
+    aiHttpFake([
+        'api.groq.com/*' => aiHttpResponse(
+            body: $this->ssePayload([
+                ['id' => 'chatcmpl-1', 'object' => 'chat.completion.chunk', 'model' => 'llama-3.3-70b-versatile', 'choices' => [['index' => 0, 'delta' => ['role' => 'assistant', 'content' => 'Partial'], 'finish_reason' => null]]],
+            ]),
+            status: 200,
+            headers: ['Content-Type' => 'text/event-stream'],
+        ),
+    ]);
+
+    $this->collectStreamEvents();
+})->throws(StreamErrorException::class, 'The provider ended the stream without completing the step.');

@@ -5,13 +5,17 @@ namespace Crustum\Ai\Gateway\OpenRouter\Trait;
 
 use Crustum\Ai\Contracts\Providers\Provider;
 use Crustum\Ai\Exception\AiException;
+use Crustum\Ai\Exception\ProviderOverloadedException;
+use Crustum\Ai\Exception\RateLimitedException;
 use Crustum\Ai\Gateway\StepResponse;
 use Crustum\Ai\Gateway\Trait\DecodesStructuredOutputTrait;
 use Crustum\Ai\Responses\Data\FinishReason;
 use Crustum\Ai\Responses\Data\Meta;
+use Crustum\Ai\Responses\Data\TextUsage;
 use Crustum\Ai\Responses\Data\ToolCall;
 use Crustum\Ai\Responses\Data\UrlCitation;
-use Crustum\Ai\Responses\Data\Usage;
+use Crustum\Ai\Trait\JoinsReasoningTrait;
+use Crustum\Ai\Utility\Value;
 
 /**
  * Parses OpenRouter text generation responses.
@@ -19,6 +23,7 @@ use Crustum\Ai\Responses\Data\Usage;
 trait ParsesTextResponsesTrait
 {
     use DecodesStructuredOutputTrait;
+    use JoinsReasoningTrait;
 
     /**
      * Validate the OpenRouter response data.
@@ -30,11 +35,23 @@ trait ParsesTextResponsesTrait
     protected function validateTextResponse(array $data): void
     {
         if (!$data || isset($data['error'])) {
-            throw new AiException(sprintf(
+            $message = sprintf(
                 'OpenRouter Error: [%s] %s',
                 $data['error']['type'] ?? $data['error']['code'] ?? 'unknown',
                 $data['error']['message'] ?? 'Unknown OpenRouter error.',
-            ));
+            );
+
+            $code = $data['error']['code'] ?? null;
+
+            if ($code === 429) {
+                throw new RateLimitedException($message);
+            }
+
+            if (in_array($code, $this->overloadedStatusCodes(), true)) {
+                throw new ProviderOverloadedException($message);
+            }
+
+            throw new AiException($message);
         }
     }
 
@@ -75,7 +92,43 @@ trait ParsesTextResponsesTrait
             usage: $this->extractUsage($data),
             meta: new Meta($provider->name(), $model, $citations),
             structured: $structured ? $this->decodeStructuredOutput($text) : null,
+            replayBlocks: $this->extractReasoningDetails($message),
+            reasoning: $this->extractReasoning($message),
         );
+    }
+
+    /**
+     * Extract the reasoning text from an assistant message.
+     *
+     * @param array<string, mixed> $message Assistant message
+     */
+    protected function extractReasoning(array $message): string
+    {
+        if (Value::filled($message['reasoning'] ?? '')) {
+            return (string)$message['reasoning'];
+        }
+
+        /** @var array<int, array<string, mixed>> $details */
+        $details = $message['reasoning_details'] ?? [];
+
+        /** @var \Cake\Collection\CollectionInterface<int, string> $texts */
+        $texts = collection($details)
+            ->map(fn(array $detail): string => (string)($detail['text'] ?? $detail['summary'] ?? ''));
+
+        return static::joinReasoning($texts->toList());
+    }
+
+    /**
+     * Extract the reasoning details to replay with the message's tool calls.
+     *
+     * @param array<string, mixed> $message Assistant message
+     * @return array<int, array<string, mixed>>
+     */
+    protected function extractReasoningDetails(array $message): array
+    {
+        return is_array($message['reasoning_details'] ?? null)
+            ? array_values($message['reasoning_details'])
+            : [];
     }
 
     /**
@@ -108,18 +161,18 @@ trait ParsesTextResponsesTrait
      * Extract usage data from the response.
      *
      * @param array<string, mixed> $data Response data
-     * @return \Crustum\Ai\Responses\Data\Usage
+     * @return \Crustum\Ai\Responses\Data\TextUsage
      */
-    protected function extractUsage(array $data): Usage
+    protected function extractUsage(array $data): TextUsage
     {
         $usage = $data['usage'] ?? [];
 
-        return new Usage(
-            $usage['prompt_tokens'] ?? 0,
-            $usage['completion_tokens'] ?? 0,
-            cacheWriteInputTokens: $usage['prompt_tokens_details']['cache_write_tokens'] ?? 0,
-            cacheReadInputTokens: $usage['prompt_tokens_details']['cached_tokens'] ?? 0,
-            reasoningTokens: $usage['completion_tokens_details']['reasoning_tokens'] ?? 0,
+        return new TextUsage(
+            inputTokens: $usage['prompt_tokens'] ?? 0,
+            outputTokens: $usage['completion_tokens'] ?? 0,
+            cacheReadInputTokens: $usage['prompt_tokens_details']['cached_tokens'] ?? null,
+            cacheWriteInputTokens: $usage['prompt_tokens_details']['cache_write_tokens'] ?? null,
+            reasoningTokens: $usage['completion_tokens_details']['reasoning_tokens'] ?? null,
         );
     }
 

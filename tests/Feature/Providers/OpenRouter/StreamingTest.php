@@ -46,6 +46,28 @@ test('streaming emits text events', function (): void {
         ->and($textDeltas[1]->delta)->toBe(' world');
 });
 
+test('streaming reports cached tokens within the input token count', function (): void {
+    aiHttpFake([
+        '*' => aiHttpResponse($this->ssePayload([
+            ['id' => 'chatcmpl-1', 'object' => 'chat.completion.chunk', 'model' => 'anthropic/claude-sonnet-4.6', 'choices' => [['index' => 0, 'delta' => ['role' => 'assistant', 'content' => 'Hi'], 'finish_reason' => null]]],
+            ['id' => 'chatcmpl-1', 'object' => 'chat.completion.chunk', 'model' => 'anthropic/claude-sonnet-4.6', 'choices' => [['index' => 0, 'delta' => [], 'finish_reason' => 'stop']]],
+            ['id' => 'chatcmpl-1', 'object' => 'chat.completion.chunk', 'model' => 'anthropic/claude-sonnet-4.6', 'choices' => [], 'usage' => ['prompt_tokens' => 100, 'completion_tokens' => 5, 'prompt_tokens_details' => ['cached_tokens' => 20, 'cache_write_tokens' => 30]]],
+        ])),
+    ]);
+
+    $events = [];
+    foreach (agent()->stream('Hi', provider: 'openrouter') as $event) {
+        $events[] = $event;
+    }
+
+    $streamEnd = array_values(array_filter($events, fn($e): bool => $e instanceof StreamEnd));
+    expect($streamEnd)->toHaveCount(1)
+        ->and($streamEnd[0]->usage->inputTokens)->toBe(100)
+        ->and($streamEnd[0]->usage->outputTokens)->toBe(5)
+        ->and($streamEnd[0]->usage->cacheReadInputTokens)->toBe(20)
+        ->and($streamEnd[0]->usage->cacheWriteInputTokens)->toBe(30);
+});
+
 test('streaming handles tool calls', function (): void {
     aiHttpFake([
         '*' => aiHttpSequence([
@@ -78,6 +100,33 @@ test('streaming handles tool calls', function (): void {
         ->and($streamEndEvents[0]->reason)->toBe(FinishReason::Stop->value);
 });
 
+test('streaming emits the tool input as it arrives, before the tool call', function (): void {
+    aiHttpFake([
+        '*' => aiHttpSequence([
+            aiHttpResponse($this->ssePayload([
+                $this->chatChunkToolCallStart(0, 'call_123', 'FixedNumberGenerator'),
+                $this->chatChunkToolCallDelta(0, ''),
+                $this->chatChunkToolCallDelta(0, '{"sta'),
+                $this->chatChunkToolCallDelta(0, 'rt":1}'),
+                $this->chatChunkFinish('tool_calls', ['prompt_tokens' => 5, 'completion_tokens' => 10]),
+            ])),
+            aiHttpResponse($this->ssePayload([
+                $this->chatChunk(['role' => 'assistant', 'content' => 'The number is 72019']),
+                $this->chatChunkFinish('stop', ['prompt_tokens' => 20, 'completion_tokens' => 5]),
+            ])),
+        ]),
+    ]);
+
+    $events = $this->collectStreamEvents(agent(tools: [new FixedNumberGenerator()]));
+
+    expect(toolInputEvents($events))->toBe([
+        ['start', 'call_123', 'FixedNumberGenerator'],
+        ['delta', 'call_123', '{"sta'],
+        ['delta', 'call_123', 'rt":1}'],
+        ['call', 'call_123', ['start' => 1]],
+    ]);
+});
+
 test('streaming tool loop emits a single stream end with accumulated usage', function (): void {
     aiHttpFake([
         '*' => aiHttpSequence([
@@ -103,8 +152,8 @@ test('streaming tool loop emits a single stream end with accumulated usage', fun
 
     expect($streamEndEvents)->toHaveCount(1)
         ->and($streamEndEvents[0]->reason)->toBe(FinishReason::Stop->value)
-        ->and($streamEndEvents[0]->usage->promptTokens)->toBe(30)
-        ->and($streamEndEvents[0]->usage->completionTokens)->toBe(15);
+        ->and($streamEndEvents[0]->usage->inputTokens)->toBe(30)
+        ->and($streamEndEvents[0]->usage->outputTokens)->toBe(15);
 });
 
 test('streaming error event stops stream', function (): void {
@@ -174,8 +223,8 @@ test('streaming captures usage from final chunk', function (): void {
 
     $streamEnd = array_values(array_filter($events, fn($e): bool => $e instanceof StreamEnd));
     expect($streamEnd)->toHaveCount(1)
-        ->and($streamEnd[0]->usage->promptTokens)->toBe(15)
-        ->and($streamEnd[0]->usage->completionTokens)->toBe(3);
+        ->and($streamEnd[0]->usage->inputTokens)->toBe(15)
+        ->and($streamEnd[0]->usage->outputTokens)->toBe(3);
 });
 
 test('streaming finish reason maps correctly', function (string $apiReason, $expected): void {
@@ -285,3 +334,17 @@ test('streaming ignores non-url-citation annotation types', function (): void {
 
     expect($citations)->toHaveCount(0);
 });
+
+test('streaming without a finish reason throws', function (): void {
+    aiHttpFake([
+        '*' => aiHttpResponse(
+            body: $this->ssePayload([
+                ['id' => 'chatcmpl-1', 'object' => 'chat.completion.chunk', 'model' => 'anthropic/claude-sonnet-4.6', 'choices' => [['index' => 0, 'delta' => ['role' => 'assistant', 'content' => 'Partial'], 'finish_reason' => null]]],
+            ]),
+            status: 200,
+            headers: ['Content-Type' => 'text/event-stream'],
+        ),
+    ]);
+
+    $this->collectStreamEvents();
+})->throws(StreamErrorException::class, 'The provider ended the stream without completing the step.');

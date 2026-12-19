@@ -18,6 +18,7 @@ use Crustum\Ai\Files\RemoteDocument;
 use Crustum\Ai\Files\RemoteImage;
 use Crustum\Ai\Files\StoredDocument;
 use Crustum\Ai\Files\StoredImage;
+use Crustum\Ai\Gateway\Trait\ResolvesDocumentFilenamesTrait;
 use InvalidArgumentException;
 use Laminas\Diactoros\UploadedFile;
 
@@ -26,6 +27,8 @@ use Laminas\Diactoros\UploadedFile;
  */
 trait MapsAttachmentsTrait
 {
+    use ResolvesDocumentFilenamesTrait;
+
     /**
      * Map the given attachments to OpenAI Responses API content parts.
      *
@@ -35,7 +38,7 @@ trait MapsAttachmentsTrait
      */
     protected function mapAttachments(CollectionInterface $attachments, Provider $provider): array
     {
-        $providerKey = Lab::tryFrom($provider->driver()) ?? $provider->driver();
+        $providerKey = $this->attachmentProviderKey($provider);
 
         return $attachments->map(function ($attachment) use ($providerKey): array {
             if (!$attachment instanceof File && !$attachment instanceof UploadedFile) {
@@ -122,6 +125,17 @@ trait MapsAttachmentsTrait
     }
 
     /**
+     * Resolve the provider key passed to attachment provider options callbacks.
+     *
+     * @param \Crustum\Ai\Contracts\Providers\Provider $provider Provider instance
+     * @return \Crustum\Ai\Enums\Lab|string
+     */
+    protected function attachmentProviderKey(Provider $provider): Lab|string
+    {
+        return Lab::tryFrom($provider->driver()) ?? $provider->driver();
+    }
+
+    /**
      * Determine if the given uploaded file is an image.
      *
      * @param \Laminas\Diactoros\UploadedFile $attachment Uploaded file
@@ -135,24 +149,5 @@ trait MapsAttachmentsTrait
             'image/gif',
             'image/webp',
         ], true);
-    }
-
-    /**
-     * Get a fallback filename for the given MIME type.
-     *
-     * @param string|null $mimeType MIME type
-     * @return string
-     */
-    protected function fallbackFilename(?string $mimeType): string
-    {
-        return 'document' . match ($mimeType) {
-            'text/plain' => '.txt',
-            'text/markdown' => '.md',
-            'text/csv' => '.csv',
-            'text/html' => '.html',
-            'application/pdf' => '.pdf',
-            'application/json' => '.json',
-            default => '',
-        };
     }
 }

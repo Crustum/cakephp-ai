@@ -6,6 +6,9 @@ namespace Crustum\Ai\Gateway\Bedrock;
 use Cake\Collection\Collection;
 use Cake\Event\EventManagerInterface;
 use Cake\Utility\Text;
+use Crustum\Ai\Attributes\CacheInstructions;
+use Crustum\Ai\Attributes\CacheMessages;
+use Crustum\Ai\Attributes\CacheToolDefinitions;
 use Crustum\Ai\Contracts\Gateway\EmbeddingGateway;
 use Crustum\Ai\Contracts\Gateway\StepTextGateway;
 use Crustum\Ai\Contracts\Providers\EmbeddingProvider;
@@ -20,6 +23,7 @@ use Crustum\Ai\Gateway\StepResponse;
 use Crustum\Ai\Gateway\TextGenerationOptions;
 use Crustum\Ai\Gateway\Trait\DecodesStructuredOutputTrait;
 use Crustum\Ai\Gateway\Trait\HandlesFailoverErrorsTrait;
+use Crustum\Ai\Gateway\Trait\StreamsToolInputTrait;
 use Crustum\Ai\Messages\AssistantMessage;
 use Crustum\Ai\Messages\Message;
 use Crustum\Ai\Messages\MessageRole;
@@ -27,6 +31,7 @@ use Crustum\Ai\Messages\ToolResultMessage;
 use Crustum\Ai\Messages\UserMessage;
 use Crustum\Ai\Responses\Data\FinishReason;
 use Crustum\Ai\Responses\Data\Meta;
+use Crustum\Ai\Responses\Data\TextUsage;
 use Crustum\Ai\Responses\Data\ToolCall;
 use Crustum\Ai\Responses\Data\ToolResult;
 use Crustum\Ai\Responses\Data\Usage;
@@ -42,9 +47,11 @@ use Crustum\Ai\Streaming\Event\TextStart;
 use Crustum\Ai\Streaming\Event\ToolCall as ToolCallEvent;
 use Crustum\Ai\Support\ObjectSchema;
 use Crustum\Ai\Tools\ToolNameResolver;
+use Crustum\Ai\Trait\JoinsReasoningTrait;
 use Crustum\Ai\Utility\Value;
 use Crustum\JsonSchema\JsonSchemaTypeFactory;
 use Generator;
+use InvalidArgumentException;
 use stdClass;
 use Throwable;
 
@@ -56,13 +63,27 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
     use CreatesBedrockClientTrait;
     use DecodesStructuredOutputTrait;
     use HandlesFailoverErrorsTrait;
+    use JoinsReasoningTrait;
     use MapsAttachmentsTrait;
     use ParsesEmbeddingsTrait;
+    use StreamsToolInputTrait;
 
     /**
      * The name of the synthetic structured output tool.
      */
     protected const STRUCTURED_OUTPUT_TOOL = 'structured_output';
+
+    /**
+     * Substring match on the model ID, so application inference profile ARNs are not detected.
+     *
+     * @var list<string>
+     */
+    protected const MODELS_REJECTING_FORCED_TOOL_CHOICE = [
+        'claude-sonnet-5-5',
+        'claude-opus-5-5',
+        'claude-fable-5-1',
+        'claude-mythos-5-1',
+    ];
 
     /**
      * Constructor.
@@ -183,7 +204,8 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
         StepContext $stepContext,
     ): array {
         $conversationMessages = $this->formatMessages($messages);
-        $schemaTools = $schema ? $this->buildSchemaTools($schema, $tools) : null;
+        $jsonSchema = $schema && $this->rejectsForcedToolChoice($model) ? $schema : null;
+        $schemaTools = $schema && $jsonSchema === null ? $this->buildSchemaTools($schema, $tools) : null;
         $formattedTools = $schemaTools === null && $tools !== [] ? $this->formatTools($tools) : null;
 
         return $this->buildConverseParameters(
@@ -195,6 +217,27 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
             $tools === [],
             $options,
             $stepContext->isFinalStep,
+            jsonSchema: $jsonSchema,
+        );
+    }
+
+    /**
+     * Extract usage data from a Converse response.
+     *
+     * @param array<string, mixed> $data Converse response data
+     * @return \Crustum\Ai\Responses\Data\TextUsage
+     */
+    protected function extractUsage(array $data): TextUsage
+    {
+        $usage = $data['usage'] ?? [];
+        $cacheReadTokens = $usage['cacheReadInputTokens'] ?? null;
+        $cacheWriteTokens = $usage['cacheWriteInputTokens'] ?? null;
+
+        return new TextUsage(
+            inputTokens: ($usage['inputTokens'] ?? 0) + ($cacheReadTokens ?? 0) + ($cacheWriteTokens ?? 0),
+            outputTokens: $usage['outputTokens'] ?? 0,
+            cacheReadInputTokens: $cacheReadTokens,
+            cacheWriteInputTokens: $cacheWriteTokens,
         );
     }
 
@@ -209,20 +252,15 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
      */
     protected function parseTextResponse(array $result, TextProvider $provider, string $model, bool $structured): StepResponse
     {
-        $usage = new Usage(
-            $result['usage']['inputTokens'] ?? 0,
-            $result['usage']['outputTokens'] ?? 0,
-            $result['usage']['cacheWriteInputTokens'] ?? 0,
-            $result['usage']['cacheReadInputTokens'] ?? 0,
-        );
+        $usage = $this->extractUsage($result);
 
         $output = '';
         $toolCalls = [];
-        $providerContentBlocks = [];
+        $replayBlocks = [];
         $structuredOutput = null;
 
         foreach ($result['output']['message']['content'] ?? [] as $block) {
-            $providerContentBlocks[] = $block;
+            $replayBlocks[] = $block;
 
             if (isset($block['text'])) {
                 $output .= $block['text'];
@@ -249,6 +287,10 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
 
         $finishReason = $this->extractFinishReason($result);
 
+        if ($structured && $toolCalls === [] && $this->rejectsForcedToolChoice($model)) {
+            $structuredOutput = $output;
+        }
+
         if ($toolCalls === [] && $structured && $finishReason === FinishReason::ToolCalls) {
             $finishReason = FinishReason::Stop;
         }
@@ -259,9 +301,24 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
             finishReason: $finishReason,
             usage: $usage,
             meta: new Meta($provider->name(), $model),
-            structured: $structuredOutput !== null ? $this->decodeStructuredOutput($structuredOutput) : null,
-            providerContentBlocks: $providerContentBlocks,
+            structured: $structured ? $this->decodeStructuredOutput($structuredOutput ?? $output) : null,
+            replayBlocks: $replayBlocks,
+            reasoning: $this->extractReasoning($replayBlocks),
         );
+    }
+
+    /**
+     * Extract the reasoning text from Converse content blocks.
+     *
+     * @param array<int, array<string, mixed>> $content Content blocks
+     */
+    protected function extractReasoning(array $content): string
+    {
+        /** @var \Cake\Collection\CollectionInterface<int, string> $texts */
+        $texts = collection($content)
+            ->map(fn(array $block): string => $block['reasoningContent']['reasoningText']['text'] ?? '');
+
+        return static::joinReasoning($texts->toList());
     }
 
     /**
@@ -272,7 +329,7 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
      * @param string $model Model name
      * @param mixed $stream Converse stream events
      * @param bool $structured Whether structured output is active
-     * @return \Generator<int, \Crustum\Ai\Streaming\Event\StreamEvent, mixed, \Crustum\Ai\Gateway\StepResponse>
+     * @return \Generator<int, \Crustum\Ai\Streaming\Event\StreamEvent, mixed, \Crustum\Ai\Gateway\StepResponse|null>
      */
     protected function processTextStream(
         string $invocationId,
@@ -283,7 +340,7 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
     ): Generator {
         $messageId = Text::uuid();
         $timestamp = time();
-        $totalUsage = new Usage();
+        $totalUsage = new TextUsage();
 
         yield (new StreamStart(
             Text::uuid(),
@@ -294,6 +351,7 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
 
         $assistantText = '';
         $pendingToolCalls = [];
+        $incompleteToolCalls = [];
         $toolCalls = [];
         $structuredOutput = null;
         $currentBlockIndex = null;
@@ -306,7 +364,7 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
         $currentReasoningSignature = '';
         $currentReasoningRedacted = '';
         $hasReasoningBlocks = false;
-        $stopReason = 'stop';
+        $stopReason = null;
 
         $emitTextStart = function () use (&$textId, $invocationId, $timestamp): ?StreamEvent {
             if ($textId !== '') {
@@ -348,6 +406,8 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
                         'name' => $start['toolUse']['name'] ?? '',
                         'input' => '',
                     ];
+
+                    yield from $this->toolInputStart($invocationId, $pendingToolCalls[$currentBlockIndex]['id'], $pendingToolCalls[$currentBlockIndex]['name']);
                 }
 
                 continue;
@@ -419,6 +479,8 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
                     $currentReasoningRedacted .= $delta['reasoningContent']['redactedContent'];
                 } elseif (isset($delta['toolUse']['input'], $pendingToolCalls[$index])) {
                     $pendingToolCalls[$index]['input'] .= $delta['toolUse']['input'];
+
+                    yield from $this->toolInputDelta($invocationId, $pendingToolCalls[$index]['id'], $pendingToolCalls[$index]['name'], $delta['toolUse']['input']);
                 }
 
                 continue;
@@ -488,11 +550,17 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
                             ],
                         ];
 
-                        yield (new ToolCallEvent(
+                        $toolCallEvent = (new ToolCallEvent(
                             Text::uuid(),
                             $toolCall,
                             $timestamp,
                         ))->withInvocationId($invocationId);
+
+                        if ($this->isCompleteToolInput($pending['input'])) {
+                            yield $toolCallEvent;
+                        } else {
+                            $incompleteToolCalls[] = [$toolCallEvent, $pending['input']];
+                        }
                     }
 
                     unset($pendingToolCalls[$index]);
@@ -510,13 +578,12 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
             }
 
             if (isset($event['metadata']['usage'])) {
-                $totalUsage = $totalUsage->add(new Usage(
-                    $event['metadata']['usage']['inputTokens'] ?? 0,
-                    $event['metadata']['usage']['outputTokens'] ?? 0,
-                    $event['metadata']['usage']['cacheWriteInputTokens'] ?? 0,
-                    $event['metadata']['usage']['cacheReadInputTokens'] ?? 0,
-                ));
+                $totalUsage = $totalUsage->add($this->extractUsage($event['metadata']));
             }
+        }
+
+        if ($stopReason === null) {
+            return null;
         }
 
         if ($structuredOutput !== null) {
@@ -534,11 +601,17 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
             $finishReason = FinishReason::Stop;
         }
 
-        $providerContentBlocks = array_values($responseContent);
+        foreach ($incompleteToolCalls as [$toolCallEvent, $input]) {
+            if (!$this->wasCutOff($input, $finishReason)) {
+                yield $toolCallEvent;
+            }
+        }
+
+        $replayBlocks = array_values($responseContent);
 
         if (!$hasReasoningBlocks) {
-            $providerContentBlocks = array_values(array_filter(
-                $providerContentBlocks,
+            $replayBlocks = array_values(array_filter(
+                $replayBlocks,
                 fn(array $block): bool => !isset($block['text']) || $block['text'] !== '',
             ));
         }
@@ -550,7 +623,7 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
             usage: $totalUsage,
             meta: new Meta($provider->name(), $model),
             structured: $structuredOutput !== null ? $this->decodeStructuredOutput($structuredOutput) : null,
-            providerContentBlocks: $providerContentBlocks,
+            replayBlocks: $replayBlocks,
         );
     }
 
@@ -611,7 +684,7 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
 
         return new EmbeddingsResponse(
             $embeddings,
-            $totalTokens,
+            new Usage($totalTokens),
             new Meta($provider->name(), $model),
         );
     }
@@ -653,9 +726,13 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
             throw BedrockException::toAiException($throwable, $provider->name(), $model);
         }
 
+        // Cohere's Bedrock response body carries no usage, but the input token
+        // count is reported in the `x-amzn-bedrock-input-token-count` header.
+        $inputTokens = (int)($response->get('@metadata')['headers']['x-amzn-bedrock-input-token-count'] ?? 0);
+
         return new EmbeddingsResponse(
             $this->parseCohereEmbeddings($result['embeddings'] ?? []),
-            0,
+            new Usage($inputTokens),
             new Meta($provider->name(), $model),
         );
     }
@@ -717,8 +794,10 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
      * @param array<int, array<string, mixed>>|null $schemaTools Schema tools
      * @param array<int, array<string, mixed>>|null $formattedTools Pre-formatted real tools (used when no schema is active)
      * @param bool $toolsEmpty Whether the caller passed any real tools at all
+     * @param bool $toolsEmpty Whether the caller passed any real tools at all
      * @param \Crustum\Ai\Gateway\TextGenerationOptions|null $options Generation options
      * @param bool $isFinalStep Whether this is the final step
+     * @param array<string, mixed>|null $jsonSchema Structured output schema for models rejecting forced tool choice
      * @return array<string, mixed>
      */
     protected function buildConverseParameters(
@@ -730,6 +809,7 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
         bool $toolsEmpty,
         ?TextGenerationOptions $options,
         bool $isFinalStep,
+        ?array $jsonSchema = null,
     ): array {
         $parameters = [
             'modelId' => $model,
@@ -752,13 +832,111 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
             $parameters['inferenceConfig'] = $inferenceConfig;
         }
 
-        $providerOptions = $options?->providerOptions(Lab::Bedrock);
+        $providerOptions = $options?->providerOptions(Lab::Bedrock) ?? [];
 
-        if (!empty($providerOptions)) {
-            return array_merge($parameters, $providerOptions);
+        $parameters = array_merge($parameters, $providerOptions);
+
+        if ($jsonSchema !== null) {
+            $parameters['system'][] = ['text' => $this->jsonInstruction($jsonSchema)];
+        }
+
+        $this->ensureValidPromptCacheOrder($parameters, $options);
+
+        if (isset($parameters['system']) && $options?->cacheInstructions instanceof CacheInstructions) {
+            $parameters['system'][] = $this->cachePoint($options->cacheInstructions->ttl);
+        }
+
+        if (isset($parameters['toolConfig']['tools']) && $options?->cacheToolDefinitions instanceof CacheToolDefinitions) {
+            $parameters['toolConfig']['tools'][] = $this->cachePoint($options->cacheToolDefinitions->ttl);
+        }
+
+        $cacheMessages = $this->messagesCache($parameters, $options);
+
+        if ($cacheMessages instanceof CacheMessages) {
+            $parameters['messages'] = $this->withMessagesCachePoint($parameters['messages'], $cacheMessages->ttl);
         }
 
         return $parameters;
+    }
+
+    /**
+     * Ensure longer-lived cache points precede shorter-lived cache points.
+     *
+     * @param array<string, mixed> $parameters Converse parameters
+     * @param \Crustum\Ai\Gateway\TextGenerationOptions|null $options Generation options
+     * @return void
+     * @throws \InvalidArgumentException When cache TTL ordering is invalid
+     */
+    protected function ensureValidPromptCacheOrder(array $parameters, ?TextGenerationOptions $options): void
+    {
+        if (
+            $options?->cacheInstructions?->ttl === '1h'
+            && $options->cacheToolDefinitions instanceof CacheToolDefinitions
+            && $options->cacheToolDefinitions->ttl !== '1h'
+        ) {
+            throw new InvalidArgumentException('A one-hour instructions cache requires the tool definitions cache to also use a one-hour TTL.');
+        }
+
+        if ($this->messagesCache($parameters, $options)?->ttl === '1h' && $this->hasShortLivedCachePoint($options)) {
+            throw new InvalidArgumentException('A one-hour messages cache requires the instructions and tool definitions caches to also use a one-hour TTL.');
+        }
+    }
+
+    /**
+     * Determine if the instructions or tool definitions cache uses a TTL shorter than one hour.
+     *
+     * @param \Crustum\Ai\Gateway\TextGenerationOptions|null $options Generation options
+     * @return bool
+     */
+    protected function hasShortLivedCachePoint(?TextGenerationOptions $options): bool
+    {
+        return ($options?->cacheInstructions instanceof CacheInstructions && $options->cacheInstructions->ttl !== '1h')
+            || ($options?->cacheToolDefinitions instanceof CacheToolDefinitions && $options->cacheToolDefinitions->ttl !== '1h');
+    }
+
+    /**
+     * Get the messages cache, unless automatic caching through provider options replaces it.
+     *
+     * @param array<string, mixed> $parameters Converse parameters
+     * @param \Crustum\Ai\Gateway\TextGenerationOptions|null $options Generation options
+     * @return \Crustum\Ai\Attributes\CacheMessages|null
+     */
+    protected function messagesCache(array $parameters, ?TextGenerationOptions $options): ?CacheMessages
+    {
+        return isset($parameters['additionalModelRequestFields']['cache_control'])
+            ? null
+            : $options?->cacheMessages;
+    }
+
+    /**
+     * Add a cache point after the last message so the next step reads the history from cache.
+     *
+     * @param array<int, array<string, mixed>> $messages Conversation messages
+     * @param string|null $ttl Cache TTL
+     * @return array<int, array<string, mixed>>
+     */
+    protected function withMessagesCachePoint(array $messages, ?string $ttl): array
+    {
+        $last = array_key_last($messages);
+
+        if ($last === null || Value::blank($messages[$last]['content'] ?? null)) {
+            return $messages;
+        }
+
+        $messages[$last]['content'][] = $this->cachePoint($ttl);
+
+        return $messages;
+    }
+
+    /**
+     * Build a Bedrock cache point for the requested TTL.
+     *
+     * @param string|null $ttl Cache TTL
+     * @return array<string, mixed>
+     */
+    protected function cachePoint(?string $ttl): array
+    {
+        return ['cachePoint' => array_filter(['type' => 'default', 'ttl' => $ttl])];
     }
 
     /**
@@ -785,13 +963,13 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
      *
      * @param string $text Assistant text
      * @param array<int, \Crustum\Ai\Responses\Data\ToolCall> $toolCalls Tool calls
-     * @param array<int, array<string, mixed>> $providerContentBlocks Provider content blocks
+     * @param array<int, array<string, mixed>> $replayBlocks Provider content blocks
      * @return array<string, mixed>
      */
-    protected function buildAssistantConversationMessage(string $text, array $toolCalls, array $providerContentBlocks = []): array
+    protected function buildAssistantConversationMessage(string $text, array $toolCalls, array $replayBlocks = []): array
     {
         return $this->formatAssistantMessage(
-            new AssistantMessage($text, new Collection($toolCalls), $providerContentBlocks),
+            new AssistantMessage($text, new Collection($toolCalls), $replayBlocks),
         );
     }
 
@@ -826,11 +1004,40 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
                 'toolResult' => [
                     'toolUseId' => $toolResult->id,
                     'content' => [
-                        ['text' => is_string($toolResult->result) ? $toolResult->result : json_encode($toolResult->result)],
+                        ['text' => $toolResult->text()],
                     ],
                 ],
             ], $toolResults),
         ];
+    }
+
+    /**
+     * Determine if the model rejects a forced tool choice, so structured output must come from the text answer.
+     *
+     * @param string $model Model name
+     * @return bool
+     */
+    protected function rejectsForcedToolChoice(string $model): bool
+    {
+        foreach (self::MODELS_REJECTING_FORCED_TOOL_CHOICE as $marker) {
+            if (str_contains($model, $marker)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Build the system instruction that asks for the final answer as JSON matching the schema.
+     *
+     * @param array<string, mixed> $schema Structured output schema
+     * @return string
+     */
+    protected function jsonInstruction(array $schema): string
+    {
+        return "JSON schema:\n" . json_encode((new ObjectSchema($schema))->toArray())
+            . "\n\nYou must answer with only a JSON object that matches the JSON schema above. Do not wrap it in markdown fences or include any other text.";
     }
 
     /**
@@ -892,13 +1099,13 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
      */
     protected function formatMessages(array $messages): array
     {
-        return (new Collection($messages))->map(fn(AssistantMessage|ToolResultMessage|UserMessage|Message|array $message): array => match (true) {
+        return $this->ensureUniqueDocumentNames((new Collection($messages))->map(fn(AssistantMessage|ToolResultMessage|UserMessage|Message|array $message): array => match (true) {
             $message instanceof AssistantMessage => $this->formatAssistantMessage($message),
             $message instanceof ToolResultMessage => $this->formatToolResultMessage($message),
             $message instanceof UserMessage => $this->formatUserMessage($message),
             $message instanceof Message => $this->formatGenericMessage($message),
             default => $this->formatArrayMessage($message),
-        })->toList();
+        })->toList());
     }
 
     /**
@@ -909,10 +1116,10 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
      */
     protected function formatAssistantMessage(AssistantMessage $message): array
     {
-        if (Value::filled($message->providerContentBlocks)) {
+        if (Value::filled($message->replayBlocks)) {
             return [
                 'role' => 'assistant',
-                'content' => $this->ensureToolInputIsObject($message->providerContentBlocks),
+                'content' => $this->ensureToolInputIsObject($message->replayBlocks),
             ];
         }
 
@@ -950,7 +1157,7 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
                 'toolResult' => [
                     'toolUseId' => $toolResult->id,
                     'content' => [
-                        ['text' => is_string($toolResult->result) ? $toolResult->result : json_encode($toolResult->result)],
+                        ['text' => $toolResult->text()],
                     ],
                 ],
             ];
@@ -1025,5 +1232,15 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
             ])
             ->values()
             ->toList();
+    }
+
+    /**
+     * Generate a unique ID for a stream event.
+     *
+     * @return string
+     */
+    protected function generateEventId(): string
+    {
+        return Text::uuid();
     }
 }

@@ -7,8 +7,10 @@ use Cake\Utility\Text;
 use Crustum\Ai\Ai;
 use Crustum\Ai\Event\Reranked;
 use Crustum\Ai\Event\Reranking;
+use Crustum\Ai\Event\RerankingFailed;
 use Crustum\Ai\Prompts\RerankingPrompt;
 use Crustum\Ai\Responses\RerankingResponse;
+use Throwable;
 
 /**
  * Reranks documents through the provider's reranking gateway.
@@ -22,15 +24,17 @@ trait ReranksTrait
      * @param string $query Query string
      * @param int|null $limit Maximum results
      * @param string|null $model Model name
+     * @param int $timeout Timeout in seconds
+     * @param array<string, mixed> $providerOptions Provider-specific options
      * @return \Crustum\Ai\Responses\RerankingResponse
      */
-    public function rerank(array $documents, string $query, ?int $limit = null, ?string $model = null): RerankingResponse
+    public function rerank(array $documents, string $query, ?int $limit = null, ?string $model = null, int $timeout = 30, array $providerOptions = []): RerankingResponse
     {
         $invocationId = Text::uuid();
 
         $model ??= $this->defaultRerankingModel();
 
-        $prompt = new RerankingPrompt($documents, $query, $limit, $this, $model);
+        $prompt = new RerankingPrompt($documents, $query, $limit, $this, $model, $timeout, $providerOptions);
 
         if (Ai::manager()->rerankingIsFaked()) {
             Ai::manager()->recordReranking($prompt);
@@ -43,12 +47,17 @@ trait ReranksTrait
             $prompt,
         ));
 
-        $response = $this->rerankingGateway()->rerank(
-            $this,
-            $model,
-            $documents,
-            $query,
-            $limit,
+        $response = $this->dispatchingFailure(
+            fn(): RerankingResponse => $this->rerankingGateway()->rerank(
+                $this,
+                $model,
+                $documents,
+                $query,
+                $limit,
+                $timeout,
+                $providerOptions,
+            ),
+            fn(Throwable $exception): RerankingFailed => new RerankingFailed($invocationId, $this, $model, $prompt, $exception),
         );
 
         $this->events->dispatch(new Reranked(

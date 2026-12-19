@@ -133,75 +133,19 @@ test('streaming error event also handles structured payload', function (): void 
         ->and($error->message)->toBe('Model not found');
 });
 
-test('streaming accumulates tool call arguments across chunks', function (): void {
+test('streaming ignores a tool call without a function', function (): void {
     aiHttpFake([
-        '*' => aiHttpSequence([
-            aiHttpResponse(
-                body: $this->ndjsonPayload([
-                    [
-                        'model' => 'llama3.1:8b',
-                        'message' => [
-                            'role' => 'assistant',
-                            'content' => '',
-                            'tool_calls' => [[
-                                'id' => 'call_1',
-                                'function' => [
-                                    'name' => 'FixedNumberGenerator',
-                                ],
-                            ]],
-                        ],
-                        'done' => false,
-                    ],
-                    [
-                        'model' => 'llama3.1:8b',
-                        'message' => [
-                            'role' => 'assistant',
-                            'content' => '',
-                            'tool_calls' => [[
-                                'function' => [
-                                    'arguments' => '{"foo":',
-                                ],
-                            ]],
-                        ],
-                        'done' => false,
-                    ],
-                    [
-                        'model' => 'llama3.1:8b',
-                        'message' => [
-                            'role' => 'assistant',
-                            'content' => '',
-                            'tool_calls' => [[
-                                'function' => [
-                                    'arguments' => '"bar"}',
-                                ],
-                            ]],
-                        ],
-                        'done_reason' => 'tool_calls',
-                        'done' => true,
-                        'prompt_eval_count' => 1,
-                        'eval_count' => 1,
-                    ],
-                ]),
-                status: 200,
-            ),
-            aiHttpResponse(
-                body: $this->ndjsonPayload([
-                    $this->chatChunk('done'),
-                    $this->chatChunk('', true, 'stop'),
-                ]),
-                status: 200,
-            ),
-        ]),
+        '*' => aiHttpResponse(
+            body: $this->ndjsonPayload([
+                $this->chatChunkWithToolCalls([['id' => 'call_1']]),
+            ]),
+            status: 200,
+        ),
     ]);
 
     $events = $this->collectStreamEvents(agent: new ProviderOptionsWithToolsAgent());
 
-    $toolCallEvents = array_values(array_filter($events, fn($e): bool => $e instanceof ToolCallEvent));
-
-    expect($toolCallEvents)->toHaveCount(1)
-        ->and($toolCallEvents[0]->toolCall->id)->toBe('call_1')
-        ->and($toolCallEvents[0]->toolCall->name)->toBe('FixedNumberGenerator')
-        ->and($toolCallEvents[0]->toolCall->arguments)->toBe(['foo' => 'bar']);
+    expect(array_filter($events, fn($e): bool => $e instanceof ToolCallEvent))->toBeEmpty();
 });
 
 test('streaming generates fallback id when tool call has no id', function (): void {
@@ -215,6 +159,7 @@ test('streaming generates fallback id when tool call has no id', function (): vo
                             'role' => 'assistant',
                             'content' => '',
                             'tool_calls' => [[
+                                // No "id" — Ollama sometimes omits it.
                                 'function' => [
                                     'name' => 'FixedNumberGenerator',
                                     'arguments' => (object)[],
@@ -248,6 +193,69 @@ test('streaming generates fallback id when tool call has no id', function (): vo
         ->and($toolCallEvents[0]->toolCall->id)->not->toBeEmpty();
 });
 
+test('streaming keeps every tool call when each arrives in its own chunk', function (): void {
+    aiHttpFake([
+        '*' => aiHttpSequence([
+            aiHttpResponse(
+                body: $this->ndjsonPayload([
+                    $this->chatChunkWithToolCalls([$this->toolCallChunk('call_1', 'FixedNumberGenerator', ['foo' => 'bar'], 0)], done: false),
+                    $this->chatChunkWithToolCalls([$this->toolCallChunk('call_2', 'FixedNumberGenerator', ['baz' => 'qux'], 1)], done: false),
+                    $this->chatChunk('', true, 'stop'),
+                ]),
+                status: 200,
+            ),
+            aiHttpResponse(
+                body: $this->ndjsonPayload([
+                    $this->chatChunk('done'),
+                    $this->chatChunk('', true, 'stop'),
+                ]),
+                status: 200,
+            ),
+        ]),
+    ]);
+
+    $events = $this->collectStreamEvents(agent: new ProviderOptionsWithToolsAgent());
+
+    $toolCallEvents = array_values(array_filter($events, fn($e): bool => $e instanceof ToolCallEvent));
+
+    expect($toolCallEvents)->toHaveCount(2)
+        ->and($toolCallEvents[0]->toolCall->id)->toBe('call_1')
+        ->and($toolCallEvents[0]->toolCall->arguments)->toBe(['foo' => 'bar'])
+        ->and($toolCallEvents[1]->toolCall->id)->toBe('call_2')
+        ->and($toolCallEvents[1]->toolCall->arguments)->toBe(['baz' => 'qux']);
+});
+
+test('streaming keeps tool calls sent together in one chunk', function (): void {
+    aiHttpFake([
+        '*' => aiHttpSequence([
+            aiHttpResponse(
+                body: $this->ndjsonPayload([
+                    $this->chatChunkWithToolCalls([
+                        $this->toolCallChunk('call_1', 'FixedNumberGenerator', ['foo' => 'bar']),
+                        $this->toolCallChunk('call_2', 'FixedNumberGenerator', ['baz' => 'qux']),
+                    ]),
+                ]),
+                status: 200,
+            ),
+            aiHttpResponse(
+                body: $this->ndjsonPayload([
+                    $this->chatChunk('done'),
+                    $this->chatChunk('', true, 'stop'),
+                ]),
+                status: 200,
+            ),
+        ]),
+    ]);
+
+    $events = $this->collectStreamEvents(agent: new ProviderOptionsWithToolsAgent());
+
+    $toolCallEvents = array_values(array_filter($events, fn($e): bool => $e instanceof ToolCallEvent));
+
+    expect($toolCallEvents)->toHaveCount(2)
+        ->and($toolCallEvents[0]->toolCall->id)->toBe('call_1')
+        ->and($toolCallEvents[1]->toolCall->id)->toBe('call_2');
+});
+
 test('streaming captures usage from final chunk', function (): void {
     aiHttpFake([
         '*' => aiHttpResponse(
@@ -263,8 +271,8 @@ test('streaming captures usage from final chunk', function (): void {
 
     $streamEnd = array_values(array_filter($events, fn($e): bool => $e instanceof StreamEnd))[0];
 
-    expect($streamEnd->usage->promptTokens)->toBe(42)
-        ->and($streamEnd->usage->completionTokens)->toBe(10);
+    expect($streamEnd->usage->inputTokens)->toBe(42)
+        ->and($streamEnd->usage->outputTokens)->toBe(10);
 });
 
 test('streaming emits exactly one stream end across a tool loop', function (): void {
@@ -295,8 +303,8 @@ test('streaming emits exactly one stream end across a tool loop', function (): v
     expect($streamEnds)->toHaveCount(1)
         ->and($streamEnds[0])->toBe($events[count($events) - 1])
         ->and($streamEnds[0]->reason)->toBe(FinishReason::Stop->value)
-        ->and($streamEnds[0]->usage->promptTokens)->toBe(30)
-        ->and($streamEnds[0]->usage->completionTokens)->toBe(15);
+        ->and($streamEnds[0]->usage->inputTokens)->toBe(30)
+        ->and($streamEnds[0]->usage->outputTokens)->toBe(15);
 });
 
 test('streaming finish reason maps correctly', function (string $doneReason, $expected): void {
@@ -322,3 +330,15 @@ test('streaming finish reason maps correctly', function (string $doneReason, $ex
     'length maps to Length' => ['length', FinishReason::Length],
     'unknown maps to Unknown' => ['unknown_reason', FinishReason::Unknown],
 ]);
+
+test('streaming without a done chunk throws', function (): void {
+    aiHttpFake([
+        '*' => aiHttpResponse(
+            body: $this->ndjsonPayload([$this->chatChunk('Partial')]),
+            status: 200,
+            headers: ['Content-Type' => 'application/x-ndjson'],
+        ),
+    ]);
+
+    $this->collectStreamEvents();
+})->throws(StreamErrorException::class, 'The provider ended the stream without completing the step.');

@@ -5,6 +5,7 @@ namespace Crustum\Ai\Gateway;
 
 use Cake\Collection\Collection;
 use Cake\Collection\CollectionInterface;
+use Cake\Log\Log;
 use Cake\Utility\Text;
 use Closure;
 use Crustum\Ai\Approvals\Approval;
@@ -14,31 +15,57 @@ use Crustum\Ai\Approvals\PendingApproval;
 use Crustum\Ai\Attributes\RepairToolCalls;
 use Crustum\Ai\Contracts\Approvable;
 use Crustum\Ai\Contracts\Gateway\StepTextGateway;
+use Crustum\Ai\Contracts\HasMiddleware;
+use Crustum\Ai\Contracts\Providers\SupportsCodeExecution;
+use Crustum\Ai\Contracts\Providers\SupportsFileSearch;
 use Crustum\Ai\Contracts\Providers\SupportsToolSearch;
+use Crustum\Ai\Contracts\Providers\SupportsWebFetch;
+use Crustum\Ai\Contracts\Providers\SupportsWebSearch;
 use Crustum\Ai\Contracts\Providers\TextProvider;
+use Crustum\Ai\Contracts\RunProviderEnricher;
 use Crustum\Ai\Contracts\Tool;
 use Crustum\Ai\Exception\NoSuchToolException;
+use Crustum\Ai\Exception\StoppedException;
 use Crustum\Ai\Exception\StreamErrorException;
+use Crustum\Ai\Exception\ToolExecutionException;
 use Crustum\Ai\Gateway\Trait\HandlesToolApprovalsTrait;
 use Crustum\Ai\Gateway\Trait\InvokesToolsTrait;
 use Crustum\Ai\Gateway\Trait\MeasuresDurationTrait;
 use Crustum\Ai\Messages\AssistantMessage;
 use Crustum\Ai\Messages\ToolResultMessage;
+use Crustum\Ai\PendingStep;
+use Crustum\Ai\Providers\Tools\CodeExecution;
+use Crustum\Ai\Providers\Tools\FileSearch;
+use Crustum\Ai\Providers\Tools\ProviderTool;
 use Crustum\Ai\Providers\Tools\ToolSearch;
+use Crustum\Ai\Providers\Tools\WebFetch;
+use Crustum\Ai\Providers\Tools\WebSearch;
 use Crustum\Ai\Responses\Data\FinishReason;
 use Crustum\Ai\Responses\Data\Meta;
 use Crustum\Ai\Responses\Data\Step;
+use Crustum\Ai\Responses\Data\TextUsage;
 use Crustum\Ai\Responses\Data\ToolCall;
 use Crustum\Ai\Responses\Data\ToolResult;
-use Crustum\Ai\Responses\Data\Usage;
 use Crustum\Ai\Responses\StructuredTextResponse;
 use Crustum\Ai\Responses\TextResponse;
 use Crustum\Ai\Streaming\Event\Error;
+use Crustum\Ai\Streaming\Event\ReasoningDelta;
 use Crustum\Ai\Streaming\Event\StreamEnd;
+use Crustum\Ai\Streaming\Event\StreamEvent;
+use Crustum\Ai\Streaming\Event\StreamStart;
+use Crustum\Ai\Streaming\Event\TextDelta;
+use Crustum\Ai\Streaming\Event\TextEnd;
+use Crustum\Ai\Streaming\Event\TextStart;
 use Crustum\Ai\Streaming\Event\ToolApprovalRequest;
+use Crustum\Ai\Streaming\Event\ToolCall as ToolCallEvent;
+use Crustum\Ai\Streaming\Event\ToolInputDelta;
+use Crustum\Ai\Streaming\Event\ToolInputError;
+use Crustum\Ai\Streaming\Event\ToolInputStart;
 use Crustum\Ai\Streaming\Event\ToolResult as ToolResultEvent;
+use Crustum\Ai\Tools\AgentTool;
 use Crustum\Ai\Tools\Request;
 use Crustum\Ai\Tools\ToolNameResolver;
+use Crustum\Ai\Trait\JoinsReasoningTrait;
 use Crustum\Ai\Utility\Value;
 use Generator;
 use LogicException;
@@ -56,7 +83,13 @@ class TextGenerationLoop
 {
     use HandlesToolApprovalsTrait;
     use InvokesToolsTrait;
+    use JoinsReasoningTrait;
     use MeasuresDurationTrait;
+
+    /**
+     * The characters a tool must add before its unfinished output is reported again.
+     */
+    private const PRELIMINARY_OUTPUT_BYTES = 240;
 
     /**
      * Whether unknown local tool calls should be repaired instead of failing the run.
@@ -84,7 +117,7 @@ class TextGenerationLoop
      * @param string $model Model identifier
      * @param string|null $instructions System instructions
      * @param array<int, \Crustum\Ai\Messages\Message> $messages Initial messages
-     * @param array<int, \Crustum\Ai\Contracts\Tool> $tools Available tools
+     * @param array<int, \Crustum\Ai\Contracts\Tool|\Crustum\Ai\Providers\Tools\ProviderTool> $tools Available tools
      * @param array<string, mixed>|null $schema Response schema
      * @param \Crustum\Ai\Gateway\TextGenerationOptions|null $options Generation options
      * @param int|null $timeout Timeout in seconds
@@ -106,11 +139,18 @@ class TextGenerationLoop
         ?Closure $recordApprovalResults = null,
         ?RunContext $context = null,
     ): TextResponse {
-        $this->ensureToolSearchIsApplicable($provider, $tools);
+        $provider = $this->enrichProviderForRun($provider, $context);
 
+        $this->ensureSingleToolSearch($tools);
+
+        $tools = $this->toolsSupportedBy($provider, $tools);
+
+        $middleware = $this->middlewareFor($options);
         $steps = collection([]);
         $maxSteps = $this->resolveMaxSteps($options, $tools);
         $continuationToken = null;
+        $previous = null;
+        $accumulatedUsage = new TextUsage();
         $lastResult = null;
 
         if ($approval !== null) {
@@ -124,8 +164,7 @@ class TextGenerationLoop
             }
 
             if (!$resumption->shouldContinue) {
-                return (new TextResponse('', new Usage(), new Meta($provider->name(), $model)))
-                    ->withMessages(collection($newMessages));
+                return $this->emptyResponse($provider, $model, $newMessages);
             }
         } else {
             $allMessages = $this->settleAbandonedToolCalls($messages);
@@ -133,41 +172,55 @@ class TextGenerationLoop
         }
 
         for ($step = 0; $step < $maxSteps; $step++) {
-            $stepContext = new StepContext(
-                stepNumber: $step,
+            $pending = new PendingStep(
+                number: $step,
                 isFinalStep: $step + 1 >= $maxSteps,
-                continuationToken: $continuationToken,
+                provider: $provider->name(),
+                model: $model,
+                instructions: $instructions,
+                messages: $allMessages,
+                tools: $tools,
+                schema: $schema,
+                options: $options?->forStep($step),
+                steps: $steps->toList(),
+                usage: $accumulatedUsage,
+                timeout: $timeout,
+                invocationId: $context?->invocationId,
             );
 
-            $stepOptions = $options?->forStep($step);
-
-            $context?->startingStep($stepContext, $allMessages, $stepOptions);
-
-            $startedAt = hrtime(true);
+            // Held by reference because a short-circuiting middleware returns a result that is not the attempt.
+            $attempt = null;
 
             try {
-                $lastResult = $this->gateway->generateTextStep(
-                    $provider,
-                    $model,
-                    $instructions,
-                    $allMessages,
-                    $tools,
-                    $schema,
-                    $stepOptions,
-                    $timeout,
-                    $stepContext,
-                );
+                $stepResult = $this->runStep($pending, $middleware, function (PendingStep $step) use ($provider, $previous, $context, $allMessages, $continuationToken, &$attempt): StepResult {
+                    return $attempt = $this->attemptTextStep($provider, $step, $previous, $allMessages, $continuationToken, $context);
+                });
+
+                if ($stepResult->stopped()) {
+                    break;
+                }
+
+                $lastResult = $stepResult->response();
             } catch (Throwable $exception) {
-                $context?->stepFailed($stepContext, $exception, $this->elapsedMilliseconds($startedAt));
+                $this->stepFailed($context, $attempt, $exception);
 
                 throw $exception;
             }
 
-            $context?->stepCompleted($stepContext, $lastResult, $this->elapsedMilliseconds($startedAt));
+            $prepared = $attempt->step ?? $pending;
 
-            [$toolResults, $pendingApprovals] = $this->stepToolResultsWithOptions($lastResult, $stepContext->isFinalStep, $tools, $options, $context);
+            // Recorded before the tools run so a step that dies partway is still kept as far as it got.
+            $steps = $steps->appendItem($completedStep = $this->buildStep($lastResult));
 
-            $steps = $steps->appendItem($this->buildStep($lastResult, $toolResults));
+            $context?->recordStep($completedStep);
+
+            $this->stepCompleted($context, $attempt, $lastResult);
+
+            $accumulatedUsage = $accumulatedUsage->add($lastResult->usage);
+
+            [$toolResults, $pendingApprovals] = $this->stepToolResultsWithOptions($lastResult, $prepared->isFinalStep, $prepared->tools, $prepared->options, $context);
+
+            $completedStep->toolResults = $toolResults;
 
             $assistantMessage = $this->buildAssistantMessage($lastResult);
             $allMessages[] = $assistantMessage;
@@ -189,9 +242,26 @@ class TextGenerationLoop
             }
 
             $continuationToken = $lastResult->continuationToken;
+            $previous = $prepared;
         }
 
-        return $this->buildFinalResponse($steps, $newMessages, $lastResult);
+        return $lastResult instanceof StepResponse
+            ? $this->buildFinalResponse($steps, $newMessages, $lastResult)
+            : $this->emptyResponse($provider, $model, $newMessages);
+    }
+
+    /**
+     * Build the response for a run that ended before any step completed.
+     *
+     * @param \Crustum\Ai\Contracts\Providers\TextProvider $provider Text provider instance
+     * @param string $model Model identifier
+     * @param array<int, \Crustum\Ai\Messages\Message> $newMessages Messages appended during the loop
+     * @return \Crustum\Ai\Responses\TextResponse
+     */
+    protected function emptyResponse(TextProvider $provider, string $model, array $newMessages): TextResponse
+    {
+        return (new TextResponse('', new TextUsage(), new Meta($provider->name(), $model)))
+            ->withMessages(collection($newMessages));
     }
 
     /**
@@ -202,7 +272,7 @@ class TextGenerationLoop
      * @param string $model Model identifier
      * @param string|null $instructions System instructions
      * @param array<int, \Crustum\Ai\Messages\Message> $messages Initial messages
-     * @param array<int, \Crustum\Ai\Contracts\Tool> $tools Available tools
+     * @param array<int, \Crustum\Ai\Contracts\Tool|\Crustum\Ai\Providers\Tools\ProviderTool> $tools Available tools
      * @param array<string, mixed>|null $schema Response schema
      * @param \Crustum\Ai\Gateway\TextGenerationOptions|null $options Generation options
      * @param int|null $timeout Timeout in seconds
@@ -210,6 +280,7 @@ class TextGenerationLoop
      * @param \Closure|null $recordApprovalResults Callback invoked with resolved approval tool results
      * @param array{0: \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\ToolCall>, 1: array<string, \Crustum\Ai\Contracts\Tool|null>}|null $validatedApproval Pre-validated approval, reused instead of re-validating
      * @param \Crustum\Ai\Gateway\RunContext|null $context Run context
+     * @param (\Closure(): bool)|null $stopCheck Stop predicate polled while streaming
      * @return \Generator<int, \Crustum\Ai\Streaming\Event\StreamEvent, mixed, \Crustum\Ai\Gateway\StepResponse|null>
      */
     public function stream(
@@ -226,12 +297,20 @@ class TextGenerationLoop
         ?Closure $recordApprovalResults = null,
         ?array $validatedApproval = null,
         ?RunContext $context = null,
+        ?Closure $stopCheck = null,
     ): Generator {
-        $this->ensureToolSearchIsApplicable($provider, $tools);
+        $provider = $this->enrichProviderForRun($provider, $context);
 
+        $this->ensureSingleToolSearch($tools);
+
+        $tools = $this->toolsSupportedBy($provider, $tools);
+
+        $middleware = $this->middlewareFor($options);
+        $steps = collection([]);
         $maxSteps = $this->resolveMaxSteps($options, $tools);
         $continuationToken = null;
-        $accumulatedUsage = new Usage();
+        $previous = null;
+        $accumulatedUsage = new TextUsage();
         $finalReason = null;
 
         if ($approval !== null) {
@@ -244,13 +323,11 @@ class TextGenerationLoop
             }
 
             foreach ($resumption->results as $toolResult) {
-                $failed = in_array($toolResult->id, $resumption->failedToolCallIds, true);
-
                 yield (new ToolResultEvent(
                     $this->generateEventId(),
                     $toolResult,
-                    !$toolResult->denied && !$failed,
-                    $toolResult->denied || $failed ? $toolResult->result : null,
+                    $toolResult->successful(),
+                    $toolResult->error(),
                     time(),
                     denied: $toolResult->denied,
                 ))->withInvocationId($invocationId);
@@ -271,44 +348,80 @@ class TextGenerationLoop
         }
 
         for ($step = 0; $step < $maxSteps; $step++) {
-            $stepContext = new StepContext(
-                stepNumber: $step,
+            if ($stopCheck instanceof Closure && ($stopCheck)()) {
+                throw new StoppedException('The stream was stopped.');
+            }
+
+            $pending = new PendingStep(
+                number: $step,
                 isFinalStep: $step + 1 >= $maxSteps,
-                continuationToken: $continuationToken,
+                provider: $provider->name(),
+                model: $model,
+                instructions: $instructions,
+                messages: $allMessages,
+                tools: $tools,
+                schema: $schema,
+                options: $options?->forStep($step),
+                steps: $steps->toList(),
+                usage: $accumulatedUsage,
+                timeout: $timeout,
+                invocationId: $context?->invocationId,
+                stopCheck: $stopCheck,
             );
 
-            $stepOptions = $options?->forStep($step);
-
-            $context?->startingStep($stepContext, $allMessages, $stepOptions);
-
+            // Held by reference because a short-circuiting middleware returns a result that is not the attempt.
+            $attempt = null;
             $lastError = null;
-            $startedAt = hrtime(true);
 
             try {
-                $stream = $this->gateway->generateStreamStep(
-                    $invocationId,
-                    $provider,
-                    $model,
-                    $instructions,
-                    $allMessages,
-                    $tools,
-                    $schema,
-                    $stepOptions,
-                    $timeout,
-                    $stepContext,
-                );
+                $stepResult = $this->runStep($pending, $middleware, function (PendingStep $step) use ($invocationId, $provider, $previous, $context, $allMessages, $continuationToken, &$attempt): StepResult {
 
-                foreach ($stream as $event) {
+                    $attempt = $this->attemptStreamStep($invocationId, $provider, $step, $previous, $allMessages, $continuationToken, $context);
+
+                    return $attempt;
+                });
+
+                $reasoningDeltas = [];
+                $unfinishedToolInputs = [];
+
+                if ($stepResult->stopped()) {
+                    $finalReason = FinishReason::Cancelled;
+
+                    break;
+                }
+
+                foreach ($stepResult as $event) {
                     yield $event;
 
                     if ($event instanceof Error) {
                         $lastError = $event;
                     }
+
+                    if ($event instanceof ReasoningDelta) {
+                        $reasoningDeltas[] = $event;
+                    }
+
+                    $unfinishedToolInputs = $this->unfinishedToolInputs($unfinishedToolInputs, $event);
                 }
 
-                $result = $stream->getReturn();
+                $prepared = $stepResult->step ?? $pending;
+                $result = $stepResult->response();
+
+                if ($result instanceof StepResponse) {
+                    foreach ($this->unfinishedToolInputErrors($unfinishedToolInputs, $invocationId) as $error) {
+                        yield $error;
+                    }
+                }
+
+                if (!$stepResult->streamed() && $result instanceof StepResponse) {
+                    yield from $this->eventsFor($invocationId, $provider, $prepared->model, $result);
+                }
+
+                if ($result instanceof StepResponse && $result->reasoning === '') {
+                    $result->reasoning = ReasoningDelta::combine($reasoningDeltas);
+                }
             } catch (Throwable $exception) {
-                $context?->stepFailed($stepContext, $exception, $this->elapsedMilliseconds($startedAt));
+                $this->stepFailed($context, $attempt, $exception);
 
                 throw $exception;
             }
@@ -316,26 +429,45 @@ class TextGenerationLoop
             if (!$result instanceof StepResponse) {
                 $exception = new StreamErrorException($lastError);
 
-                $context?->stepFailed($stepContext, $exception, $this->elapsedMilliseconds($startedAt));
+                $this->stepFailed($context, $attempt, $exception);
 
                 throw $exception;
             }
 
-            $context?->stepCompleted($stepContext, $result, $this->elapsedMilliseconds($startedAt));
+            $this->stepCompleted($context, $attempt, $result);
+
+            // Recorded before the tools run so a step that dies partway is still kept as far as it got.
+            $steps = $steps->appendItem($completedStep = $this->buildStep($result));
+
+            $context?->recordStep($completedStep);
 
             $accumulatedUsage = $accumulatedUsage->add($result->usage);
             $finalReason = $result->finishReason;
 
-            [$toolResults, $pendingApprovals] = $this->stepToolResultsWithOptions($result, $stepContext->isFinalStep, $tools, $options, $context);
+            $toolStream = $this->streamedStepToolResults(
+                $result,
+                $prepared->isFinalStep,
+                $prepared->tools,
+                $invocationId,
+                $prepared->options,
+                $context,
+            );
+
+            // Re-yielded rather than delegated so every event keeps a distinct key and iterator_to_array() drops none of them.
+            foreach ($toolStream as $event) {
+                yield $event;
+            }
+
+            [$toolResults, $pendingApprovals] = $toolStream->getReturn();
+
+            $completedStep->toolResults = $toolResults;
 
             foreach ($toolResults as $toolResult) {
-                $successful = !$stepContext->isFinalStep && $this->findTool($toolResult->name, $tools) instanceof Tool;
-
                 yield (new ToolResultEvent(
                     $this->generateEventId(),
                     $toolResult,
-                    $successful,
-                    $successful ? null : $toolResult->result,
+                    $toolResult->successful(),
+                    $toolResult->error(),
                     time(),
                 ))->withInvocationId($invocationId);
             }
@@ -351,7 +483,7 @@ class TextGenerationLoop
                     $this->generateEventId(),
                     $pendingApprovals,
                     time(),
-                    $result->providerContentBlocks,
+                    $steps,
                 ))->withInvocationId($invocationId);
 
                 break;
@@ -362,6 +494,7 @@ class TextGenerationLoop
             }
 
             $continuationToken = $result->continuationToken;
+            $previous = $prepared;
         }
 
         yield (new StreamEnd(
@@ -369,16 +502,241 @@ class TextGenerationLoop
             ($finalReason ?? FinishReason::Stop)->value,
             $accumulatedUsage,
             time(),
+            $steps,
         ))->withInvocationId($invocationId);
 
         return null;
     }
 
     /**
+     * Get the provider enriched for this run, when the provider enriches itself.
+     *
+     * Applied once, before the first step, so every step of the run uses the
+     * same enriched instance; providers that do not implement the interface
+     * pass through unchanged.
+     *
+     * @param \Crustum\Ai\Contracts\Providers\TextProvider $provider Provider for this run
+     * @param \Crustum\Ai\Gateway\RunContext|null $context Run context, or null outside an agent run
+     * @return \Crustum\Ai\Contracts\Providers\TextProvider
+     */
+    protected function enrichProviderForRun(TextProvider $provider, ?RunContext $context): TextProvider
+    {
+        return $provider instanceof RunProviderEnricher
+            ? $provider->enrichProviderForRun($provider, $context)
+            : $provider;
+    }
+
+    /**
+     * The middleware wrapping each step, as declared by the agent being run.
+     *
+     * @param \Crustum\Ai\Gateway\TextGenerationOptions|null $options Generation options
+     * @return array<int, mixed>
+     */
+    protected function middlewareFor(?TextGenerationOptions $options): array
+    {
+        return $options?->agent instanceof HasMiddleware ? $options->agent->middleware() : [];
+    }
+
+    /**
+     * Run the given step through the middleware stack.
+     *
+     * Each middleware receives a StepResult from $next, whether the inner layer streamed, short-circuited or replaced the step.
+     *
+     * @param \Crustum\Ai\PendingStep $step Pending step
+     * @param array<int, mixed> $middleware Middleware stack
+     * @param \Closure(\Crustum\Ai\PendingStep): \Crustum\Ai\Gateway\StepResult $run Innermost step runner
+     */
+    protected function runStep(PendingStep $step, array $middleware, Closure $run): StepResult
+    {
+        $next = $run;
+
+        foreach (array_reverse($middleware) as $pipe) {
+            $next = fn(PendingStep $step): StepResult => $this->toStepResult(
+                $pipe instanceof Closure ? $pipe($step, $next) : (is_string($pipe) ? new $pipe() : $pipe)->handle($step, $next),
+            );
+        }
+
+        return $next($step);
+    }
+
+    /**
+     * Normalize a middleware result to a step result.
+     *
+     * @param mixed $result Middleware result
+     */
+    protected function toStepResult(mixed $result): StepResult
+    {
+        return match (true) {
+            $result instanceof StepResult => $result,
+            $result instanceof StepResponse => new StepResult($result),
+            default => throw new LogicException('Agent middleware must return the next step result or a StepResponse.'),
+        };
+    }
+
+    /**
+     * Send the prepared step to the model for a synchronous response, reporting its start and any failure.
+     *
+     * @param \Crustum\Ai\Contracts\Providers\TextProvider $provider Text provider instance
+     * @param \Crustum\Ai\PendingStep $step Prepared step
+     * @param \Crustum\Ai\PendingStep|null $previous Previously attempted step
+     * @param array<int, \Crustum\Ai\Messages\Message> $history Run history
+     * @param string|null $continuationToken Provider continuation token
+     * @param \Crustum\Ai\Gateway\RunContext|null $context Run context
+     */
+    protected function attemptTextStep(TextProvider $provider, PendingStep $step, ?PendingStep $previous, array $history, ?string $continuationToken, ?RunContext $context): StepResult
+    {
+        $stepContext = $this->stepContextFor($step, $previous, $history, $continuationToken);
+
+        $context?->startingStep($stepContext, $step->messages, $step->options, $step->model);
+
+        $startedAt = hrtime(true);
+
+        try {
+            $source = $this->gateway->generateTextStep(
+                $provider,
+                $step->model,
+                $step->instructions,
+                $step->messages,
+                $step->tools,
+                $step->schema,
+                $step->options,
+                $step->timeout,
+                $stepContext,
+            );
+        } catch (Throwable $throwable) {
+            $context?->stepFailed($stepContext, $throwable, $this->elapsedMilliseconds($startedAt), $step->model);
+
+            throw $throwable;
+        }
+
+        return new StepResult($source, $step, $stepContext, $startedAt);
+    }
+
+    /**
+     * Send the prepared step to the model for a streamed response, reporting its start and any failure.
+     *
+     * @param string $invocationId Unique invocation identifier
+     * @param \Crustum\Ai\Contracts\Providers\TextProvider $provider Text provider instance
+     * @param \Crustum\Ai\PendingStep $step Prepared step
+     * @param \Crustum\Ai\PendingStep|null $previous Previously attempted step
+     * @param array<int, \Crustum\Ai\Messages\Message> $history Run history
+     * @param string|null $continuationToken Provider continuation token
+     * @param \Crustum\Ai\Gateway\RunContext|null $context Run context
+     */
+    protected function attemptStreamStep(string $invocationId, TextProvider $provider, PendingStep $step, ?PendingStep $previous, array $history, ?string $continuationToken, ?RunContext $context): StepResult
+    {
+        $stepContext = $this->stepContextFor($step, $previous, $history, $continuationToken);
+
+        $context?->startingStep($stepContext, $step->messages, $step->options, $step->model);
+
+        $startedAt = hrtime(true);
+
+        try {
+            $source = $this->gateway->generateStreamStep(
+                $invocationId,
+                $provider,
+                $step->model,
+                $step->instructions,
+                $step->messages,
+                $step->tools,
+                $step->schema,
+                $step->options,
+                $step->timeout,
+                $stepContext,
+            );
+        } catch (Throwable $throwable) {
+            $context?->stepFailed($stepContext, $throwable, $this->elapsedMilliseconds($startedAt), $step->model);
+
+            throw $throwable;
+        }
+
+        return new StepResult($source, $step, $stepContext, $startedAt);
+    }
+
+    /**
+     * Report a completed generation attempt, unless middleware answered the step itself.
+     *
+     * A step that middleware answered itself was never attempted and reports nothing.
+     *
+     * @param \Crustum\Ai\Gateway\RunContext|null $context Run context
+     * @param \Crustum\Ai\Gateway\StepResult|null $attempt Attempted step result
+     * @param \Crustum\Ai\Gateway\StepResponse $response Step response
+     */
+    protected function stepCompleted(?RunContext $context, ?StepResult $attempt, StepResponse $response): void
+    {
+        if ($attempt instanceof StepResult) {
+            $context?->stepCompleted($attempt->context, $response, $this->elapsedMilliseconds($attempt->startedAt), $attempt->step->model);
+        }
+    }
+
+    /**
+     * Report a failed generation attempt when one was made.
+     *
+     * @param \Crustum\Ai\Gateway\RunContext|null $context Run context
+     * @param \Crustum\Ai\Gateway\StepResult|null $attempt Attempted step result
+     * @param \Throwable $exception The failure
+     */
+    protected function stepFailed(?RunContext $context, ?StepResult $attempt, Throwable $exception): void
+    {
+        if ($attempt instanceof StepResult) {
+            $context?->stepFailed($attempt->context, $exception, $this->elapsedMilliseconds($attempt->startedAt), $attempt->step->model);
+        }
+    }
+
+    /**
+     * Build the context for a step; a continuation replays only unchanged history, model and instructions.
+     *
+     * @param \Crustum\Ai\PendingStep $step Prepared step
+     * @param \Crustum\Ai\PendingStep|null $previous Previously attempted step
+     * @param array<int, \Crustum\Ai\Messages\Message> $history Run history
+     * @param string|null $continuationToken Provider continuation token
+     */
+    protected function stepContextFor(PendingStep $step, ?PendingStep $previous, array $history, ?string $continuationToken): StepContext
+    {
+        $unchanged = $previous instanceof PendingStep
+            && $step->messages === $history
+            && $step->model === $previous->model
+            && $step->instructions === $previous->instructions;
+
+        return new StepContext(
+            stepNumber: $step->number,
+            isFinalStep: $step->isFinalStep,
+            continuationToken: $unchanged ? $continuationToken : null,
+            stopCheck: $step->stopCheck,
+        );
+    }
+
+    /**
+     * The stream events describing a step response that was produced without streaming.
+     *
+     * @param string $invocationId Unique invocation identifier
+     * @param \Crustum\Ai\Contracts\Providers\TextProvider $provider Text provider instance
+     * @param string $model Model identifier
+     * @param \Crustum\Ai\Gateway\StepResponse $response Step response
+     * @return \Generator<int, \Crustum\Ai\Streaming\Event\StreamEvent>
+     */
+    protected function eventsFor(string $invocationId, TextProvider $provider, string $model, StepResponse $response): Generator
+    {
+        yield (new StreamStart($this->generateEventId(), $provider->name(), $model, time()))->withInvocationId($invocationId);
+
+        if (Value::filled($response->text)) {
+            $messageId = $this->generateEventId();
+
+            yield (new TextStart($this->generateEventId(), $messageId, time()))->withInvocationId($invocationId);
+            yield (new TextDelta($this->generateEventId(), $messageId, $response->text, time()))->withInvocationId($invocationId);
+            yield (new TextEnd($this->generateEventId(), $messageId, time()))->withInvocationId($invocationId);
+        }
+
+        foreach ($response->toolCalls as $toolCall) {
+            yield (new ToolCallEvent($this->generateEventId(), $toolCall, time()))->withInvocationId($invocationId);
+        }
+    }
+
+    /**
      * Resolve the maximum number of steps for the generation loop.
      *
      * @param \Crustum\Ai\Gateway\TextGenerationOptions|null $options Generation options
-     * @param array<int, \Crustum\Ai\Contracts\Tool> $tools Available tools
+     * @param array<int, \Crustum\Ai\Contracts\Tool|\Crustum\Ai\Providers\Tools\ProviderTool> $tools Available tools
      * @return int
      */
     protected function resolveMaxSteps(?TextGenerationOptions $options, array $tools): int
@@ -398,19 +756,33 @@ class TextGenerationLoop
      *
      * @param \Crustum\Ai\Gateway\StepResponse $result Step response
      * @param bool $isFinalStep Whether this is the final step
-     * @param array<int, \Crustum\Ai\Contracts\Tool> $tools Available tools
+     * @param array<int, \Crustum\Ai\Contracts\Tool|\Crustum\Ai\Providers\Tools\ProviderTool> $tools Available tools
      * @param \Crustum\Ai\Gateway\TextGenerationOptions|null $options Generation options
      * @param \Crustum\Ai\Gateway\RunContext|null $context Run context
      * @return array{0: array<int, \Crustum\Ai\Responses\Data\ToolResult>, 1: \Cake\Collection\Collection<array-key, \Crustum\Ai\Approvals\PendingApproval>}
      */
     private function stepToolResultsWithOptions(StepResponse $result, bool $isFinalStep, array $tools, ?TextGenerationOptions $options, ?RunContext $context = null): array
     {
+        return $this->withRepairSetting(
+            $options,
+            fn(): array => $this->stepToolResults($result, $isFinalStep, $tools, $context),
+        );
+    }
+
+    /**
+     * Run the given callback with the tool call repair setting the step's agent asks for.
+     *
+     * @param \Crustum\Ai\Gateway\TextGenerationOptions|null $options Generation options
+     * @param \Closure(): mixed $callback Callback
+     */
+    private function withRepairSetting(?TextGenerationOptions $options, Closure $callback): mixed
+    {
         $repairsToolCalls = $this->repairsToolCalls;
 
         $this->repairsToolCalls = RepairToolCalls::isAppliedTo($options?->agent);
 
         try {
-            return $this->stepToolResults($result, $isFinalStep, $tools, $context);
+            return $callback();
         } finally {
             $this->repairsToolCalls = $repairsToolCalls;
         }
@@ -421,11 +793,23 @@ class TextGenerationLoop
      *
      * @param \Crustum\Ai\Gateway\StepResponse $result Step response
      * @param bool $isFinalStep Whether this is the final step
-     * @param array<int, \Crustum\Ai\Contracts\Tool> $tools Available tools
+     * @param array<int, \Crustum\Ai\Contracts\Tool|\Crustum\Ai\Providers\Tools\ProviderTool> $tools Available tools
      * @param \Crustum\Ai\Gateway\RunContext|null $context Run context
      * @return array{0: array<int, \Crustum\Ai\Responses\Data\ToolResult>, 1: \Cake\Collection\Collection<array-key, \Crustum\Ai\Approvals\PendingApproval>}
      */
     protected function stepToolResults(StepResponse $result, bool $isFinalStep, array $tools, ?RunContext $context = null): array
+    {
+        return $this->earlyStepToolResults($result)
+            ?? $this->approvalAwareToolResults($result->toolCalls, $tools, $isFinalStep, $context);
+    }
+
+    /**
+     * The early outcome for steps that pause or execute nothing, or null when tools should run.
+     *
+     * @param \Crustum\Ai\Gateway\StepResponse $result Step response
+     * @return array{0: array<int, \Crustum\Ai\Responses\Data\ToolResult>, 1: \Cake\Collection\Collection<array-key, \Crustum\Ai\Approvals\PendingApproval>}|null
+     */
+    protected function earlyStepToolResults(StepResponse $result): ?array
     {
         if (Value::filled($result->pendingApprovals)) {
             return [[], collection($result->pendingApprovals)];
@@ -435,19 +819,294 @@ class TextGenerationLoop
             return [[], collection([])];
         }
 
-        return $this->approvalAwareToolResults($result->toolCalls, $tools, $isFinalStep, $context);
+        return null;
+    }
+
+    /**
+     * Get tool results while streaming sub-agent activity.
+     *
+     * @param \Crustum\Ai\Gateway\StepResponse $result Step response
+     * @param bool $isFinalStep Whether this is the final step
+     * @param array<int, \Crustum\Ai\Contracts\Tool|\Crustum\Ai\Providers\Tools\ProviderTool> $tools Available tools
+     * @param string $invocationId Unique invocation identifier
+     * @param \Crustum\Ai\Gateway\TextGenerationOptions|null $options Generation options
+     * @param \Crustum\Ai\Gateway\RunContext|null $context Run context
+     * @return \Generator<int, \Crustum\Ai\Streaming\Event\ToolResult, mixed, array{0: array<int, \Crustum\Ai\Responses\Data\ToolResult>, 1: \Cake\Collection\Collection<array-key, \Crustum\Ai\Approvals\PendingApproval>}>
+     */
+    protected function streamedStepToolResults(StepResponse $result, bool $isFinalStep, array $tools, string $invocationId, ?TextGenerationOptions $options = null, ?RunContext $context = null): Generator
+    {
+        $earlyOutcome = $this->earlyStepToolResults($result);
+
+        if ($earlyOutcome !== null) {
+            return $earlyOutcome;
+        }
+
+        [$resolved, $pendingApprovals] = $this->withRepairSetting(
+            $options,
+            fn(): array => $this->resolveToolCalls($result->toolCalls, $tools, $isFinalStep),
+        );
+
+        $toolResults = [];
+
+        foreach ($resolved as [$toolCall, $tool]) {
+            if (!$tool instanceof AgentTool || $isFinalStep) {
+                $toolResults[] = $this->withRepairSetting(
+                    $options,
+                    fn(): ToolResult => $this->resolvedToolResult($toolCall, $tool, $isFinalStep, $tools, $context),
+                );
+
+                continue;
+            }
+
+            $events = $this->executeAgentToolStreaming($tool, $toolCall->arguments, $toolCall->id, $context);
+
+            try {
+                yield from $this->preliminaryToolResults($events, $toolCall, $invocationId);
+
+                $toolResults[] = $this->recordedToolResult($this->toolResult($toolCall, $events->getReturn()), $context);
+            } catch (ToolExecutionException $toolExecutionException) {
+                $toolResults[] = $this->recordedToolResult($this->failedToolResult($toolCall, $toolExecutionException), $context);
+            }
+        }
+
+        return [$toolResults, $pendingApprovals];
+    }
+
+    /**
+     * Get the input of each tool call the step has started streaming but not yet called, updated with the given event.
+     *
+     * @param array<string, array{name: string, input: string}> $toolInputs Tool inputs
+     * @param \Crustum\Ai\Streaming\Event\StreamEvent $event Stream event
+     * @return array<string, array{name: string, input: string}>
+     */
+    protected function unfinishedToolInputs(array $toolInputs, StreamEvent $event): array
+    {
+        if ($event instanceof ToolInputStart) {
+            $toolInputs[$event->toolId] = ['name' => $event->toolName, 'input' => ''];
+        } elseif ($event instanceof ToolInputDelta && isset($toolInputs[$event->toolId])) {
+            $toolInputs[$event->toolId]['input'] .= $event->delta;
+        } elseif ($event instanceof ToolCallEvent) {
+            unset($toolInputs[$event->toolCall->id]);
+        }
+
+        return $toolInputs;
+    }
+
+    /**
+     * Get the errors for the tool calls whose input started streaming but that the step never called, such as one cut off by the token limit.
+     *
+     * @param array<string, array{name: string, input: string}> $toolInputs Tool inputs
+     * @param string $invocationId Unique invocation identifier
+     * @return \Generator<int, \Crustum\Ai\Streaming\Event\ToolInputError>
+     */
+    protected function unfinishedToolInputErrors(array $toolInputs, string $invocationId): Generator
+    {
+        foreach ($toolInputs as $id => $toolInput) {
+            yield (new ToolInputError(
+                $this->generateEventId(),
+                $id,
+                $toolInput['name'],
+                $toolInput['input'],
+                'This tool call was not executed because its input did not complete.',
+                time(),
+            ))->withInvocationId($invocationId);
+        }
+    }
+
+    /**
+     * Report the output a still running tool has produced so far.
+     *
+     * @param \Generator<int, \Crustum\Ai\Streaming\Event\StreamEvent, mixed, string> $events Sub-agent events
+     * @param \Crustum\Ai\Responses\Data\ToolCall $toolCall Tool call
+     * @param string $invocationId Unique invocation identifier
+     * @return \Generator<int, \Crustum\Ai\Streaming\Event\ToolResult>
+     */
+    protected function preliminaryToolResults(Generator $events, ToolCall $toolCall, string $invocationId): Generator
+    {
+        $deltas = [];
+        $written = 0;
+        $reportedAt = 0;
+
+        foreach ($events as $event) {
+            // A sub-agent writing a tool's input has not changed its output, so there is nothing new to report...
+            if ($event instanceof ToolInputStart || $event instanceof ToolInputDelta || $event instanceof ToolInputError) {
+                continue;
+            }
+
+            if ($event instanceof TextDelta) {
+                $deltas[] = $event;
+                $written += strlen($event->delta);
+
+                // Each report restates the whole output, so one per delta would grow the stream quadratically.
+                if ($written - $reportedAt < self::PRELIMINARY_OUTPUT_BYTES) {
+                    continue;
+                }
+            }
+
+            $reportedAt = $written;
+
+            $result = $this->toolResult($toolCall, TextDelta::combine($deltas));
+
+            yield (new ToolResultEvent(
+                $this->generateEventId(),
+                $result,
+                $result->successful(),
+                $result->error(),
+                time(),
+                preliminary: true,
+            ))->withInvocationId($invocationId);
+        }
+    }
+
+    /**
+     * Execute a sub-agent tool, streaming its activity while reporting through the run context.
+     *
+     * @param \Crustum\Ai\Tools\AgentTool $tool Sub-agent tool
+     * @param array<string, mixed> $arguments Tool arguments
+     * @param string|null $toolCallId Stable provider tool-call ID
+     * @param \Crustum\Ai\Gateway\RunContext|null $context Run context
+     * @return \Generator<int, \Crustum\Ai\Streaming\Event\StreamEvent, mixed, string>
+     */
+    protected function executeAgentToolStreaming(AgentTool $tool, array $arguments, ?string $toolCallId = null, ?RunContext $context = null): Generator
+    {
+        $toolInvocationId = strtolower(Text::uuid());
+        $parentInvocationId = $context?->invocationId;
+
+        $context?->invokingTool($tool, $arguments, $toolInvocationId);
+
+        $startedAt = hrtime(true);
+
+        // Only the sub-agent itself may fail the tool call, so a listener that throws is never reported as a tool failure...
+        try {
+            $events = $tool->stream(new Request($arguments, $toolCallId, $toolInvocationId));
+
+            // Advanced by hand so every resumption of the child run, not only the first, sees this tool call as its parent.
+            while (ParentInvocation::within($parentInvocationId, $toolInvocationId, fn(): bool => $events->valid())) {
+                yield $events->current();
+
+                ParentInvocation::within($parentInvocationId, $toolInvocationId, function () use ($events): void {
+                    $events->next();
+                });
+            }
+
+            $result = $events->getReturn();
+        } catch (Throwable $throwable) {
+            $context?->toolFailed($tool, $arguments, $throwable, $toolInvocationId, $this->elapsedMilliseconds($startedAt));
+
+            throw new ToolExecutionException($throwable);
+        }
+
+        $context?->toolInvoked($tool, $arguments, $result, $toolInvocationId, $this->elapsedMilliseconds($startedAt));
+
+        return $result;
     }
 
     /**
      * Resolve tool results while pausing any tool calls that require human approval.
      *
      * @param array<int, \Crustum\Ai\Responses\Data\ToolCall> $toolCalls Tool calls from the response
-     * @param array<int, \Crustum\Ai\Contracts\Tool> $tools Available tools
+     * @param array<int, \Crustum\Ai\Contracts\Tool|\Crustum\Ai\Providers\Tools\ProviderTool> $tools Available tools
      * @param bool $isFinalStep Whether this is the final step
      * @param \Crustum\Ai\Gateway\RunContext|null $context Run context
      * @return array{0: array<int, \Crustum\Ai\Responses\Data\ToolResult>, 1: \Cake\Collection\Collection<array-key, \Crustum\Ai\Approvals\PendingApproval>}
      */
     protected function approvalAwareToolResults(array $toolCalls, array $tools, bool $isFinalStep = false, ?RunContext $context = null): array
+    {
+        [$resolved, $pendingApprovals] = $this->resolveToolCalls($toolCalls, $tools, $isFinalStep);
+
+        $toolResults = array_map(
+            fn(array $pair): ToolResult => $this->resolvedToolResult($pair[0], $pair[1], $isFinalStep, $tools, $context),
+            $resolved,
+        );
+
+        return [$toolResults, $pendingApprovals];
+    }
+
+    /**
+     * Execute the resolved tool call, or mark it as repaired or exhausted when it can no longer run.
+     *
+     * @param \Crustum\Ai\Responses\Data\ToolCall $toolCall Tool call
+     * @param \Crustum\Ai\Contracts\Tool|null $tool Resolved tool
+     * @param bool $isFinalStep Whether this is the final step
+     * @param array<int, \Crustum\Ai\Contracts\Tool|\Crustum\Ai\Providers\Tools\ProviderTool> $tools Available tools
+     * @param \Crustum\Ai\Gateway\RunContext|null $context Run context
+     */
+    protected function resolvedToolResult(ToolCall $toolCall, ?Tool $tool, bool $isFinalStep, array $tools = [], ?RunContext $context = null): ToolResult
+    {
+        return $this->recordedToolResult(match (true) {
+            !$tool instanceof Tool && $this->repairsToolCalls => $this->toolResult($toolCall, "Tool '{$toolCall->name}' does not exist. Available tools: {$this->availableToolNames($tools)}.", failed: true),
+            $isFinalStep => $this->toolResult($toolCall, 'The agent reached its maximum number of steps without running this tool call.', failed: true),
+            default => $this->executedToolResult($toolCall, $tool, $context),
+        }, $context);
+    }
+
+    /**
+     * Execute the tool for the given call, returning a failure to the model instead of ending the run.
+     */
+    protected function executedToolResult(ToolCall $toolCall, Tool $tool, ?RunContext $context = null): ToolResult
+    {
+        try {
+            return $this->toolResult($toolCall, $this->executeTool($tool, $toolCall->arguments, $toolCall->id, $context));
+        } catch (ToolExecutionException $toolExecutionException) {
+            return $this->failedToolResult($toolCall, $toolExecutionException);
+        }
+    }
+
+    /**
+     * Report the given tool failure and turn it into a result the model can react to.
+     *
+     * @param \Crustum\Ai\Responses\Data\ToolCall $toolCall Tool call
+     * @param \Crustum\Ai\Exception\ToolExecutionException $exception Wrapped tool failure
+     * @return \Crustum\Ai\Responses\Data\ToolResult
+     */
+    protected function failedToolResult(ToolCall $toolCall, ToolExecutionException $exception): ToolResult
+    {
+        Log::error('Tool call failed: ' . $exception->exception->getMessage(), ['exception' => $exception->exception]);
+
+        return $this->toolResult($toolCall, 'The tool call failed: ' . $exception->exception->getMessage(), failed: true);
+    }
+
+    /**
+     * Answer the recorded step with the result its tool just produced.
+     *
+     * @param \Crustum\Ai\Responses\Data\ToolResult $result Tool result
+     * @param \Crustum\Ai\Gateway\RunContext|null $context Run context
+     */
+    protected function recordedToolResult(ToolResult $result, ?RunContext $context): ToolResult
+    {
+        $context?->recordToolResult($result);
+
+        return $result;
+    }
+
+    /**
+     * Create a tool result for the given tool call.
+     *
+     * @param \Crustum\Ai\Responses\Data\ToolCall $toolCall Tool call
+     * @param mixed $result Tool result
+     * @param bool $failed Whether the tool call failed
+     */
+    protected function toolResult(ToolCall $toolCall, mixed $result, bool $failed = false): ToolResult
+    {
+        return new ToolResult(
+            $toolCall->id,
+            $toolCall->name,
+            $toolCall->arguments,
+            $result,
+            $toolCall->resultId,
+            failed: $failed,
+        );
+    }
+
+    /**
+     * Split the step's tool calls into executable pairs and pending approvals.
+     *
+     * @param array<int, \Crustum\Ai\Responses\Data\ToolCall> $toolCalls Tool calls from the response
+     * @param array<int, \Crustum\Ai\Contracts\Tool|\Crustum\Ai\Providers\Tools\ProviderTool> $tools Available tools
+     * @param bool $isFinalStep Whether this is the final step
+     * @return array{0: array<int, array{0: \Crustum\Ai\Responses\Data\ToolCall, 1: \Crustum\Ai\Contracts\Tool|null}>, 1: \Cake\Collection\Collection<array-key, \Crustum\Ai\Approvals\PendingApproval>}
+     */
+    protected function resolveToolCalls(array $toolCalls, array $tools, bool $isFinalStep): array
     {
         $pendingApprovals = [];
         $resolved = [];
@@ -475,23 +1134,7 @@ class TextGenerationLoop
             $resolved[] = [$toolCall, $tool];
         }
 
-        $toolResults = array_map(function (array $pair) use ($tools, $isFinalStep, $context): ToolResult {
-            [$toolCall, $tool] = $pair;
-
-            return new ToolResult(
-                $toolCall->id,
-                $toolCall->name,
-                $toolCall->arguments,
-                match (true) {
-                    !$tool instanceof Tool && $this->repairsToolCalls => "Tool '{$toolCall->name}' does not exist. Available tools: {$this->availableToolNames($tools)}.",
-                    $isFinalStep => 'The agent reached its maximum number of steps without running this tool call.',
-                    default => $this->executeTool($tool, $toolCall->arguments, $toolCall->id, $context),
-                },
-                $toolCall->resultId,
-            );
-        }, $resolved);
-
-        return [$toolResults, collection($pendingApprovals)];
+        return [$resolved, collection($pendingApprovals)];
     }
 
     /**
@@ -511,25 +1154,50 @@ class TextGenerationLoop
     }
 
     /**
-     * Ensure hosted tool search is only used with a supporting provider and a single wrapper.
+     * Ensure at most one tool search wrapper is registered per request.
      *
-     * @param array<int, \Crustum\Ai\Contracts\Tool> $tools Available tools
+     * @param array<int, \Crustum\Ai\Contracts\Tool|\Crustum\Ai\Providers\Tools\ProviderTool> $tools Available tools
      */
-    protected function ensureToolSearchIsApplicable(TextProvider $provider, array $tools): void
+    protected function ensureSingleToolSearch(array $tools): void
     {
-        $wrappers = array_filter($tools, fn($tool): bool => $tool instanceof ToolSearch);
-
-        if ($wrappers === []) {
-            return;
-        }
-
-        if (!$provider instanceof SupportsToolSearch) {
-            throw new LogicException('Provider [' . $provider->name() . '] does not support tool search.');
-        }
-
-        if (count($wrappers) > 1) {
+        if (count(array_filter($tools, fn($tool): bool => $tool instanceof ToolSearch)) > 1) {
             throw new LogicException('Only a single tool search wrapper may be registered per request.');
         }
+    }
+
+    /**
+     * Drop and log provider tools the provider cannot run, unwrapping tool search into its deferred tools.
+     *
+     * @param array<int, \Crustum\Ai\Contracts\Tool|\Crustum\Ai\Providers\Tools\ProviderTool> $tools Available tools
+     * @return array<int, \Crustum\Ai\Contracts\Tool|\Crustum\Ai\Providers\Tools\ProviderTool>
+     */
+    protected function toolsSupportedBy(TextProvider $provider, array $tools): array
+    {
+        /** @var \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Contracts\Tool|\Crustum\Ai\Providers\Tools\ProviderTool> $supported */
+        $supported = collection($tools)->unfold(
+            fn(mixed $tool): array => match (true) {
+                $tool instanceof CodeExecution => $provider instanceof SupportsCodeExecution ? [$tool] : [],
+                $tool instanceof FileSearch => $provider instanceof SupportsFileSearch ? [$tool] : [],
+                $tool instanceof ToolSearch => $provider instanceof SupportsToolSearch ? [$tool] : $tool->tools,
+                $tool instanceof WebFetch => $provider instanceof SupportsWebFetch ? [$tool] : [],
+                $tool instanceof WebSearch => $provider instanceof SupportsWebSearch ? [$tool] : [],
+                $tool instanceof ProviderTool => [],
+                default => [$tool],
+            },
+        );
+
+        $supportedList = $supported->toList();
+
+        /** @var \Cake\Collection\CollectionInterface<int, string> $skipped */
+        $skipped = collection($tools)
+            ->filter(fn(mixed $tool): bool => $tool instanceof ProviderTool && !$tool instanceof ToolSearch && !in_array($tool, $supportedList, true))
+            ->map(fn(ProviderTool $tool): string => class_basename($tool));
+
+        if (!$skipped->isEmpty()) {
+            Log::warning('AI provider [' . $provider->name() . '] skipped provider tools it does not support: [' . implode(', ', $skipped->toList()) . '].');
+        }
+
+        return $supportedList;
     }
 
     /**
@@ -537,7 +1205,7 @@ class TextGenerationLoop
      *
      * @param array<string, \Crustum\Ai\Approvals\Decision> $approval Approval decisions keyed by tool call id
      * @param array<int, \Crustum\Ai\Messages\Message> $messages Conversation messages
-     * @param array<int, \Crustum\Ai\Contracts\Tool> $tools Available tools
+     * @param array<int, \Crustum\Ai\Contracts\Tool|\Crustum\Ai\Providers\Tools\ProviderTool> $tools Available tools
      * @param array{0: \Cake\Collection\Collection<array-key, \Crustum\Ai\Responses\Data\ToolCall>, 1: array<string, \Crustum\Ai\Contracts\Tool|null>}|null $validatedApproval Pre-validated approval, reused instead of re-validating
      * @return \Crustum\Ai\Gateway\ApprovalResumption
      */
@@ -545,7 +1213,7 @@ class TextGenerationLoop
     {
         $messages = $this->settleAbandonedToolCalls($messages, exceptLatestAssistantTurn: true);
 
-        [$approvalResults, $shouldContinue, $failedToolCallIds] = $this->resolveApprovalResults($approval, $messages, $tools, $validatedApproval, $context);
+        [$approvalResults, $shouldContinue] = $this->resolveApprovalResults($approval, $messages, $tools, $validatedApproval, $context);
 
         $newMessages = [];
 
@@ -557,7 +1225,6 @@ class TextGenerationLoop
             messages: $messages,
             newMessages: $newMessages,
             results: $approvalResults,
-            failedToolCallIds: $failedToolCallIds,
             shouldContinue: $shouldContinue,
         );
     }
@@ -567,23 +1234,24 @@ class TextGenerationLoop
      *
      * @param array<string, \Crustum\Ai\Approvals\Decision> $approval Approval decisions keyed by tool call id
      * @param array<int, \Crustum\Ai\Messages\Message> $messages Conversation messages
-     * @param array<int, \Crustum\Ai\Contracts\Tool> $tools Available tools
+     * @param array<int, \Crustum\Ai\Contracts\Tool|\Crustum\Ai\Providers\Tools\ProviderTool> $tools Available tools
      * @param array{0: \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\ToolCall>, 1: array<string, \Crustum\Ai\Contracts\Tool|null>}|null $validatedApproval Pre-validated approval, reused instead of re-validating
      * @param \Crustum\Ai\Gateway\RunContext|null $context Run context
-     * @return array{0: array<int, \Crustum\Ai\Responses\Data\ToolResult>, 1: bool, 2: array<int, string>}
+     * @return array{0: array<int, \Crustum\Ai\Responses\Data\ToolResult>, 1: bool}
      */
     protected function resolveApprovalResults(array $approval, array $messages, array $tools, ?array $validatedApproval = null, ?RunContext $context = null): array
     {
         [$pendingToolCalls, $resolvedTools] = $validatedApproval ?? $this->validateApproval($approval, $messages, $tools);
 
         $toolResults = [];
-        $failedToolCallIds = [];
         $hasBareRejection = false;
 
         foreach ($pendingToolCalls as $toolCall) {
-            $decision = $approval[$toolCall->id]
-                ?? $approval['*']
-                ?? Decision::reject('The user rejected this tool call.');
+            $tool = $resolvedTools[$toolCall->id];
+
+            $decision = $tool instanceof Tool && !$tool instanceof Approvable
+                ? Decision::reject('This tool call was not executed because it was not pending approval.')
+                : $approval[$toolCall->id] ?? $approval['*'] ?? Decision::reject('The user rejected this tool call.');
 
             if ($decision->isRejected()) {
                 $hasBareRejection = $hasBareRejection || $decision->result === null;
@@ -601,16 +1269,17 @@ class TextGenerationLoop
             }
 
             $arguments = $decision->arguments ?? $toolCall->arguments;
-            $tool = $resolvedTools[$toolCall->id];
 
             if (!$tool instanceof Tool) {
                 throw new NoSuchToolException($toolCall->name);
             }
 
+            $failed = false;
+
             try {
                 $result = $this->executeTool($tool, $arguments, $toolCall->id, $context);
             } catch (Throwable $exception) {
-                $failedToolCallIds[] = $toolCall->id;
+                $failed = true;
                 $result = 'The tool call failed: ' . $exception->getMessage();
             }
 
@@ -620,10 +1289,45 @@ class TextGenerationLoop
                 $arguments,
                 $result,
                 $toolCall->resultId,
+                failed: $failed,
             );
         }
 
-        return [$toolResults, !$hasBareRejection, $failedToolCallIds];
+        return [$toolResults, !$hasBareRejection];
+    }
+
+    /**
+     * Determine whether the history ends in a pause a real run could have left: every pending call is for a tool the agent still has, and at least one of them asks for approval.
+     *
+     * @param array<int, \Crustum\Ai\Messages\Message> $messages Conversation messages
+     * @param array<int, \Crustum\Ai\Contracts\Tool|\Crustum\Ai\Providers\Tools\ProviderTool> $tools Available tools
+     */
+    public function pausedForApproval(array $messages, array $tools): bool
+    {
+        [$pendingToolCalls] = $this->pendingToolCalls($messages);
+
+        $pendingTools = $this->toolsForPendingCalls($pendingToolCalls, $tools);
+
+        return !in_array(null, $pendingTools, true)
+            && $pendingToolCalls->some(fn(ToolCall $toolCall): bool => $this->approvalForTool($pendingTools[$toolCall->id], $toolCall) instanceof Approval);
+    }
+
+    /**
+     * Find the tool each pending call is for, keyed by the call's id.
+     *
+     * @param \Cake\Collection\CollectionInterface<array-key, \Crustum\Ai\Responses\Data\ToolCall> $pendingToolCalls Pending tool calls
+     * @param array<int, \Crustum\Ai\Contracts\Tool|\Crustum\Ai\Providers\Tools\ProviderTool> $tools Available tools
+     * @return array<string, \Crustum\Ai\Contracts\Tool|null>
+     */
+    protected function toolsForPendingCalls(CollectionInterface $pendingToolCalls, array $tools): array
+    {
+        $resolved = [];
+
+        foreach ($pendingToolCalls as $toolCall) {
+            $resolved[$toolCall->id] = $this->findTool($toolCall->name, $tools);
+        }
+
+        return $resolved;
     }
 
     /**
@@ -631,7 +1335,7 @@ class TextGenerationLoop
      *
      * @param array<string, \Crustum\Ai\Approvals\Decision> $approval Approval decisions keyed by tool call id
      * @param array<int, \Crustum\Ai\Messages\Message> $messages Conversation messages
-     * @param array<int, \Crustum\Ai\Contracts\Tool> $tools Available tools
+     * @param array<int, \Crustum\Ai\Contracts\Tool|\Crustum\Ai\Providers\Tools\ProviderTool> $tools Available tools
      * @return array{0: \Cake\Collection\Collection<array-key, \Crustum\Ai\Responses\Data\ToolCall>, 1: array<string, \Crustum\Ai\Contracts\Tool|null>}
      * @throws \Crustum\Ai\Approvals\ApprovalMismatchException
      */
@@ -648,13 +1352,11 @@ class TextGenerationLoop
             fn($id): bool => $id !== '*',
         ));
 
-        $resolvedTools = [];
+        $resolvedTools = $this->toolsForPendingCalls($pendingToolCalls, $tools);
         $approvals = [];
 
         foreach ($pending as $toolCall) {
-            $tool = $this->findTool($toolCall->name, $tools);
-            $resolvedTools[$toolCall->id] = $tool;
-            $approvals[$toolCall->id] = $this->approvalForTool($tool, $toolCall);
+            $approvals[$toolCall->id] = $this->approvalForTool($resolvedTools[$toolCall->id], $toolCall);
         }
 
         $gated = array_values(array_filter(
@@ -720,33 +1422,35 @@ class TextGenerationLoop
         return new AssistantMessage(
             $result->text,
             collection($result->toolCalls),
-            $result->providerContentBlocks,
+            $result->replayBlocks,
         );
     }
 
     /**
-     * Build a step from a response and optional tool results.
+     * Build a step from a response; tool results start empty and are answered as their tools run.
      *
      * @param \Crustum\Ai\Gateway\StepResponse $result Step response
-     * @param array<int, \Crustum\Ai\Responses\Data\ToolResult> $toolResults Tool results
      * @return \Crustum\Ai\Responses\Data\Step
      */
-    protected function buildStep(StepResponse $result, array $toolResults = []): Step
+    protected function buildStep(StepResponse $result): Step
     {
         return (new Step(
             $result->text,
             $result->toolCalls,
-            $toolResults,
+            [],
             $result->finishReason,
             $result->usage,
             $result->meta,
+            $result->reasoning,
+            $result->replayBlocks,
+            $result->providerToolCalls,
         ))->withRawResponse($result->raw);
     }
 
     /**
      * Build the final text response from all generated steps.
      *
-     * @param \Cake\Collection\CollectionInterface $steps Generated steps
+     * @param \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\Step> $steps Generated steps
      * @param array<int, \Crustum\Ai\Messages\Message> $newMessages Messages appended during the loop
      * @param \Crustum\Ai\Gateway\StepResponse|null $lastResult Last step response
      * @return \Crustum\Ai\Responses\TextResponse
@@ -763,9 +1467,14 @@ class TextGenerationLoop
             throw new RuntimeException('No steps generated');
         }
 
+        /** @var \Cake\Collection\CollectionInterface<int, string> $reasonings */
+        $reasonings = $steps->map(fn(Step $step): string => $step->reasoning);
+
+        $reasoningText = static::joinReasoning($reasonings->toList());
+
         $totalUsage = $steps->reduce(
-            fn(Usage $carry, Step $step): Usage => $carry->add($step->usage),
-            new Usage(),
+            fn(TextUsage $carry, Step $step): TextUsage => $carry->add($step->usage),
+            new TextUsage(),
         );
 
         $messages = collection($newMessages);
@@ -782,14 +1491,14 @@ class TextGenerationLoop
             ))->withMessages($messages)->withToolCallsAndResults(
                 toolCalls: $this->flattenStepToolCalls($steps),
                 toolResults: $this->flattenStepToolResults($steps),
-            )->withSteps($steps)->withRawResponse($lastResult->raw);
+            )->withSteps($steps)->withReasoning($reasoningText)->withRawResponse($lastResult->raw);
         }
 
         return (new TextResponse(
             $finalStep->text,
             $totalUsage,
             $finalStep->meta,
-        ))->withMessages($messages)->withSteps($steps)->withRawResponse($lastResult?->raw);
+        ))->withMessages($messages)->withSteps($steps)->withReasoning($reasoningText)->withRawResponse($lastResult?->raw);
     }
 
     /**

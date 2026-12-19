@@ -16,7 +16,9 @@ use Crustum\Ai\Tools\AgentTool;
 test('a parent agent delegates to a sub-agent and the sub-agent runs end-to-end', function (string $provider, string $apiKey, string $model): void {
     ApiKey::required($apiKey);
 
+    // The sub-agent resolves the default provider's model.
     Configure::write('Ai.defaultProvider', $provider);
+    Configure::write('Ai.providers.' . $provider . '.models.text.default', $model);
 
     $recorder = EventRecorder::start([
         InvokingTool::class,

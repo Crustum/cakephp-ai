@@ -112,7 +112,7 @@ class OllamaProvider extends Provider implements EmbeddingProvider, TextProvider
      */
     public function defaultTextModel(): string
     {
-        return $this->config['models']['text']['default'] ?? 'llama3.1:8b';
+        return $this->config['models']['text']['default'] ?? 'qwen3.5:4b';
     }
 
     /**
@@ -122,7 +122,7 @@ class OllamaProvider extends Provider implements EmbeddingProvider, TextProvider
      */
     public function cheapestTextModel(): string
     {
-        return $this->config['models']['text']['cheapest'] ?? 'llama3.1:8b';
+        return $this->config['models']['text']['cheapest'] ?? 'qwen3.5:0.8b';
     }
 
     /**
@@ -132,7 +132,7 @@ class OllamaProvider extends Provider implements EmbeddingProvider, TextProvider
      */
     public function smartestTextModel(): string
     {
-        return $this->config['models']['text']['smartest'] ?? 'llama3.1:70b';
+        return $this->config['models']['text']['smartest'] ?? 'gemma4:cloud';
     }
 
     /**
@@ -152,6 +152,16 @@ class OllamaProvider extends Provider implements EmbeddingProvider, TextProvider
      */
     public function defaultEmbeddingsDimensions(): int
     {
-        return $this->config['models']['embeddings']['dimensions'] ?? 768;
+        return $this->config['models']['embeddings']['dimensions'] ?? 0;
+    }
+
+    /**
+     * Determine if the provider may omit dimensions and use a model's native embedding dimensions.
+     *
+     * @return bool
+     */
+    protected function supportsNativeEmbeddingDimensions(): bool
+    {
+        return true;
     }
 }

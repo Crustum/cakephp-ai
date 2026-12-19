@@ -6,10 +6,16 @@ use Cake\Utility\Hash;
 use Crustum\Ai\Contracts\Agent;
 use Crustum\Ai\Contracts\HasProviderOptions;
 use Crustum\Ai\Enums\Lab;
+use Crustum\Ai\Exception\StreamErrorException;
 use Crustum\Ai\Providers\OpenAiCompatibleProvider;
 use Crustum\Ai\Responses\AgentResponse;
+use Crustum\Ai\Streaming\Event\ToolCall as ToolCallEvent;
+use Crustum\Ai\Streaming\Event\ToolInputError;
+use Crustum\Ai\Streaming\Event\ToolResult as ToolResultEvent;
 use Crustum\Ai\Test\Fixtures\Agents\AttributeAgent;
 use Crustum\Ai\Test\Fixtures\Agents\AttributeToolChoiceAgent;
+use Crustum\Ai\Test\Fixtures\Agents\MultiStepToolAgent;
+use Crustum\Ai\Test\Fixtures\Agents\NestedStructuredAgent;
 use Crustum\Ai\Test\Fixtures\Agents\StructuredAgent;
 use Crustum\Ai\Test\Fixtures\Agents\ToolChoiceAgent;
 use Crustum\Ai\Test\Support\Http\AiHttpRequest;
@@ -102,6 +108,19 @@ test('structured output defaults to json schema response format', function (): v
     });
 });
 
+test('structured output without Strict attribute sends strict false in response format', function (): void {
+    aiHttpFake(['*' => fakeOpenAiCompatibleResponse('{"elements": []}')]);
+
+    (new NestedStructuredAgent())->prompt('List elements.', provider: 'openai-compatible');
+
+    aiAssertHttpSent(function (AiHttpRequest $request): bool {
+        $format = Hash::get(json_decode($request->body(), true), 'response_format');
+
+        return $format['type'] === 'json_schema'
+            && $format['json_schema']['strict'] === false;
+    });
+});
+
 test('structured response is correctly parsed', function (): void {
     aiHttpFake(['*' => fakeOpenAiCompatibleResponse('{"symbol": "Au"}')]);
 
@@ -186,13 +205,13 @@ test('response usage is parsed using the openai standard shape', function (): vo
 
     $response = agent()->prompt('Hello', provider: 'openai-compatible');
 
-    expect($response->usage->promptTokens)->toBe(100)
-        ->and($response->usage->completionTokens)->toBe(50)
+    expect($response->usage->inputTokens)->toBe(100)
+        ->and($response->usage->outputTokens)->toBe(50)
         ->and($response->usage->cacheReadInputTokens)->toBe(40)
         ->and($response->usage->reasoningTokens)->toBe(10);
 });
 
-test('streaming omits stream_options by default', function (): void {
+test('streaming sends include_usage stream option by default', function (): void {
     aiHttpFake(['*' => fakeOpenAiCompatibleStream()]);
 
     foreach (agent()->stream('Hello', provider: 'openai-compatible') as $event) {
@@ -203,7 +222,7 @@ test('streaming omits stream_options by default', function (): void {
         $body = json_decode($request->body(), true);
 
         return $body['stream'] === true
-            && ! array_key_exists('stream_options', $body);
+            && Hash::get($body, 'stream_options.include_usage') === true;
     });
 });
 
@@ -313,30 +332,165 @@ test('named instances resolve provider options by their instance name', function
         && Hash::get(json_decode($request->body(), true), 'top_k') === 10);
 });
 
-function configureOpenAiCompatible(): void
-{
-    Configure::write('Ai.providers.openai-compatible', [
-        'className' => OpenAiCompatibleProvider::class,
-        'driver' => 'openai-compatible',
-        'url' => 'http://localhost:1234/v1',
-        'key' => 'test-key',
-        'models' => ['text' => ['default' => 'local-model']],
+test('prompting runs a tool call that finishes with stop', function (): void {
+    aiHttpFake(['*' => aiHttpSequence([
+        aiHttpResponse([
+            'id' => 'chatcmpl-123',
+            'object' => 'chat.completion',
+            'model' => 'local-model',
+            'choices' => [[
+                'index' => 0,
+                'message' => ['role' => 'assistant', 'content' => null, 'tool_calls' => [fakeOpenAiCompatibleToolCall('call_123', '{}')]],
+                'finish_reason' => 'stop',
+            ]],
+        ]),
+        fakeOpenAiCompatibleResponse('Done'),
+    ])]);
+
+    $response = (new MultiStepToolAgent())->prompt('Generate', provider: 'openai-compatible');
+
+    expect($response->toolResults)->toHaveCount(1)
+        ->and($response->text)->toBe('Done');
+});
+
+test('streaming runs a tool call that arrives without an index', function (): void {
+    aiHttpFake(['*' => aiHttpSequence([
+        fakeOpenAiCompatibleToolCallStream([
+            [fakeOpenAiCompatibleToolCall('call_123', '')],
+            [['function' => ['arguments' => '{}']]],
+        ], 'tool_calls'),
+        fakeOpenAiCompatibleStream(),
+    ])]);
+
+    $events = [];
+
+    foreach ((new MultiStepToolAgent())->stream('Generate', provider: 'openai-compatible') as $event) {
+        $events[] = $event;
+    }
+
+    expect(array_filter($events, fn($event): bool => $event instanceof ToolCallEvent))->toHaveCount(1)
+        ->and(array_filter($events, fn($event): bool => $event instanceof ToolResultEvent))->toHaveCount(1);
+});
+
+test('streaming runs a tool call that finishes with stop', function (): void {
+    aiHttpFake(['*' => aiHttpSequence([
+        fakeOpenAiCompatibleToolCallStream([
+            [['index' => 0] + fakeOpenAiCompatibleToolCall('call_123', '{}')],
+        ], 'stop'),
+        fakeOpenAiCompatibleStream(),
+    ])]);
+
+    $events = [];
+
+    foreach ((new MultiStepToolAgent())->stream('Generate', provider: 'openai-compatible') as $event) {
+        $events[] = $event;
+    }
+
+    expect(array_filter($events, fn($event): bool => $event instanceof ToolCallEvent))->toHaveCount(1)
+        ->and(array_filter($events, fn($event): bool => $event instanceof ToolResultEvent))->toHaveCount(1);
+});
+
+test('streaming runs two whole tool calls that arrive without an index', function (): void {
+    aiHttpFake(['*' => aiHttpSequence([
+        fakeOpenAiCompatibleToolCallStream([
+            [fakeOpenAiCompatibleToolCall('call_1', '{}')],
+            [fakeOpenAiCompatibleToolCall('call_2', '{}')],
+        ], 'tool_calls'),
+        fakeOpenAiCompatibleStream(),
+    ])]);
+
+    $events = [];
+
+    foreach ((new MultiStepToolAgent())->stream('Generate', provider: 'openai-compatible') as $event) {
+        $events[] = $event;
+    }
+
+    expect(array_filter($events, fn($event): bool => $event instanceof ToolCallEvent))->toHaveCount(2)
+        ->and(array_filter($events, fn($event): bool => $event instanceof ToolResultEvent))->toHaveCount(2);
+});
+
+test('streaming emits the tool input as it arrives, before the tool call', function (): void {
+    aiHttpFake(['*' => aiHttpSequence([
+        fakeOpenAiCompatibleToolCallStream([
+            [fakeOpenAiCompatibleToolCall('call_123', '')],
+            [['function' => ['arguments' => '{"sta']]],
+            [['function' => ['arguments' => 'rt":1}']]],
+        ], 'tool_calls'),
+        fakeOpenAiCompatibleStream(),
+    ])]);
+
+    $events = (new MultiStepToolAgent())->stream('Generate', provider: 'openai-compatible');
+
+    expect(toolInputEvents($events))->toBe([
+        ['start', 'call_123', 'FixedNumberGenerator'],
+        ['delta', 'call_123', '{"sta'],
+        ['delta', 'call_123', 'rt":1}'],
+        ['call', 'call_123', ['start' => 1]],
     ]);
+});
+
+test('streaming emits no tool input for a call whose id arrives after it starts', function (): void {
+    aiHttpFake(['*' => aiHttpSequence([
+        fakeOpenAiCompatibleToolCallStream([
+            [['index' => 0, 'function' => ['name' => 'FixedNumberGenerator', 'arguments' => '{"sta']]],
+            [['index' => 0, 'id' => 'call_123', 'function' => ['arguments' => 'rt":1}']]],
+        ], 'tool_calls'),
+        fakeOpenAiCompatibleStream(),
+    ])]);
+
+    $events = toolInputEvents((new MultiStepToolAgent())->stream('Generate', provider: 'openai-compatible'));
+
+    expect(array_column($events, 0))->toBe(['call'])
+        ->and($events[0][2])->toBe(['start' => 1]);
+});
+
+test('streaming fails tool calls cut off by the length limit instead of running them', function (): void {
+    aiHttpFake(['*' => fakeOpenAiCompatibleToolCallStream([
+        [['index' => 0] + fakeOpenAiCompatibleToolCall('call_123', '{"min":')],
+    ], 'length')]);
+
+    $events = [];
+
+    foreach ((new MultiStepToolAgent())->stream('Generate', provider: 'openai-compatible') as $event) {
+        $events[] = $event;
+    }
+
+    $errors = array_values(array_filter($events, fn($event): bool => $event instanceof ToolInputError));
+
+    expect(array_filter($events, fn($event): bool => $event instanceof ToolCallEvent))->toBeEmpty()
+        ->and(array_filter($events, fn($event): bool => $event instanceof ToolResultEvent))->toBeEmpty()
+        ->and($errors)->toHaveCount(1)
+        ->and($errors[0])->toolId->toBe('call_123')->input->toBe('{"min":');
+});
+
+function fakeOpenAiCompatibleToolCall(string $id, string $arguments): array
+{
+    return [
+        'id' => $id,
+        'type' => 'function',
+        'function' => ['name' => 'FixedNumberGenerator', 'arguments' => $arguments],
+    ];
 }
 
-function fakeOpenAiCompatibleResponse(string $content): AiHttpResponseDefinition
+/**
+ * @param array<int, array<int, array>> $toolCallDeltas
+ */
+function fakeOpenAiCompatibleToolCallStream(array $toolCallDeltas, string $finish): AiHttpResponseDefinition
 {
-    return aiHttpResponse([
+    $chunk = fn(array $delta, ?string $finish = null): string => 'data: ' . json_encode([
         'id' => 'chatcmpl-123',
-        'object' => 'chat.completion',
+        'object' => 'chat.completion.chunk',
         'model' => 'local-model',
-        'choices' => [[
-            'index' => 0,
-            'message' => ['role' => 'assistant', 'content' => $content],
-            'finish_reason' => 'stop',
-        ]],
-        'usage' => ['prompt_tokens' => 1, 'completion_tokens' => 1],
+        'choices' => [['index' => 0, 'delta' => $delta, 'finish_reason' => $finish]],
     ]);
+
+    $body = implode("\n\n", [
+        ...array_map(fn(array $toolCalls): string => $chunk(['tool_calls' => $toolCalls]), $toolCallDeltas),
+        $chunk([], $finish),
+        'data: [DONE]',
+    ]) . "\n\n";
+
+    return aiHttpResponse($body, 200, ['Content-Type' => 'text/event-stream']);
 }
 
 function fakeOpenAiCompatibleStream(): AiHttpResponseDefinition
@@ -356,3 +510,14 @@ function fakeOpenAiCompatibleStream(): AiHttpResponseDefinition
 
     return aiHttpResponse($body, 200, ['Content-Type' => 'text/event-stream']);
 }
+
+test('streaming without a finish reason throws', function (): void {
+    aiHttpFake(['*' => aiHttpResponse('data: ' . json_encode([
+        'id' => 'chatcmpl-123',
+        'object' => 'chat.completion.chunk',
+        'model' => 'local-model',
+        'choices' => [['index' => 0, 'delta' => ['role' => 'assistant', 'content' => 'Partial'], 'finish_reason' => null]],
+    ]) . "\n\n", 200, ['Content-Type' => 'text/event-stream'])]);
+
+    iterator_to_array(agent()->stream('Hi', provider: 'openai-compatible'));
+})->throws(StreamErrorException::class, 'The provider ended the stream without completing the step.');

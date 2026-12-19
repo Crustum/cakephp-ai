@@ -6,9 +6,12 @@ namespace Crustum\Ai\Gateway\OpenAi\Trait;
 use Cake\Utility\Text;
 use Crustum\Ai\Contracts\Providers\Provider;
 use Crustum\Ai\Gateway\StepResponse;
+use Crustum\Ai\Gateway\Trait\StreamsToolInputTrait;
 use Crustum\Ai\Responses\Data\Meta;
+use Crustum\Ai\Responses\Data\TextUsage;
 use Crustum\Ai\Responses\Data\ToolCall;
-use Crustum\Ai\Responses\Data\Usage;
+use Crustum\Ai\Responses\Data\UrlCitation;
+use Crustum\Ai\Streaming\Event\Citation as CitationEvent;
 use Crustum\Ai\Streaming\Event\Error;
 use Crustum\Ai\Streaming\Event\ProviderToolEvent;
 use Crustum\Ai\Streaming\Event\ReasoningDelta;
@@ -27,6 +30,8 @@ use Generator;
  */
 trait HandlesTextGenerationTrait
 {
+    use StreamsToolInputTrait;
+
     /**
      * Process an OpenAI Responses API text stream.
      *
@@ -57,13 +62,16 @@ trait HandlesTextGenerationTrait
         foreach ($this->parseServerSentEvents($streamBody) as $data) {
             $type = $data['type'] ?? '';
 
-            if ($type === 'error') {
+            if ($type === 'error' || $type === 'response.failed') {
+                $error = $data['response']['error'] ?? $data['error'] ?? $data;
+
                 yield (new Error(
                     $this->generateEventId(),
-                    $data['error']['code'] ?? 'unknown_error',
-                    $data['error']['message'] ?? 'Unknown error',
+                    $error['code'] ?? 'unknown_error',
+                    $error['message'] ?? 'Unknown error',
                     false,
                     time(),
+                    usage: isset($data['response']['usage']) ? $this->extractUsage($data['response']) : null,
                 ))->withInvocationId($invocationId);
 
                 return null;
@@ -109,6 +117,26 @@ trait HandlesTextGenerationTrait
                 continue;
             }
 
+            if ($type === 'response.output_text.annotation.added') {
+                $annotation = $data['annotation'] ?? [];
+
+                if (($annotation['type'] ?? '') === 'url_citation') {
+                    yield (new CitationEvent(
+                        $this->generateEventId(),
+                        $messageId,
+                        new UrlCitation(
+                            $annotation['url'] ?? '',
+                            $annotation['title'] ?? null,
+                            isset($annotation['start_index']) ? (int)$annotation['start_index'] : null,
+                            isset($annotation['end_index']) ? (int)$annotation['end_index'] : null,
+                        ),
+                        time(),
+                    ))->withInvocationId($invocationId);
+                }
+
+                continue;
+            }
+
             if ($type === 'response.output_text.done' && $textStartEmitted) {
                 yield (new TextEnd(
                     $this->generateEventId(),
@@ -122,7 +150,7 @@ trait HandlesTextGenerationTrait
                 continue;
             }
 
-            if ($type === 'response.reasoning_summary_text.delta') {
+            if (in_array($type, ['response.reasoning_summary_text.delta', 'response.reasoning_text.delta'], true)) {
                 $delta = (string)($data['delta'] ?? '');
 
                 if ($delta !== '') {
@@ -185,22 +213,18 @@ trait HandlesTextGenerationTrait
                 }
             }
 
-            if (str_starts_with((string)$type, 'response.') && str_contains((string)$type, '_call.')) {
-                $parts = explode('.', (string)$type, 3);
+            if (preg_match('/^response\.([a-z_]+_call)(_code)?\.(.+)$/', (string)$type, $matches) === 1) {
+                yield (new ProviderToolEvent(
+                    $this->generateEventId(),
+                    $data['item_id'] ?? '',
+                    $matches[1],
+                    $data,
+                    $matches[2] === '' ? $matches[3] : 'code_' . $matches[3],
+                    time(),
+                    provider: $provider->name(),
+                ))->withInvocationId($invocationId);
 
-                if (count($parts) === 3 && str_ends_with($parts[1], '_call')) {
-                    yield (new ProviderToolEvent(
-                        $this->generateEventId(),
-                        $data['item_id'] ?? '',
-                        $parts[1],
-                        $data,
-                        $parts[2],
-                        time(),
-                        provider: $provider->name(),
-                    ))->withInvocationId($invocationId);
-
-                    continue;
-                }
+                continue;
             }
 
             if (($data['item']['type'] ?? '') === 'function_call' && $type === 'response.output_item.added') {
@@ -223,6 +247,8 @@ trait HandlesTextGenerationTrait
 
                 $pendingToolCalls[$index] = $toolCall;
 
+                yield from $this->toolInputStart($invocationId, $toolCall['id'], $toolCall['name']);
+
                 continue;
             }
 
@@ -231,7 +257,11 @@ trait HandlesTextGenerationTrait
 
                 foreach ($pendingToolCalls as &$call) {
                     if (($call['id'] ?? null) === $callId) {
-                        $call['arguments'] .= $data['delta'] ?? '';
+                        $delta = $data['delta'] ?? '';
+                        $call['arguments'] .= $delta;
+
+                        yield from $this->toolInputDelta($invocationId, $callId, $call['name'], $delta);
+
                         break;
                     }
                 }
@@ -278,7 +308,7 @@ trait HandlesTextGenerationTrait
                 continue;
             }
 
-            if ($type === 'response.completed') {
+            if ($type === 'response.completed' || $type === 'response.incomplete') {
                 $response = $data['response'] ?? [];
                 $responseData = $response;
                 $responseId = $response['id'] ?? $responseId;
@@ -287,17 +317,31 @@ trait HandlesTextGenerationTrait
             }
         }
 
+        if ($responseData === []) {
+            return null;
+        }
+
         return new StepResponse(
             text: $currentText,
             toolCalls: $toolCalls,
             finishReason: $this->extractFinishReason($responseData),
-            usage: $usage ?? new Usage(0, 0),
+            usage: $this->usageOrEmpty($usage),
             meta: new Meta($provider->name(), $responseData['model'] ?? $model),
             continuationToken: $responseId,
-            providerContentBlocks: $this->isStateless($provider)
-                ? $this->extractReplayBlocks($responseData['output'] ?? [])
-                : [],
+            replayBlocks: $this->extractReplayBlocks($responseData['output'] ?? []),
+            providerToolCalls: $this->extractProviderToolCalls($responseData['output'] ?? []),
         );
+    }
+
+    /**
+     * Resolve a possibly missing usage report to an empty one.
+     *
+     * @param \Crustum\Ai\Responses\Data\TextUsage|null $usage Usage report
+     * @return \Crustum\Ai\Responses\Data\TextUsage
+     */
+    private function usageOrEmpty(?TextUsage $usage): TextUsage
+    {
+        return $usage ?? new TextUsage(0, 0);
     }
 
     /**

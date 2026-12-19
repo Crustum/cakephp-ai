@@ -5,10 +5,12 @@ namespace Crustum\Ai\Providers\Trait;
 
 use Cake\Utility\Text;
 use Crustum\Ai\Ai;
+use Crustum\Ai\Event\AudioFailed;
 use Crustum\Ai\Event\AudioGenerated;
 use Crustum\Ai\Event\GeneratingAudio;
 use Crustum\Ai\Prompts\AudioPrompt;
 use Crustum\Ai\Responses\AudioResponse;
+use Throwable;
 
 /**
  * Generates audio through the provider's audio gateway.
@@ -23,6 +25,7 @@ trait GeneratesAudioTrait
      * @param string|null $instructions Optional voice instructions
      * @param string|null $model Model name
      * @param int $timeout Timeout in seconds
+     * @param array<string, mixed> $providerOptions Provider-specific options
      * @return \Crustum\Ai\Responses\AudioResponse
      */
     public function audio(
@@ -31,12 +34,13 @@ trait GeneratesAudioTrait
         ?string $instructions = null,
         ?string $model = null,
         int $timeout = 30,
+        array $providerOptions = [],
     ): AudioResponse {
         $invocationId = Text::uuid();
 
         $model ??= $this->defaultAudioModel();
 
-        $prompt = new AudioPrompt($text, $voice, $instructions, $this, $model, $timeout);
+        $prompt = new AudioPrompt($text, $voice, $instructions, $this, $model, $timeout, $providerOptions);
 
         if (Ai::manager()->audioIsFaked()) {
             Ai::manager()->recordAudioGeneration($prompt);
@@ -49,13 +53,17 @@ trait GeneratesAudioTrait
             $prompt,
         ));
 
-        $response = $this->audioGateway()->generateAudio(
-            $this,
-            $model,
-            $prompt->text,
-            $prompt->voice,
-            $prompt->instructions,
-            $timeout,
+        $response = $this->dispatchingFailure(
+            fn(): AudioResponse => $this->audioGateway()->generateAudio(
+                $this,
+                $model,
+                $prompt->text,
+                $prompt->voice,
+                $prompt->instructions,
+                $timeout,
+                $prompt->providerOptions,
+            ),
+            fn(Throwable $exception): AudioFailed => new AudioFailed($invocationId, $this, $model, $prompt, $exception),
         );
 
         $this->events->dispatch(new AudioGenerated(

@@ -4,6 +4,7 @@ declare(strict_types=1);
 use Cake\Core\Configure;
 use Crustum\Ai\Exception\ProviderOverloadedException;
 use Crustum\Ai\Exception\RateLimitedException;
+use Crustum\Ai\Http\Response;
 use Crustum\Ai\Reranking;
 use Crustum\Ai\Responses\Data\RankedDocument;
 use Crustum\Ai\Test\Support\Http\AiHttpRequest;
@@ -57,7 +58,9 @@ test('reranking response is correctly parsed into RankedDocuments', function ():
         ->and($response->first()->document)->toBe('CakePHP is a PHP framework')
         ->and($response->first()->score)->toBe(0.95)
         ->and($response->meta->provider)->toBe('jina')
-        ->and($response->meta->model)->toBe('jina-reranker-v3');
+        ->and($response->meta->model)->toBe('jina-reranker-v3')
+        ->and($response->raw)->toBeInstanceOf(Response::class)
+        ->and($response->raw->getJson()['usage']['total_tokens'])->toBe(25);
 });
 
 test('reranking request sends bearer token', function (): void {
@@ -73,7 +76,7 @@ test('reranking uses default model when none specified', function (): void {
 
     Reranking::of(['Doc A', 'Doc B'])->rerank('query', provider: 'jina');
 
-    aiAssertHttpSent(fn(AiHttpRequest $request): bool => json_decode($request->body(), true)['model'] === 'jina-reranker-v3');
+    aiAssertHttpSent(fn(AiHttpRequest $request): bool => json_decode($request->body(), true)['model'] === 'jina-reranker-v3.5');
 });
 
 test('reranking maps documents by index when results are returned out of order', function (): void {
@@ -84,7 +87,7 @@ test('reranking maps documents by index when results are returned out of order',
             ['index' => 1, 'relevance_score' => 0.10],
         ],
         'model' => 'jina-reranker-v3',
-        'usage' => ['tokens' => 25],
+        'usage' => ['total_tokens' => 25],
     ])]);
 
     $response = Reranking::of(['Doc A', 'Doc B', 'Doc C'])
@@ -125,6 +128,16 @@ function fakeJinaRerankingResponse(): AiHttpResponseDefinition
             ['index' => 1, 'relevance_score' => 0.12],
         ],
         'model' => 'jina-reranker-v3',
-        'usage' => ['tokens' => 25],
+        'usage' => ['total_tokens' => 25],
     ]);
 }
+
+test('reranking response reports the total tokens', function (): void {
+    aiHttpFake(['*' => fakeJinaRerankingResponse()]);
+
+    $response = Reranking::of(IntegrationPrompts::documents('rerank'))
+        ->rerank(IntegrationPrompts::question('rerank'), provider: 'jina', model: 'jina-reranker-v3');
+
+    expect($response->usage->inputTokens)->toBe(25)
+        ->and($response->usage->searchUnits)->toBeNull();
+});

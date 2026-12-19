@@ -24,6 +24,7 @@ use Crustum\Ai\Gateway\StepResponse;
 use Crustum\Ai\Gateway\TextGenerationOptions;
 use Crustum\Ai\Gateway\Trait\HandlesFailoverErrorsTrait;
 use Crustum\Ai\Gateway\Trait\ParsesServerSentEventsTrait;
+use Crustum\Ai\Gateway\Trait\WrapsStoppableStreamsTrait;
 use Crustum\Ai\Http\Contract\HttpResponseInterface;
 use Crustum\Ai\Responses\AudioResponse;
 use Crustum\Ai\Responses\EmbeddingsResponse;
@@ -47,6 +48,7 @@ class AnthropicGateway implements Gateway, StepTextGateway
     use ParsesTextResponsesTrait;
     use HandlesFailoverErrorsTrait;
     use ParsesServerSentEventsTrait;
+    use WrapsStoppableStreamsTrait;
 
     /**
      * Constructor.
@@ -91,6 +93,8 @@ class AnthropicGateway implements Gateway, StepTextGateway
             $schema,
             $options,
         );
+
+        $body = $this->withContainer($body, $stepContext);
 
         $response = $this->withErrorHandling(
             $provider->name(),
@@ -141,6 +145,8 @@ class AnthropicGateway implements Gateway, StepTextGateway
             $options,
         );
 
+        $body = $this->withEagerInputStreaming($this->withContainer($body, $stepContext));
+
         $body['stream'] = true;
 
         $response = $this->withErrorHandling(
@@ -154,7 +160,8 @@ class AnthropicGateway implements Gateway, StepTextGateway
             $invocationId,
             $provider,
             $model,
-            $response->getBody(),
+            $this->stoppableBody($response->getBody(), $stepContext),
+            $this->pausedContent($messages),
         );
     }
 
@@ -168,6 +175,7 @@ class AnthropicGateway implements Gateway, StepTextGateway
      * @param string|null $size Image size
      * @param 'low'|'medium'|'high'|null $quality Image quality
      * @param int|null $timeout Timeout in seconds
+     * @param array<string, mixed> $providerOptions Provider-specific options
      * @return \Crustum\Ai\Responses\ImageResponse
      * @throws \LogicException
      */
@@ -179,6 +187,7 @@ class AnthropicGateway implements Gateway, StepTextGateway
         ?string $size = null,
         ?string $quality = null,
         ?int $timeout = null,
+        array $providerOptions = [],
     ): ImageResponse {
         throw new LogicException('Anthropic does not support image generation.');
     }
@@ -192,6 +201,7 @@ class AnthropicGateway implements Gateway, StepTextGateway
      * @param string $voice Voice to use
      * @param string|null $instructions Optional instructions
      * @param int $timeout Timeout in seconds
+     * @param array<string, mixed> $providerOptions Provider-specific options
      * @return \Crustum\Ai\Responses\AudioResponse
      * @throws \LogicException
      */
@@ -202,6 +212,7 @@ class AnthropicGateway implements Gateway, StepTextGateway
         string $voice,
         ?string $instructions = null,
         int $timeout = 30,
+        array $providerOptions = [],
     ): AudioResponse {
         throw new LogicException('Anthropic does not support audio generation.');
     }

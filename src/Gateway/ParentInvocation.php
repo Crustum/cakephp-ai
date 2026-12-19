@@ -31,10 +31,10 @@ class ParentInvocation
      * Run the given callback with the given invocation and tool invocation as the delegating parent.
      *
      * @param string|null $invocationId Parent run invocation identifier
-     * @param string $toolInvocationId Parent tool invocation identifier
+     * @param string|null $toolInvocationId Parent tool invocation identifier
      * @param \Closure $callback Callback to run
      */
-    public static function within(?string $invocationId, string $toolInvocationId, Closure $callback): mixed
+    public static function within(?string $invocationId, ?string $toolInvocationId, Closure $callback): mixed
     {
         $previous = static::$current;
 

@@ -29,34 +29,67 @@ class TextDelta extends StreamEvent
     }
 
     /**
-     * Combine the text deltas in the given collection of events into a single string.
+     * Combine the text deltas, starting a new paragraph only after a step that ran tools.
      *
-     * Deltas from a multi-step generation carry a distinct message ID per step,
-     * and each step's text is a self-contained utterance (typically narration
-     * around a tool call). Steps are therefore joined with a blank line instead
-     * of being run together mid-sentence.
-     *
-     * @param \Cake\Collection\Collection<\Crustum\Ai\Streaming\Event\StreamEvent>|array<\Crustum\Ai\Streaming\Event\StreamEvent> $events Events
+     * @param \Cake\Collection\Collection<int, \Crustum\Ai\Streaming\Event\StreamEvent>|array<\Crustum\Ai\Streaming\Event\StreamEvent> $events Events
      * @return string
      */
     public static function combine(Collection|array $events): string
     {
         $events = is_array($events) ? collection($events) : $events;
 
-        $steps = $events->filter(fn($event): bool => $event instanceof TextDelta)
-            ->groupBy(fn(TextDelta $event): string => $event->messageId)
-            ->map(function (array $deltas): string {
-                $text = '';
-                foreach ($deltas as $event) {
+        $steps = [];
+        $current = [];
+        $currentHasToolResult = false;
+
+        foreach ($events as $event) {
+            if ($event instanceof StreamStart && $current !== [] && $currentHasToolResult) {
+                $steps[] = $current;
+                $current = [];
+                $currentHasToolResult = false;
+            }
+
+            if ($event instanceof ToolResult) {
+                $currentHasToolResult = true;
+            }
+
+            $current[] = $event;
+        }
+
+        if ($current !== []) {
+            $steps[] = $current;
+        }
+
+        $texts = [];
+
+        foreach ($steps as $step) {
+            $text = '';
+
+            foreach ($step as $event) {
+                if ($event instanceof TextDelta) {
                     $text .= $event->delta;
                 }
+            }
 
-                return $text;
-            })
-            ->filter(fn(string $text): bool => trim($text) !== '')
-            ->toList();
+            if (trim($text) !== '') {
+                $texts[] = $text;
+            }
+        }
 
-        return implode("\n\n", $steps);
+        return static::join($texts);
+    }
+
+    /**
+     * Join the text of each step, separating the steps with a blank line.
+     *
+     * @param \Cake\Collection\Collection<array-key, string>|array<array-key, string> $texts Step texts
+     * @return string
+     */
+    public static function join(Collection|array $texts): string
+    {
+        $texts = is_array($texts) ? collection($texts) : $texts;
+
+        return $texts->filter(fn(string $text): bool => trim($text) !== '')->implode("\n\n");
     }
 
     /**
@@ -71,18 +104,6 @@ class TextDelta extends StreamEvent
             'message_id' => $this->messageId,
             'delta' => $this->delta,
             'timestamp' => $this->timestamp,
-        ];
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function toVercelProtocolArray(): ?array
-    {
-        return [
-            'type' => 'text-delta',
-            'id' => $this->messageId,
-            'delta' => $this->delta,
         ];
     }
 }

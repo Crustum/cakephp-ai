@@ -3,19 +3,25 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Tools;
 
+use Crustum\Ai\Approvals\Approval;
 use Crustum\Ai\Contracts\Agent;
+use Crustum\Ai\Contracts\Approvable;
 use Crustum\Ai\Contracts\CanActAsTool;
+use Crustum\Ai\Contracts\HasStructuredOutput;
 use Crustum\Ai\Contracts\Tool;
+use Crustum\Ai\Trait\InteractsWithApprovalsTrait;
 use Crustum\JsonSchema\Contracts\JsonSchema;
+use Generator;
 use ReflectionClass;
 use Stringable;
-use Throwable;
 
 /**
  * Wraps an agent as a callable tool.
  */
-class AgentTool implements Tool
+class AgentTool implements Approvable, Tool
 {
+    use InteractsWithApprovalsTrait;
+
     /**
      * @param \Crustum\Ai\Contracts\Agent $agent Underlying agent
      */
@@ -56,11 +62,26 @@ class AgentTool implements Tool
      */
     public function handle(Request $request): string
     {
-        try {
-            return $this->agent->prompt((string)$request['task'])->text;
-        } catch (Throwable $throwable) {
-            return 'Agent failed: ' . $throwable->getMessage();
+        return $this->agent->prompt((string)$request['task'])->text;
+    }
+
+    /**
+     * Execute the sub-agent and stream its activity.
+     *
+     * @param \Crustum\Ai\Tools\Request $request Tool request
+     * @return \Generator<int, \Crustum\Ai\Streaming\Event\StreamEvent, mixed, string>
+     */
+    public function stream(Request $request): Generator
+    {
+        if ($this->agent instanceof HasStructuredOutput) {
+            return $this->handle($request);
         }
+
+        $stream = $this->agent->stream((string)$request['task']);
+
+        yield from $stream;
+
+        return (string)$stream->text;
     }
 
     /**
@@ -84,5 +105,16 @@ class AgentTool implements Tool
     public function agent(): Agent
     {
         return $this->agent;
+    }
+
+    /**
+     * Determine whether the tool needs approval for the given request.
+     *
+     * @param \Crustum\Ai\Tools\Request $request Tool request
+     * @return \Crustum\Ai\Approvals\Approval|bool
+     */
+    protected function needsApproval(Request $request): Approval|bool
+    {
+        return false;
     }
 }

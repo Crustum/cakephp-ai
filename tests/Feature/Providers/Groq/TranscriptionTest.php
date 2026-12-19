@@ -73,7 +73,7 @@ test('transcription diarize throws a logic exception without sending a request',
     expect(fn(): TranscriptionResponse => Transcription::fromBase64(base64_encode('fake-audio'), 'audio/mp3')
         ->diarize()
         ->generate(provider: 'groq'))
-        ->toThrow(LogicException::class, 'does not support diarized transcription');
+        ->toThrow(LogicException::class, 'Groq does not support diarized transcription. Use the ElevenLabs, Mistral, or Gemini provider for diarization.');
 
     aiAssertHttpNothingSent();
 });
@@ -143,4 +143,32 @@ test('transcription can be faked for the groq provider', function (): void {
     $response = Transcription::fromBase64(base64_encode('fake-audio'), 'audio/mp3')->generate(provider: 'groq');
 
     expect($response->text)->toBe('Faked transcript');
+});
+
+test('transcription requests verbose json so the audio duration is returned', function (): void {
+    aiHttpFake(['*' => aiHttpResponse(['text' => 'Hello, world!', 'duration' => 8.47])]);
+
+    $response = Transcription::fromBase64(base64_encode('fake-audio'), 'audio/mp3')->generate(provider: 'groq');
+
+    aiAssertHttpSent(fn(AiHttpRequest $request): bool => str_contains($request->body(), 'verbose_json'));
+
+    expect($response->usage->audioSeconds)->toBe(8.47);
+});
+
+test('transcription response format can be overridden with a provider option', function (): void {
+    aiHttpFake(['*' => aiHttpResponse(['text' => 'Hello, world!'])]);
+
+    Transcription::fromBase64(base64_encode('fake-audio'), 'audio/mp3')
+        ->withProviderOptions(['response_format' => 'json'])
+        ->generate(provider: 'groq');
+
+    aiAssertHttpSent(fn(AiHttpRequest $request): bool => ! str_contains($request->body(), 'verbose_json'));
+});
+
+test('transcription leaves the audio duration null when not returned', function (): void {
+    aiHttpFake(['*' => aiHttpResponse(['text' => 'Hello, world!'])]);
+
+    $response = Transcription::fromBase64(base64_encode('fake-audio'), 'audio/mp3')->generate(provider: 'groq');
+
+    expect($response->usage->audioSeconds)->toBeNull();
 });

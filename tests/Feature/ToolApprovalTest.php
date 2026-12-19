@@ -13,7 +13,7 @@ use Crustum\Ai\Prompts\AgentPrompt;
 use Crustum\Ai\Prompts\QueuedAgentPrompt;
 use Crustum\Ai\Responses\AgentResponse;
 use Crustum\Ai\Responses\Data\Meta;
-use Crustum\Ai\Responses\Data\Usage;
+use Crustum\Ai\Responses\Data\TextUsage;
 use Crustum\Ai\Responses\StructuredAgentResponse;
 use Crustum\Ai\Storage\DatabaseConversationStore;
 use Crustum\Ai\Test\Fixtures\Agents\ConversationalAgent;
@@ -95,8 +95,8 @@ test('a paused response exposes everything a controller needs to build its own a
 });
 
 test('non-paused responses render without the approval envelope', function (): void {
-    $complete = (new AgentResponse('invocation-1', 'Done', new Usage(), new Meta()))->withinConversation('conversation-1');
-    $structured = new StructuredAgentResponse('invocation-1', ['number' => 72019], '72019', new Usage(), new Meta());
+    $complete = (new AgentResponse('invocation-1', 'Done', new TextUsage(), new Meta()))->withinConversation('conversation-1');
+    $structured = new StructuredAgentResponse('invocation-1', ['number' => 72019], '72019', new TextUsage(), new Meta());
 
     expect($complete->hasPendingApprovals())->toBeFalse()
         ->and($complete->conversationId)->toBe('conversation-1')
@@ -303,7 +303,17 @@ test('an approved streamed resume dispatches the tool approval resolved event', 
     aiHttpFake([
         'api.anthropic.com/*' => aiHttpSequence([
             toolApprovalToolUse('toolu_1'),
-            toolApprovalText('The number is 72019.'),
+            aiHttpResponse(
+                implode("\n\n", array_map(fn(array $event): string => 'data: ' . json_encode($event), [
+                    ['type' => 'message_start', 'message' => ['id' => 'msg_2', 'model' => 'claude-sonnet-4-6', 'role' => 'assistant', 'content' => [], 'usage' => ['input_tokens' => 10, 'output_tokens' => 0]]],
+                    ['type' => 'content_block_start', 'index' => 0, 'content_block' => ['type' => 'text', 'text' => '']],
+                    ['type' => 'content_block_delta', 'index' => 0, 'delta' => ['type' => 'text_delta', 'text' => 'The number is 72019.']],
+                    ['type' => 'content_block_stop', 'index' => 0],
+                    ['type' => 'message_delta', 'delta' => ['stop_reason' => 'end_turn'], 'usage' => ['output_tokens' => 5]],
+                ])) . "\n\n",
+                200,
+                ['Content-Type' => 'text/event-stream'],
+            ),
         ]),
     ]);
 

@@ -28,6 +28,7 @@ use Crustum\Ai\Gateway\Trait\ResolvesAudioFilenamesTrait;
 use Crustum\Ai\Http\Contract\HttpResponseInterface;
 use Crustum\Ai\Responses\Data\Meta;
 use Crustum\Ai\Responses\Data\TranscriptionSegment;
+use Crustum\Ai\Responses\Data\TranscriptionUsage;
 use Crustum\Ai\Responses\Data\Usage;
 use Crustum\Ai\Responses\EmbeddingsResponse;
 use Crustum\Ai\Responses\TranscriptionResponse;
@@ -97,11 +98,11 @@ class OpenAiCompatibleGateway implements EmbeddingGateway, StepTextGateway, Tran
 
         $this->validateTextResponse($data);
 
-        return new EmbeddingsResponse(
+        return (new EmbeddingsResponse(
             $this->parseEmbeddings($data, count($inputs)),
-            $data['usage']['prompt_tokens'] ?? 0,
+            new Usage($data['usage']['prompt_tokens'] ?? 0),
             new Meta($provider->name(), $model),
-        );
+        ))->withRawResponse($response);
     }
 
     /**
@@ -162,7 +163,7 @@ class OpenAiCompatibleGateway implements EmbeddingGateway, StepTextGateway, Tran
 
         $data = $response->getJson() ?? [];
 
-        return new TranscriptionResponse(
+        return (new TranscriptionResponse(
             $data['text'] ?? '',
             collection(array_map(
                 fn(array $segment): TranscriptionSegment => new TranscriptionSegment(
@@ -173,12 +174,13 @@ class OpenAiCompatibleGateway implements EmbeddingGateway, StepTextGateway, Tran
                 ),
                 $data['segments'] ?? [],
             )),
-            new Usage(
-                (int)(Hash::get($data, 'usage.input_tokens') ?? Hash::get($data, 'usage.prompt_tokens', 0)),
-                (int)(Hash::get($data, 'usage.output_tokens') ?? Hash::get($data, 'usage.completion_tokens', 0)),
+            new TranscriptionUsage(
+                inputTokens: (int)(Hash::get($data, 'usage.input_tokens') ?? Hash::get($data, 'usage.prompt_tokens', 0)),
+                outputTokens: (int)(Hash::get($data, 'usage.output_tokens') ?? Hash::get($data, 'usage.completion_tokens', 0)),
+                audioSeconds: Hash::get($data, 'usage.seconds') ?? Hash::get($data, 'duration'),
             ),
             new Meta($provider->name(), $model),
-        );
+        ))->withRawResponse($response);
     }
 
     /**
@@ -189,6 +191,8 @@ class OpenAiCompatibleGateway implements EmbeddingGateway, StepTextGateway, Tran
      */
     protected function streamOptions(Provider $provider): ?array
     {
-        return $provider->additionalConfiguration()['stream_options'] ?? null;
+        $configured = $provider->additionalConfiguration()['stream_options'] ?? [];
+
+        return array_merge(['include_usage' => true], $configured);
     }
 }

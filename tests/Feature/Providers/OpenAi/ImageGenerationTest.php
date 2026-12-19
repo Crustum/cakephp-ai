@@ -4,6 +4,7 @@ declare(strict_types=1);
 use Cake\Core\Configure;
 use Crustum\Ai\Exception\ProviderOverloadedException;
 use Crustum\Ai\Exception\RateLimitedException;
+use Crustum\Ai\Http\Response;
 use Crustum\Ai\Image;
 use Crustum\Ai\Test\Support\Http\AiHttpRequest;
 use Crustum\Ai\Test\Support\Http\AiHttpResponseDefinition;
@@ -20,6 +21,15 @@ function fakeOpenAiImageResponse(): AiHttpResponseDefinition
         ]],
     ]);
 }
+
+test('the raw HTTP response is exposed on the image response', function (): void {
+    aiHttpFake(['*' => fakeOpenAiImageResponse()]);
+
+    $response = Image::of('A red apple')->generate(provider: 'openai', model: 'gpt-image-1');
+
+    expect($response->raw)->toBeInstanceOf(Response::class)
+        ->and($response->raw->getJson()['data'][0]['b64_json'])->toBe(base64_encode('fake-image'));
+});
 
 test('image request does not include quality when not specified', function (): void {
     aiHttpFake([
@@ -63,6 +73,23 @@ test('image request includes moderation low for gpt-image models', function (): 
 
         return $body['model'] === 'gpt-image-1'
             && $body['moderation'] === 'low';
+    });
+});
+
+test('image request moderation can be set through provider options for gpt-image models', function (): void {
+    aiHttpFake([
+        '*' => fakeOpenAiImageResponse(),
+    ]);
+
+    Image::of('A red apple')
+        ->withProviderOptions(['moderation' => 'auto'])
+        ->generate(provider: 'openai', model: 'gpt-image-1');
+
+    aiAssertHttpSent(function (AiHttpRequest $request): bool {
+        $body = json_decode($request->body(), true);
+
+        return $body['model'] === 'gpt-image-1'
+            && $body['moderation'] === 'auto';
     });
 });
 
@@ -128,11 +155,11 @@ test('image response includes usage tokens when returned by gpt-image', function
 
     $response = Image::of('A red apple')->generate(provider: 'openai', model: 'gpt-image-1');
 
-    expect($response->usage->promptTokens)->toBe(41)
-        ->and($response->usage->completionTokens)->toBe(1024);
+    expect($response->usage->inputTokens)->toBe(41)
+        ->and($response->usage->outputTokens)->toBe(1024);
 });
 
-test('image response subtracts cached tokens from prompt tokens', function (): void {
+test('image response reports cached tokens within the input tokens', function (): void {
     aiHttpFake([
         '*' => aiHttpResponse([
             'data' => [[
@@ -151,9 +178,9 @@ test('image response subtracts cached tokens from prompt tokens', function (): v
 
     $response = Image::of('A red apple')->generate(provider: 'openai', model: 'gpt-image-1');
 
-    expect($response->usage->promptTokens)->toBe(70)
+    expect($response->usage->inputTokens)->toBe(100)
         ->and($response->usage->cacheReadInputTokens)->toBe(30)
-        ->and($response->usage->completionTokens)->toBe(1024);
+        ->and($response->usage->outputTokens)->toBe(1024);
 });
 
 test('image response defaults to zero usage when not returned by dalle', function (): void {
@@ -163,8 +190,8 @@ test('image response defaults to zero usage when not returned by dalle', functio
 
     $response = Image::of('A red apple')->generate(provider: 'openai', model: 'dall-e-3');
 
-    expect($response->usage->promptTokens)->toBe(0)
-        ->and($response->usage->completionTokens)->toBe(0);
+    expect($response->usage->inputTokens)->toBe(0)
+        ->and($response->usage->outputTokens)->toBe(0);
 });
 
 test('image generation request adds response_format b64_json for dall-e models', function (): void {
@@ -233,3 +260,56 @@ test('image http error response throws request exception', function (): void {
 
     Image::of('A red apple')->generate(provider: 'openai', model: 'gpt-image-1');
 })->throws(RequestException::class);
+
+test('image response reports the image token details returned by gpt-image', function (): void {
+    aiHttpFake([
+        '*' => aiHttpResponse([
+            'data' => [[
+                'b64_json' => base64_encode('fake-image'),
+            ]],
+            'usage' => [
+                'input_tokens' => 187,
+                'output_tokens' => 1481,
+                'input_tokens_details' => [
+                    'text_tokens' => 41,
+                    'image_tokens' => 146,
+                ],
+                'output_tokens_details' => [
+                    'text_tokens' => 209,
+                    'image_tokens' => 1272,
+                ],
+            ],
+        ]),
+    ]);
+
+    $response = Image::of('A red apple')->generate(provider: 'openai', model: 'gpt-image-1');
+
+    expect($response->usage->imageInputTokens)->toBe(146)
+        ->and($response->usage->imageOutputTokens)->toBe(1272);
+});
+
+test('image response leaves the image token details null when dalle omits them', function (): void {
+    aiHttpFake([
+        '*' => fakeOpenAiImageResponse(),
+    ]);
+
+    $response = Image::of('A red apple')->generate(provider: 'openai', model: 'dall-e-3');
+
+    expect($response->usage->imageInputTokens)->toBeNull()
+        ->and($response->usage->imageOutputTokens)->toBeNull();
+});
+
+test('chatgpt-image models are generated as gpt-image models', function (): void {
+    aiHttpFake([
+        '*' => fakeOpenAiImageResponse(),
+    ]);
+
+    Image::of('A red apple')->generate(provider: 'openai', model: 'chatgpt-image-latest');
+
+    aiAssertHttpSent(function (AiHttpRequest $request): bool {
+        $body = json_decode($request->rawBody, true);
+
+        return ($body['moderation'] ?? null) === 'low'
+            && !array_key_exists('response_format', $body);
+    });
+});

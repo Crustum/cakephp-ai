@@ -10,8 +10,8 @@ use Crustum\Ai\Gateway\StepResponse;
 use Crustum\Ai\Gateway\Trait\DecodesStructuredOutputTrait;
 use Crustum\Ai\Responses\Data\FinishReason;
 use Crustum\Ai\Responses\Data\Meta;
+use Crustum\Ai\Responses\Data\TextUsage;
 use Crustum\Ai\Responses\Data\ToolCall;
-use Crustum\Ai\Responses\Data\Usage;
 use Crustum\Ai\Utility\Value;
 
 /**
@@ -57,16 +57,9 @@ trait ParsesTextResponsesTrait
         $text = $message['content'] ?? '';
         $rawToolCalls = $message['tool_calls'] ?? [];
 
-        $mappedToolCalls = array_map(function (array $toolCall): ToolCall {
-            $id = $toolCall['id'] ?? Text::uuid();
+        $thinking = (string)($message['thinking'] ?? '');
 
-            return new ToolCall(
-                id: $id,
-                name: $toolCall['function']['name'] ?? '',
-                arguments: $this->parseToolArguments($toolCall['function']['arguments'] ?? []),
-                resultId: $toolCall['id'] ?? null,
-            );
-        }, $rawToolCalls);
+        $mappedToolCalls = array_map($this->mapToolCall(...), $rawToolCalls);
 
         return new StepResponse(
             text: $text,
@@ -75,7 +68,20 @@ trait ParsesTextResponsesTrait
             usage: $this->extractUsage($data),
             meta: new Meta($provider->name(), $model),
             structured: $structured ? $this->decodeStructuredOutput($text) : null,
+            replayBlocks: $this->thinkingReplayBlocks($thinking),
+            reasoning: $thinking,
         );
+    }
+
+    /**
+     * The step's thinking, replayed with its tool calls: thinking models expect it back within the turn.
+     *
+     * @param string $thinking Thinking text
+     * @return array<int, array{type: string, thinking: string}>
+     */
+    protected function thinkingReplayBlocks(string $thinking): array
+    {
+        return $thinking === '' ? [] : [['type' => 'reasoning', 'thinking' => $thinking]];
     }
 
     /**
@@ -94,16 +100,35 @@ trait ParsesTextResponsesTrait
     }
 
     /**
+     * Map an Ollama tool call to a tool call.
+     *
+     * @param array<string, mixed> $toolCall Raw tool call
+     * @return \Crustum\Ai\Responses\Data\ToolCall
+     */
+    protected function mapToolCall(array $toolCall): ToolCall
+    {
+        $id = $toolCall['id'] ?? Text::uuid();
+
+        return new ToolCall(
+            id: $id,
+            name: $toolCall['function']['name'] ?? '',
+            arguments: $this->parseToolArguments($toolCall['function']['arguments'] ?? []),
+            resultId: $toolCall['id'] ?? null,
+        );
+    }
+
+    /**
      * Extract usage data from the Ollama response.
      *
      * @param array<string, mixed> $data Response data
-     * @return \Crustum\Ai\Responses\Data\Usage
+     * @return \Crustum\Ai\Responses\Data\TextUsage
      */
-    protected function extractUsage(array $data): Usage
+    protected function extractUsage(array $data): TextUsage
     {
-        return new Usage(
-            $data['prompt_eval_count'] ?? 0,
-            $data['eval_count'] ?? 0,
+        return new TextUsage(
+            inputTokens: $data['prompt_eval_count'] ?? 0,
+            outputTokens: $data['eval_count'] ?? 0,
+            cacheReadInputTokens: $data['prompt_eval_cached_count'] ?? null,
         );
     }
 

@@ -6,8 +6,9 @@ namespace Crustum\Ai\Responses;
 use Cake\Collection\CollectionInterface;
 use Countable;
 use Crustum\Ai\Responses\Data\GeneratedImage;
+use Crustum\Ai\Responses\Data\ImageUsage;
 use Crustum\Ai\Responses\Data\Meta;
-use Crustum\Ai\Responses\Data\Usage;
+use Crustum\Ai\Responses\Trait\HasRawResponseTrait;
 use RuntimeException;
 use Stringable;
 
@@ -18,18 +19,20 @@ use Stringable;
  */
 class ImageResponse implements Countable, Stringable
 {
+    use HasRawResponseTrait;
+
     public ImageList $images;
 
     /**
      * Constructor
      *
      * @param \Crustum\Ai\Responses\ImageList|\Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\GeneratedImage>|array<int, \Crustum\Ai\Responses\Data\GeneratedImage> $images The generated images
-     * @param \Crustum\Ai\Responses\Data\Usage $usage Token usage information
+     * @param \Crustum\Ai\Responses\Data\ImageUsage $usage Token usage information
      * @param \Crustum\Ai\Responses\Data\Meta $meta Metadata about the response
      */
     public function __construct(
         ImageList|array|CollectionInterface $images,
-        public Usage $usage,
+        public ImageUsage $usage,
         public Meta $meta,
     ) {
         $this->images = match (true) {
@@ -116,8 +119,8 @@ class ImageResponse implements Countable, Stringable
 
         return sprintf(
             '<img src="data:%s;base64,%s" alt="%s" />',
-            $image->mime(),
-            $image->image,
+            h($image->mime()),
+            h($image->image),
             h($alt),
         );
     }

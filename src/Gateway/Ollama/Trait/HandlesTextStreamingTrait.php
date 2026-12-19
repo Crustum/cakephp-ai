@@ -8,9 +8,11 @@ use Crustum\Ai\Contracts\Providers\Provider;
 use Crustum\Ai\Gateway\StepResponse;
 use Crustum\Ai\Responses\Data\FinishReason;
 use Crustum\Ai\Responses\Data\Meta;
-use Crustum\Ai\Responses\Data\ToolCall;
-use Crustum\Ai\Responses\Data\Usage;
+use Crustum\Ai\Responses\Data\TextUsage;
 use Crustum\Ai\Streaming\Event\Error;
+use Crustum\Ai\Streaming\Event\ReasoningDelta;
+use Crustum\Ai\Streaming\Event\ReasoningEnd;
+use Crustum\Ai\Streaming\Event\ReasoningStart;
 use Crustum\Ai\Streaming\Event\StreamStart;
 use Crustum\Ai\Streaming\Event\TextDelta;
 use Crustum\Ai\Streaming\Event\TextEnd;
@@ -40,11 +42,12 @@ trait HandlesTextStreamingTrait
         object $streamBody,
     ): Generator {
         $messageId = $this->generateEventId();
+        $reasoningId = null;
         $streamStartEmitted = false;
         $textStartEmitted = false;
         $currentText = '';
+        $currentThinking = '';
         $toolCalls = [];
-        $pendingToolCalls = [];
         $usage = null;
         $lastData = [];
 
@@ -75,7 +78,39 @@ trait HandlesTextStreamingTrait
                 ))->withInvocationId($invocationId);
             }
 
+            $thinking = $data['message']['thinking'] ?? '';
             $content = $data['message']['content'] ?? '';
+
+            if ($thinking !== '') {
+                $currentThinking .= $thinking;
+
+                if ($reasoningId === null) {
+                    $reasoningId = $this->generateEventId();
+
+                    yield (new ReasoningStart(
+                        $this->generateEventId(),
+                        $reasoningId,
+                        time(),
+                    ))->withInvocationId($invocationId);
+                }
+
+                yield (new ReasoningDelta(
+                    $this->generateEventId(),
+                    $reasoningId,
+                    $thinking,
+                    time(),
+                ))->withInvocationId($invocationId);
+            }
+
+            if ($reasoningId !== null && ($content !== '' || !empty($data['message']['tool_calls']))) {
+                yield (new ReasoningEnd(
+                    $this->generateEventId(),
+                    $reasoningId,
+                    time(),
+                ))->withInvocationId($invocationId);
+
+                $reasoningId = null;
+            }
 
             if ($content !== '') {
                 if (!$textStartEmitted) {
@@ -98,47 +133,14 @@ trait HandlesTextStreamingTrait
                 ))->withInvocationId($invocationId);
             }
 
-            if (!empty($data['message']['tool_calls'])) {
-                foreach ($data['message']['tool_calls'] as $index => $toolCall) {
-                    if (!isset($pendingToolCalls[$index])) {
-                        $pendingToolCalls[$index] = [
-                            'id' => null,
-                            'name' => '',
-                            'arguments' => [],
-                            'argumentsBuffer' => '',
-                        ];
-                    }
-
-                    if (isset($toolCall['id'])) {
-                        $pendingToolCalls[$index]['id'] = $toolCall['id'];
-                    }
-
-                    $name = $toolCall['function']['name'] ?? '';
-
-                    if ($name !== '') {
-                        $pendingToolCalls[$index]['name'] = $name;
-                    }
-
-                    if (array_key_exists('arguments', $toolCall['function'] ?? [])) {
-                        $arguments = $toolCall['function']['arguments'];
-
-                        if (is_array($arguments)) {
-                            $pendingToolCalls[$index]['arguments'] = array_replace(
-                                $pendingToolCalls[$index]['arguments'],
-                                $arguments,
-                            );
-                        } elseif (is_string($arguments)) {
-                            $pendingToolCalls[$index]['argumentsBuffer'] .= $arguments;
-                        }
-                    }
+            foreach ($data['message']['tool_calls'] ?? [] as $toolCall) {
+                if (is_array($toolCall['function'] ?? null)) {
+                    $toolCalls[] = $this->mapToolCall($toolCall);
                 }
             }
 
             if (isset($data['prompt_eval_count']) || isset($data['eval_count'])) {
-                $usage = new Usage(
-                    $data['prompt_eval_count'] ?? 0,
-                    $data['eval_count'] ?? 0,
-                );
+                $usage = $this->extractUsage($data);
             }
 
             if ($data['done'] ?? false) {
@@ -146,6 +148,18 @@ trait HandlesTextStreamingTrait
 
                 break;
             }
+        }
+
+        if ($lastData === []) {
+            return null;
+        }
+
+        if ($reasoningId !== null) {
+            yield (new ReasoningEnd(
+                $this->generateEventId(),
+                $reasoningId,
+                time(),
+            ))->withInvocationId($invocationId);
         }
 
         if ($textStartEmitted) {
@@ -156,38 +170,21 @@ trait HandlesTextStreamingTrait
             ))->withInvocationId($invocationId);
         }
 
-        if (Value::filled($pendingToolCalls)) {
-            $toolCalls = array_map(function (array $toolCall): ToolCall {
-                $arguments = $toolCall['arguments'];
-
-                if ($toolCall['argumentsBuffer'] !== '') {
-                    $decoded = json_decode((string)$toolCall['argumentsBuffer'], true);
-
-                    if (is_array($decoded)) {
-                        $arguments = array_replace($arguments, $decoded);
-                    }
-                }
-
-                $id = $toolCall['id'] ?? Text::uuid();
-
-                return new ToolCall($id, $toolCall['name'], $arguments, $id);
-            }, array_values($pendingToolCalls));
-
-            foreach ($toolCalls as $toolCall) {
-                yield (new ToolCallEvent(
-                    $this->generateEventId(),
-                    $toolCall,
-                    time(),
-                ))->withInvocationId($invocationId);
-            }
+        foreach ($toolCalls as $toolCall) {
+            yield (new ToolCallEvent(
+                $this->generateEventId(),
+                $toolCall,
+                time(),
+            ))->withInvocationId($invocationId);
         }
 
         return new StepResponse(
             text: $currentText,
             toolCalls: $toolCalls,
             finishReason: Value::filled($toolCalls) ? FinishReason::ToolCalls : $this->extractFinishReason($lastData),
-            usage: $usage ?? new Usage(0, 0),
+            usage: $usage ?? new TextUsage(0, 0),
             meta: new Meta($provider->name(), $lastData['model'] ?? $model),
+            replayBlocks: $this->thinkingReplayBlocks($currentThinking),
         );
     }
 

@@ -6,10 +6,14 @@ namespace Crustum\Ai\Gateway\Mistral\Trait;
 use Cake\Utility\Text;
 use Crustum\Ai\Contracts\Providers\Provider;
 use Crustum\Ai\Gateway\StepResponse;
+use Crustum\Ai\Gateway\Trait\StreamsToolInputTrait;
 use Crustum\Ai\Responses\Data\Meta;
+use Crustum\Ai\Responses\Data\TextUsage;
 use Crustum\Ai\Responses\Data\ToolCall;
-use Crustum\Ai\Responses\Data\Usage;
 use Crustum\Ai\Streaming\Event\Error;
+use Crustum\Ai\Streaming\Event\ReasoningDelta;
+use Crustum\Ai\Streaming\Event\ReasoningEnd;
+use Crustum\Ai\Streaming\Event\ReasoningStart;
 use Crustum\Ai\Streaming\Event\StreamStart;
 use Crustum\Ai\Streaming\Event\TextDelta;
 use Crustum\Ai\Streaming\Event\TextEnd;
@@ -23,6 +27,8 @@ use Generator;
  */
 trait HandlesTextStreamingTrait
 {
+    use StreamsToolInputTrait;
+
     /**
      * Process a Mistral streaming response for a single turn.
      *
@@ -39,6 +45,7 @@ trait HandlesTextStreamingTrait
         object $streamBody,
     ): Generator {
         $messageId = $this->generateEventId();
+        $reasoningId = null;
         $streamStartEmitted = false;
         $textStartEmitted = false;
         $currentText = '';
@@ -85,7 +92,37 @@ trait HandlesTextStreamingTrait
                 ))->withInvocationId($invocationId);
             }
 
+            $thinking = $this->extractStreamedThinking($delta['content'] ?? '');
             $content = $this->extractContentText($delta['content'] ?? '');
+
+            if ($thinking !== '') {
+                if ($reasoningId === null) {
+                    $reasoningId = $this->generateEventId();
+
+                    yield (new ReasoningStart(
+                        $this->generateEventId(),
+                        $reasoningId,
+                        time(),
+                    ))->withInvocationId($invocationId);
+                }
+
+                yield (new ReasoningDelta(
+                    $this->generateEventId(),
+                    $reasoningId,
+                    $thinking,
+                    time(),
+                ))->withInvocationId($invocationId);
+            }
+
+            if ($reasoningId !== null && ($content !== '' || isset($delta['tool_calls']))) {
+                yield (new ReasoningEnd(
+                    $this->generateEventId(),
+                    $reasoningId,
+                    time(),
+                ))->withInvocationId($invocationId);
+
+                $reasoningId = null;
+            }
 
             if ($content !== '') {
                 if (!$textStartEmitted) {
@@ -118,10 +155,14 @@ trait HandlesTextStreamingTrait
                             'name' => $tcDelta['function']['name'] ?? '',
                             'arguments' => '',
                         ];
+
+                        yield from $this->toolInputStart($invocationId, $pendingToolCalls[$idx]['id'], $pendingToolCalls[$idx]['name']);
                     }
 
                     if (isset($tcDelta['function']['arguments'])) {
                         $pendingToolCalls[$idx]['arguments'] .= $tcDelta['function']['arguments'];
+
+                        yield from $this->toolInputDelta($invocationId, $pendingToolCalls[$idx]['id'], $pendingToolCalls[$idx]['name'], $tcDelta['function']['arguments']);
                     }
                 }
             }
@@ -133,6 +174,18 @@ trait HandlesTextStreamingTrait
             if (isset($data['usage'])) {
                 $usage = $this->extractUsage($data);
             }
+        }
+
+        if ($finishReason === null) {
+            return null;
+        }
+
+        if ($reasoningId !== null) {
+            yield (new ReasoningEnd(
+                $this->generateEventId(),
+                $reasoningId,
+                time(),
+            ))->withInvocationId($invocationId);
         }
 
         if ($textStartEmitted) {
@@ -158,8 +211,8 @@ trait HandlesTextStreamingTrait
         return new StepResponse(
             text: $currentText,
             toolCalls: $toolCalls,
-            finishReason: $this->extractFinishReason(['finish_reason' => $finishReason ?? '']),
-            usage: $usage ?? new Usage(0, 0),
+            finishReason: $this->extractFinishReason(['finish_reason' => $finishReason]),
+            usage: $usage ?? new TextUsage(0, 0),
             meta: new Meta($provider->name(), $responseModel),
         );
     }
@@ -181,6 +234,25 @@ trait HandlesTextStreamingTrait
             ),
             array_values($toolCalls),
         );
+    }
+
+    /**
+     * Extract the thinking text from a streamed content delta.
+     *
+     * @param mixed $content Content delta
+     */
+    protected function extractStreamedThinking(mixed $content): string
+    {
+        if (!is_array($content)) {
+            return '';
+        }
+
+        /** @var \Cake\Collection\CollectionInterface<int, string> $thinking */
+        $thinking = collection($content)
+            ->filter(fn(mixed $chunk): bool => is_array($chunk) && ($chunk['type'] ?? '') === 'thinking')
+            ->map(fn(array $chunk): string => $this->extractContentText($chunk['thinking'] ?? []));
+
+        return implode('', $thinking->toList());
     }
 
     /**

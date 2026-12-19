@@ -9,9 +9,11 @@ use Crustum\Ai\Gateway\StepResponse;
 use Crustum\Ai\Gateway\Trait\DecodesStructuredOutputTrait;
 use Crustum\Ai\Responses\Data\FinishReason;
 use Crustum\Ai\Responses\Data\Meta;
+use Crustum\Ai\Responses\Data\ProviderToolCall;
+use Crustum\Ai\Responses\Data\TextUsage;
 use Crustum\Ai\Responses\Data\ToolCall;
 use Crustum\Ai\Responses\Data\UrlCitation;
-use Crustum\Ai\Responses\Data\Usage;
+use Crustum\Ai\Trait\JoinsReasoningTrait;
 use Crustum\Ai\Utility\Value;
 
 /**
@@ -20,6 +22,7 @@ use Crustum\Ai\Utility\Value;
 trait ParsesTextResponsesTrait
 {
     use DecodesStructuredOutputTrait;
+    use JoinsReasoningTrait;
 
     /**
      * Validate the Anthropic response data.
@@ -59,6 +62,7 @@ trait ParsesTextResponsesTrait
             $this->extractUsage($data),
             $this->extractFinishReason($data),
             $structured,
+            $data['container']['id'] ?? null,
         );
     }
 
@@ -68,18 +72,20 @@ trait ParsesTextResponsesTrait
      * @param array<int, array<string, mixed>> $content Content blocks
      * @param \Crustum\Ai\Contracts\Providers\Provider $provider Provider instance
      * @param string $model Model name
-     * @param \Crustum\Ai\Responses\Data\Usage $usage Usage data
+     * @param \Crustum\Ai\Responses\Data\TextUsage $usage Usage data
      * @param \Crustum\Ai\Responses\Data\FinishReason $finishReason Finish reason
      * @param bool $structured Whether structured output is active
+     * @param string|null $container Code execution container id the next step continues in
      * @return \Crustum\Ai\Gateway\StepResponse
      */
     protected function buildStepResponse(
         array $content,
         Provider $provider,
         string $model,
-        Usage $usage,
+        TextUsage $usage,
         FinishReason $finishReason,
         bool $structured,
+        ?string $container = null,
     ): StepResponse {
         $text = $this->extractText($content);
         $toolCalls = $this->extractToolCalls($content);
@@ -102,6 +108,11 @@ trait ParsesTextResponsesTrait
             $finishReason = FinishReason::Stop;
         }
 
+        // Claude can end a message holding tool_use blocks with end_turn, so the tool calls still need to run.
+        if ($finishReason === FinishReason::Stop && $realToolCalls !== []) {
+            $finishReason = FinishReason::ToolCalls;
+        }
+
         return new StepResponse(
             text: $hasStructuredToolCall && !empty($structuredData) ? (json_encode($structuredData) ?: '') : $text,
             toolCalls: $realToolCalls,
@@ -109,7 +120,10 @@ trait ParsesTextResponsesTrait
             usage: $usage,
             meta: new Meta($provider->name(), $model, $citations),
             structured: $structuredData,
-            providerContentBlocks: $content,
+            continuationToken: $container,
+            replayBlocks: $content,
+            reasoning: $this->extractReasoning($content),
+            providerToolCalls: $this->extractProviderToolCalls($content),
         );
     }
 
@@ -121,9 +135,85 @@ trait ParsesTextResponsesTrait
      */
     protected function extractText(array $content): string
     {
-        $textBlocks = array_filter($content, fn(array $block): bool => ($block['type'] ?? '') === 'text');
+        $text = '';
+        $afterTool = false;
 
-        return implode('', array_column($textBlocks, 'text'));
+        foreach ($content as $block) {
+            $type = $block['type'] ?? '';
+
+            if ($type === 'text') {
+                $blockText = (string)($block['text'] ?? '');
+                $text .= ($afterTool && $text !== '' ? $this->textSeparator($text, $blockText) : '') . $blockText;
+                $afterTool = false;
+            } elseif ($this->isToolBlock($type)) {
+                $afterTool = true;
+            }
+        }
+
+        return $text;
+    }
+
+    /**
+     * Get the separator between text written before a tool block and text written after it.
+     *
+     * @param string $before Text written before the tool block
+     * @param string $after Text written after the tool block
+     * @return string
+     */
+    protected function textSeparator(string $before, string $after): string
+    {
+        return str_ends_with($before, "\n") || str_starts_with($after, "\n") ? '' : "\n\n";
+    }
+
+    /**
+     * Determine if the given block type is a server tool call or its result.
+     *
+     * @param string $type Block type
+     * @return bool
+     */
+    protected function isToolBlock(string $type): bool
+    {
+        return $type === 'server_tool_use' || $this->isProviderToolResultBlock($type);
+    }
+
+    /**
+     * Determine if the given block type is a provider tool result.
+     *
+     * @param string $blockType Block type
+     * @return bool
+     */
+    protected function isProviderToolResultBlock(string $blockType): bool
+    {
+        return str_ends_with($blockType, '_tool_result');
+    }
+
+    /**
+     * Extract the reasoning text from Anthropic content blocks.
+     *
+     * @param array<int, array<string, mixed>> $content Content blocks
+     */
+    protected function extractReasoning(array $content): string
+    {
+        /** @var \Cake\Collection\CollectionInterface<int, string> $thinking */
+        $thinking = collection($content)
+            ->filter(fn(array $block): bool => ($block['type'] ?? '') === 'thinking')
+            ->map(fn(array $block): string => $block['thinking'] ?? '');
+
+        return static::joinReasoning($thinking->toList());
+    }
+
+    /**
+     * Extract the server tool use and result blocks, each keyed by the tool use it belongs to.
+     *
+     * @param array<int, array<string, mixed>> $content Content blocks
+     * @return array<int, \Crustum\Ai\Responses\Data\ProviderToolCall>
+     */
+    protected function extractProviderToolCalls(array $content): array
+    {
+        return array_values(array_map(
+            fn(array $block): ProviderToolCall => new ProviderToolCall($block['tool_use_id'] ?? $block['id'] ?? '', $block['type'], $block),
+            array_filter($content, fn(array $block): bool => ($block['type'] ?? '') === 'server_tool_use' || $this->isProviderToolResultBlock((string)($block['type'] ?? ''))),
+        ));
     }
 
     /**
@@ -157,15 +247,6 @@ trait ParsesTextResponsesTrait
         foreach ($content as $block) {
             $blockType = $block['type'] ?? '';
 
-            if ($blockType === 'web_search_tool_result') {
-                foreach ($block['search_results'] ?? [] as $result) {
-                    $citations[] = new UrlCitation(
-                        $result['url'] ?? '',
-                        $result['title'] ?? null,
-                    );
-                }
-            }
-
             if ($blockType === 'web_fetch_tool_result') {
                 $result = $block['content'] ?? [];
 
@@ -194,9 +275,7 @@ trait ParsesTextResponsesTrait
         foreach ($citations as $citation) {
             $key = $citation->url;
 
-            if (!isset($unique[$key])) {
-                $unique[$key] = $citation;
-            }
+            $unique[$key] ??= $citation;
         }
 
         return array_values($unique);
@@ -206,17 +285,20 @@ trait ParsesTextResponsesTrait
      * Extract usage data from the Anthropic response.
      *
      * @param array<string, mixed> $data Response data
-     * @return \Crustum\Ai\Responses\Data\Usage
+     * @return \Crustum\Ai\Responses\Data\TextUsage
      */
-    protected function extractUsage(array $data): Usage
+    protected function extractUsage(array $data): TextUsage
     {
         $usage = $data['usage'] ?? [];
+        $cacheReadTokens = $usage['cache_read_input_tokens'] ?? null;
+        $cacheWriteTokens = $usage['cache_creation_input_tokens'] ?? null;
 
-        return new Usage(
-            $usage['input_tokens'] ?? 0,
-            $usage['output_tokens'] ?? 0,
-            $usage['cache_creation_input_tokens'] ?? 0,
-            $usage['cache_read_input_tokens'] ?? 0,
+        return new TextUsage(
+            inputTokens: ($usage['input_tokens'] ?? 0) + ($cacheReadTokens ?? 0) + ($cacheWriteTokens ?? 0),
+            outputTokens: $usage['output_tokens'] ?? 0,
+            cacheReadInputTokens: $cacheReadTokens,
+            cacheWriteInputTokens: $cacheWriteTokens,
+            reasoningTokens: $usage['output_tokens_details']['thinking_tokens'] ?? null,
         );
     }
 

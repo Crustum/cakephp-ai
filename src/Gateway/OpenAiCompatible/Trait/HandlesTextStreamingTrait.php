@@ -6,10 +6,16 @@ namespace Crustum\Ai\Gateway\OpenAiCompatible\Trait;
 use Cake\Utility\Text;
 use Crustum\Ai\Contracts\Providers\Provider;
 use Crustum\Ai\Gateway\StepResponse;
+use Crustum\Ai\Gateway\Trait\StreamsToolInputTrait;
+use Crustum\Ai\Responses\Data\FinishReason;
 use Crustum\Ai\Responses\Data\Meta;
+use Crustum\Ai\Responses\Data\TextUsage;
 use Crustum\Ai\Responses\Data\ToolCall;
-use Crustum\Ai\Responses\Data\Usage;
 use Crustum\Ai\Streaming\Event\Error;
+use Crustum\Ai\Streaming\Event\ProviderToolEvent;
+use Crustum\Ai\Streaming\Event\ReasoningDelta;
+use Crustum\Ai\Streaming\Event\ReasoningEnd;
+use Crustum\Ai\Streaming\Event\ReasoningStart;
 use Crustum\Ai\Streaming\Event\StreamStart;
 use Crustum\Ai\Streaming\Event\TextDelta;
 use Crustum\Ai\Streaming\Event\TextEnd;
@@ -23,6 +29,8 @@ use Generator;
  */
 trait HandlesTextStreamingTrait
 {
+    use StreamsToolInputTrait;
+
     /**
      * Process a Chat Completions streaming response for a single turn.
      *
@@ -39,9 +47,12 @@ trait HandlesTextStreamingTrait
         object $streamBody,
     ): Generator {
         $messageId = $this->generateEventId();
+        $reasoningId = null;
         $streamStartEmitted = false;
         $textStartEmitted = false;
         $currentText = '';
+        $currentReasoning = '';
+        $reasoningField = 'reasoning';
         $toolCalls = [];
         $pendingToolCalls = [];
         $usage = null;
@@ -85,6 +96,40 @@ trait HandlesTextStreamingTrait
                 ))->withInvocationId($invocationId);
             }
 
+            $reasoning = $delta['reasoning_content'] ?? $delta['reasoning'] ?? '';
+
+            if ($reasoning !== '') {
+                $reasoningField = isset($delta['reasoning_content']) ? 'reasoning_content' : 'reasoning';
+                $currentReasoning .= $reasoning;
+
+                if ($reasoningId === null) {
+                    $reasoningId = $this->generateEventId();
+
+                    yield (new ReasoningStart(
+                        $this->generateEventId(),
+                        $reasoningId,
+                        time(),
+                    ))->withInvocationId($invocationId);
+                }
+
+                yield (new ReasoningDelta(
+                    $this->generateEventId(),
+                    $reasoningId,
+                    $reasoning,
+                    time(),
+                ))->withInvocationId($invocationId);
+            }
+
+            if ($reasoningId !== null && ((isset($delta['content']) && $delta['content'] !== '') || isset($delta['tool_calls']) || isset($delta['executed_tools']))) {
+                yield (new ReasoningEnd(
+                    $this->generateEventId(),
+                    $reasoningId,
+                    time(),
+                ))->withInvocationId($invocationId);
+
+                $reasoningId = null;
+            }
+
             if (isset($delta['content']) && $delta['content'] !== '') {
                 if (!$textStartEmitted) {
                     $textStartEmitted = true;
@@ -106,9 +151,21 @@ trait HandlesTextStreamingTrait
                 ))->withInvocationId($invocationId);
             }
 
+            foreach ($delta['executed_tools'] ?? [] as $executedTool) {
+                yield (new ProviderToolEvent(
+                    $this->generateEventId(),
+                    (string)($executedTool['index'] ?? ''),
+                    (string)($executedTool['name'] ?? $executedTool['type'] ?? ''),
+                    $executedTool,
+                    isset($executedTool['output']) ? 'completed' : 'in_progress',
+                    time(),
+                    provider: $provider->name(),
+                ))->withInvocationId($invocationId);
+            }
+
             if (isset($delta['tool_calls'])) {
                 foreach ($delta['tool_calls'] as $tcDelta) {
-                    $idx = $tcDelta['index'];
+                    $idx = $tcDelta['index'] ?? $this->inferToolCallIndex($pendingToolCalls, $tcDelta);
 
                     if (!isset($pendingToolCalls[$idx])) {
                         $pendingToolCalls[$idx] = [
@@ -116,10 +173,14 @@ trait HandlesTextStreamingTrait
                             'name' => $tcDelta['function']['name'] ?? '',
                             'arguments' => '',
                         ];
+
+                        yield from $this->toolInputStart($invocationId, $pendingToolCalls[$idx]['id'], $pendingToolCalls[$idx]['name']);
                     }
 
                     if (isset($tcDelta['function']['arguments'])) {
                         $pendingToolCalls[$idx]['arguments'] .= $tcDelta['function']['arguments'];
+
+                        yield from $this->toolInputDelta($invocationId, $pendingToolCalls[$idx]['id'], $pendingToolCalls[$idx]['name'], $tcDelta['function']['arguments']);
                     }
                 }
             }
@@ -133,6 +194,18 @@ trait HandlesTextStreamingTrait
             }
         }
 
+        if ($finishReason === null) {
+            return null;
+        }
+
+        if ($reasoningId !== null) {
+            yield (new ReasoningEnd(
+                $this->generateEventId(),
+                $reasoningId,
+                time(),
+            ))->withInvocationId($invocationId);
+        }
+
         if ($textStartEmitted) {
             yield (new TextEnd(
                 $this->generateEventId(),
@@ -141,7 +214,8 @@ trait HandlesTextStreamingTrait
             ))->withInvocationId($invocationId);
         }
 
-        if (Value::filled($pendingToolCalls) && $finishReason === 'tool_calls') {
+        // Some servers finish a tool turn with "stop" rather than "tool_calls".
+        if (Value::filled($pendingToolCalls) && in_array($finishReason, ['tool_calls', 'stop'], true)) {
             $toolCalls = $this->mapStreamToolCalls($pendingToolCalls);
 
             foreach ($toolCalls as $toolCall) {
@@ -156,10 +230,31 @@ trait HandlesTextStreamingTrait
         return new StepResponse(
             text: $currentText,
             toolCalls: $toolCalls,
-            finishReason: $this->extractFinishReason(['finish_reason' => $finishReason ?? '']),
-            usage: $usage ?? new Usage(0, 0),
+            finishReason: $toolCalls !== []
+                ? FinishReason::ToolCalls
+                : $this->extractFinishReason(['finish_reason' => $finishReason]),
+            usage: $usage ?? new TextUsage(0, 0),
             meta: new Meta($provider->name(), $responseModel),
+            replayBlocks: $currentReasoning === '' ? [] : [['type' => 'reasoning', $reasoningField => $currentReasoning]],
         );
+    }
+
+    /**
+     * Infer a tool call delta's index for servers that omit it: a new id, or a second name, starts a new call.
+     *
+     * @param array<int, array<string, mixed>> $pendingToolCalls Pending tool calls
+     * @param array<string, mixed> $tcDelta Tool call delta
+     * @return int
+     */
+    protected function inferToolCallIndex(array $pendingToolCalls, array $tcDelta): int
+    {
+        $last = end($pendingToolCalls);
+
+        $startsNewCall = $last === false
+            || (isset($tcDelta['id']) && $tcDelta['id'] !== $last['id'])
+            || (!isset($tcDelta['id']) && isset($tcDelta['function']['name']) && $last['name'] !== '');
+
+        return $startsNewCall ? count($pendingToolCalls) : (int)array_key_last($pendingToolCalls);
     }
 
     /**

@@ -10,7 +10,6 @@ Use it to build agents with tools and structured output, generate images, synthe
 * cakephp/queue
 * crustum/cakephp-queue
 * crustum/broadcasting
-* crustum/mcp
 
 See [Versions.md](docs/Versions.md) for the supported CakePHP versions.
 

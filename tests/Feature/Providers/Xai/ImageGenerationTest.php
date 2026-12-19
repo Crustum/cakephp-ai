@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use Cake\Core\Configure;
+use Crustum\Ai\Exception\InvalidApiKeyException;
 use Crustum\Ai\Exception\ProviderOverloadedException;
 use Crustum\Ai\Exception\RateLimitedException;
 use Crustum\Ai\Image;
@@ -84,6 +85,27 @@ test('image response is correctly parsed', function (): void {
         ->and($response->meta->provider)->toBe('xai');
 });
 
+test('all generated images are returned when n is greater than one', function (): void {
+    aiHttpFake([
+        '*' => aiHttpResponse([
+            'data' => [
+                ['b64_json' => base64_encode('image-1')],
+                ['b64_json' => base64_encode('image-2')],
+            ],
+        ]),
+    ]);
+
+    $response = Image::of('A red apple')
+        ->withProviderOptions(['n' => 2])
+        ->generate(provider: 'xai', model: 'grok-imagine-image');
+
+    expect($response->images)->toHaveCount(2)
+        ->and($response->images->first()->image)->toBe(base64_encode('image-1'))
+        ->and($response->images->last()->image)->toBe(base64_encode('image-2'));
+
+    aiAssertHttpSent(fn(AiHttpRequest $request): bool => json_decode($request->body(), true)['n'] === 2);
+});
+
 test('request sends bearer token authorization', function (): void {
     aiHttpFake([
         '*' => fakeXaiImageResponse(),
@@ -132,3 +154,14 @@ test('image http error response throws request exception', function (): void {
 
     Image::of('A red apple')->generate(provider: 'xai', model: 'grok-imagine-image');
 })->throws(RequestException::class);
+
+test('image rejected API key hints at the key', function (): void {
+    aiHttpFake([
+        'api.x.ai/*' => aiHttpResponse([
+            'code' => 'invalid-argument',
+            'error' => 'Incorrect API key provided. You can obtain an API key from https://console.x.ai.',
+        ], 400),
+    ]);
+
+    Image::of('A red apple')->generate(provider: 'xai', model: 'grok-imagine-image');
+})->throws(InvalidApiKeyException::class, 'Missing or invalid API key for AI provider [xai].');

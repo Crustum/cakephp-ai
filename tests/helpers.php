@@ -6,12 +6,21 @@ use Cake\Core\Configure;
 use Cake\Http\Client\Exception\ClientException;
 use Cake\I18n\DateTime;
 use Cake\Queue\TestSuite\TestQueueClient;
+use Crustum\Ai\Ai;
 use Crustum\Ai\AnonymousAgent;
 use Crustum\Ai\Contracts\Agent;
 use Crustum\Ai\Gateway\Fake\SchemaDataGenerator;
 use Crustum\Ai\Pipeline\Pipeline;
+use Crustum\Ai\Providers\OpenAiCompatibleProvider;
+use Crustum\Ai\Providers\TypeSafeProvider;
+use Crustum\Ai\Streaming\Event\StreamEvent;
+use Crustum\Ai\Streaming\Event\ToolCall;
+use Crustum\Ai\Streaming\Event\ToolInputDelta;
+use Crustum\Ai\Streaming\Event\ToolInputError;
+use Crustum\Ai\Streaming\Event\ToolInputStart;
 use Crustum\Ai\StructuredAnonymousAgent;
 use Crustum\Ai\Test\Support\Database\ConversationTable;
+use Crustum\Ai\Test\Support\Http\AiHttpResponseDefinition;
 use Crustum\JsonSchema\Types\Type;
 
 if (!class_exists('RequestException', false)) {
@@ -213,5 +222,85 @@ if (!function_exists('retry')) {
         }
 
         throw $lastException;
+    }
+}
+
+if (!function_exists('configureOpenAiCompatible')) {
+    /**
+     * Configure the OpenAI-compatible test provider (test helper).
+     */
+    function configureOpenAiCompatible(): void
+    {
+        Configure::write('Ai.providers.openai-compatible', [
+            'className' => OpenAiCompatibleProvider::class,
+            'driver' => 'openai-compatible',
+            'url' => 'http://localhost:1234/v1',
+            'key' => 'test-key',
+            'models' => ['text' => ['default' => 'local-model']],
+        ]);
+    }
+}
+
+if (!function_exists('fakeOpenAiCompatibleResponse')) {
+    /**
+     * Fake a simple OpenAI-compatible chat completion response (test helper).
+     *
+     * @param string $content Response content.
+     */
+    function fakeOpenAiCompatibleResponse(string $content): AiHttpResponseDefinition
+    {
+        return aiHttpResponse([
+            'id' => 'chatcmpl-123',
+            'object' => 'chat.completion',
+            'model' => 'local-model',
+            'choices' => [[
+                'index' => 0,
+                'message' => ['role' => 'assistant', 'content' => $content],
+                'finish_reason' => 'stop',
+            ]],
+            'usage' => ['prompt_tokens' => 1, 'completion_tokens' => 1],
+        ]);
+    }
+}
+
+if (!function_exists('registerTextOnlyClassifier')) {
+    /**
+     * Register a TypeSafe-based classifier that rejects attachments (test helper).
+     */
+    function registerTextOnlyClassifier(): void
+    {
+        Ai::getManager()->registerProviderInstance('text-only', new class ([
+            'name' => 'text-only',
+            'driver' => 'text-only',
+            'key' => 'test-key',
+        ]) extends TypeSafeProvider {
+            public function supportsClassificationAttachments(): bool
+            {
+                return false;
+            }
+        });
+    }
+}
+
+if (!function_exists('toolInputEvents')) {
+    /**
+     * Summarize tool input stream events for assertions (test helper).
+     *
+     * @param iterable<int, \Crustum\Ai\Streaming\Event\StreamEvent> $events Stream events
+     * @return array<int, array<int, mixed>>
+     */
+    function toolInputEvents(iterable $events): array
+    {
+        return collection($events)
+            ->map(fn(StreamEvent $event): ?array => match (true) {
+                $event instanceof ToolInputStart => ['start', $event->toolId, $event->toolName],
+                $event instanceof ToolInputDelta => ['delta', $event->toolId, $event->delta],
+                $event instanceof ToolInputError => ['error', $event->toolId, $event->input],
+                $event instanceof ToolCall => ['call', $event->toolCall->id, $event->toolCall->arguments],
+                default => null,
+            })
+            ->filter()
+            ->values()
+            ->toList();
     }
 }

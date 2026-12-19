@@ -90,6 +90,14 @@ trait MapsMessagesTrait
             $msg['tool_calls'] = $message->toolCalls->map(
                 fn(ToolCall $toolCall): array => $this->serializeToolCallToChat($toolCall),
             )->toList();
+
+            $reasoning = collection($message->replayBlocks)
+                ->filter(fn($block): bool => is_array($block) && ($block['type'] ?? '') === 'reasoning')
+                ->first();
+
+            if (Value::filled($reasoning['thinking'] ?? null)) {
+                $msg['thinking'] = $reasoning['thinking'];
+            }
         }
 
         $chatMessages[] = $msg;
@@ -112,7 +120,7 @@ trait MapsMessagesTrait
             $chatMessages[] = [
                 'role' => 'tool',
                 'tool_name' => $toolResult->name,
-                'content' => $this->serializeToolResultOutput($toolResult->result),
+                'content' => $toolResult->text(),
             ];
         }
     }
@@ -135,20 +143,5 @@ trait MapsMessagesTrait
                 'arguments' => $toolCall->arguments ?: (object)[],
             ],
         ];
-    }
-
-    /**
-     * Serialize a tool result output value to a string.
-     *
-     * @param mixed $output Tool result output
-     * @return string
-     */
-    protected function serializeToolResultOutput(mixed $output): string
-    {
-        if (is_string($output)) {
-            return $output;
-        }
-
-        return is_array($output) ? (string)json_encode($output) : (string)$output;
     }
 }

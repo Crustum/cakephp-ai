@@ -189,6 +189,24 @@ test('it keeps the properties of a nullable object root', function (): void {
         ->and($schema['properties']['query'])->toMatchArray(['type' => 'string']);
 });
 
+test('it drops the parameter schema when shared $ref expansion exceeds the node budget', function (): void {
+    $defs = ['a13' => ['type' => 'string']];
+
+    for ($i = 0; $i < 13; $i++) {
+        $defs["a{$i}"] = [
+            'type' => 'object',
+            'properties' => [
+                'left' => ['$ref' => '#/$defs/a' . ($i + 1)],
+                'right' => ['$ref' => '#/$defs/a' . ($i + 1)],
+            ],
+        ];
+    }
+
+    $tool = new McpTool(mcpTool(new FakeMcpClient(), inputSchema: ['$ref' => '#/$defs/a0', '$defs' => $defs]));
+
+    expect($tool->schema(new JsonSchemaTypeFactory()))->toBe([]);
+});
+
 test('it marks fields nullable when anyOf or oneOf lists null after the typed branch', function (): void {
     $tool = new McpTool(mcpTool(new FakeMcpClient(), inputSchema: [
         'type' => 'object',
@@ -241,7 +259,7 @@ test('it prefers structured content from successful mcp calls', function (): voi
         ['type' => 'text', 'text' => 'ignored'],
     ], false, [
         'id' => 1,
-        'name' => 'Taylor',
+        'name' => 'Larry',
     ]);
 
     $result = $tool->handle(new Request(['id' => 1]));
@@ -249,8 +267,22 @@ test('it prefers structured content from successful mcp calls', function (): voi
     expect($result)->toBeJson()
         ->and(json_decode($result, true))->toMatchArray([
             'id' => 1,
-            'name' => 'Taylor',
+            'name' => 'Larry',
         ]);
+});
+
+test('it does not escape slashes in structured content json', function (): void {
+    $client = new FakeMcpClient();
+    $tool = new McpTool(mcpTool($client, name: 'lookup'));
+
+    $client->results['lookup'] = new FakeMcpToolResult([
+        ['type' => 'text', 'text' => 'ignored'],
+    ], false, [
+        'url' => 'https://example.com/report',
+    ]);
+
+    expect($tool->handle(new Request(['id' => 1])))
+        ->toBe('{"url":"https://example.com/report"}');
 });
 
 test('it surfaces application level mcp errors as tool output', function (): void {

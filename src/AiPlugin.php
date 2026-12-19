@@ -5,30 +5,28 @@ namespace Crustum\Ai;
 
 use Cake\Console\CommandCollection;
 use Cake\Core\BasePlugin;
+use Cake\Core\Configure;
 use Cake\Core\ContainerApplicationInterface;
 use Cake\Core\ContainerInterface;
 use Cake\Core\PluginApplicationInterface;
 use Cake\Event\EventInterface;
+use Crustum\Ai\Agents\ConversationTitleAgent;
 use Crustum\Ai\Command\BakeAgentCommand;
 use Crustum\Ai\Command\BakeAgentMiddlewareCommand;
 use Crustum\Ai\Command\BakeToolCommand;
 use Crustum\Ai\Command\ChatCommand;
+use Crustum\Ai\Contracts\ConversationStore;
 use Crustum\Ai\Registry\ProviderRegistry;
-use Crustum\PluginManifest\Manifest\ManifestInterface;
-use Crustum\PluginManifest\Manifest\ManifestTrait;
+use Crustum\Ai\Storage\DatabaseConversationStore;
 use Override;
 
 /**
  * AI Plugin for CakePHP
  *
  * Provides AI capabilities through various providers (OpenAI, Anthropic, etc.).
- *
- * @uses \Crustum\PluginManifest\Manifest\ManifestTrait
  */
-class AiPlugin extends BasePlugin implements ManifestInterface
+class AiPlugin extends BasePlugin
 {
-    use ManifestTrait;
-
     /**
      * Plugin name
      */
@@ -64,8 +62,14 @@ class AiPlugin extends BasePlugin implements ManifestInterface
     {
         $container->addShared(ProviderRegistry::class);
 
+        $container->addShared(ConversationStore::class, DatabaseConversationStore::class);
+
         $container->addShared(AiManager::class)
             ->addArgument(ProviderRegistry::class);
+
+        // Transient: agents carry per-use runtime state, and apps may bind
+        // their own title agent over this default.
+        $container->add(ConversationTitleAgent::class);
     }
 
     /**
@@ -78,6 +82,14 @@ class AiPlugin extends BasePlugin implements ManifestInterface
     public function bootstrap(PluginApplicationInterface $app): void
     {
         parent::bootstrap($app);
+
+        if (!Configure::check('Ai')) {
+            if (file_exists(CONFIG . 'ai.php')) {
+                Configure::load('ai', 'default');
+            } elseif (file_exists($this->getConfigPath() . 'ai.php')) {
+                Configure::load('Crustum/Ai.ai', 'default', false);
+            }
+        }
 
         if (!$app instanceof ContainerApplicationInterface) {
             return;
@@ -115,32 +127,6 @@ class AiPlugin extends BasePlugin implements ManifestInterface
         $commands->add(BakeAgentMiddlewareCommand::defaultName(), BakeAgentMiddlewareCommand::class);
 
         return $commands;
-    }
-
-    /**
-     * Plugin install assets via crustum/plugin-manifest.
-     *
-     * @return array<int, array<string, mixed>>
-     */
-    public static function manifest(): array
-    {
-        $pluginPath = dirname(__DIR__);
-
-        return array_merge(
-            static::manifestMigrations(
-                $pluginPath . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'Migrations',
-            ),
-            static::manifestConfig(
-                $pluginPath . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'ai.php',
-                CONFIG . 'ai.php',
-                false,
-            ),
-            static::manifestBootstrapAppend(
-                "if (file_exists(CONFIG . 'ai.php')) {\n    Configure::load('ai', 'default');\n}",
-                '// Ai Plugin Configuration',
-            ),
-            static::manifestStarRepo('Crustum/Ai'),
-        );
     }
 
     /**

@@ -7,6 +7,7 @@ use Cake\Collection\Collection;
 use Cake\Event\EventManager;
 use Cake\Event\EventManagerInterface;
 use Crustum\Ai\Contracts\Gateway\AudioGateway;
+use Crustum\Ai\Contracts\Gateway\ClassificationGateway;
 use Crustum\Ai\Contracts\Gateway\EmbeddingGateway;
 use Crustum\Ai\Contracts\Gateway\FileGateway;
 use Crustum\Ai\Contracts\Gateway\ImageGateway;
@@ -14,27 +15,34 @@ use Crustum\Ai\Contracts\Gateway\StepTextGateway;
 use Crustum\Ai\Contracts\Gateway\StoreGateway;
 use Crustum\Ai\Contracts\Gateway\TranscriptionGateway;
 use Crustum\Ai\Contracts\Providers\AudioProvider;
+use Crustum\Ai\Contracts\Providers\ClassificationProvider;
 use Crustum\Ai\Contracts\Providers\EmbeddingProvider;
 use Crustum\Ai\Contracts\Providers\FileProvider;
 use Crustum\Ai\Contracts\Providers\ImageProvider;
 use Crustum\Ai\Contracts\Providers\StoreProvider;
+use Crustum\Ai\Contracts\Providers\SupportsCodeExecution;
 use Crustum\Ai\Contracts\Providers\SupportsFileSearch;
 use Crustum\Ai\Contracts\Providers\SupportsWebFetch;
 use Crustum\Ai\Contracts\Providers\SupportsWebSearch;
 use Crustum\Ai\Contracts\Providers\TextProvider;
 use Crustum\Ai\Contracts\Providers\TranscriptionProvider;
+use Crustum\Ai\Enums\Lab;
+use Crustum\Ai\Gateway\Gemini\GeminiClassificationGateway;
 use Crustum\Ai\Gateway\Gemini\GeminiFileGateway;
 use Crustum\Ai\Gateway\Gemini\GeminiGateway;
 use Crustum\Ai\Gateway\Gemini\GeminiStoreGateway;
+use Crustum\Ai\Providers\Tools\CodeExecution;
 use Crustum\Ai\Providers\Tools\FileSearch;
 use Crustum\Ai\Providers\Tools\WebFetch;
 use Crustum\Ai\Providers\Tools\WebSearch;
+use Crustum\Ai\Providers\Trait\ClassifiesTrait;
 use Crustum\Ai\Providers\Trait\GeneratesAudioTrait;
 use Crustum\Ai\Providers\Trait\GeneratesEmbeddingsTrait;
 use Crustum\Ai\Providers\Trait\GeneratesImagesTrait;
 use Crustum\Ai\Providers\Trait\GeneratesTextTrait;
 use Crustum\Ai\Providers\Trait\GeneratesTranscriptionsTrait;
 use Crustum\Ai\Providers\Trait\HasAudioGatewayTrait;
+use Crustum\Ai\Providers\Trait\HasClassificationGatewayTrait;
 use Crustum\Ai\Providers\Trait\HasEmbeddingGatewayTrait;
 use Crustum\Ai\Providers\Trait\HasFileGatewayTrait;
 use Crustum\Ai\Providers\Trait\HasImageGatewayTrait;
@@ -50,14 +58,16 @@ use Override;
 /**
  * Gemini multi-modal provider.
  */
-class GeminiProvider extends Provider implements AudioProvider, EmbeddingProvider, FileProvider, ImageProvider, StoreProvider, SupportsFileSearch, SupportsWebFetch, SupportsWebSearch, TextProvider, TranscriptionProvider
+class GeminiProvider extends Provider implements AudioProvider, ClassificationProvider, EmbeddingProvider, FileProvider, ImageProvider, StoreProvider, SupportsCodeExecution, SupportsFileSearch, SupportsWebFetch, SupportsWebSearch, TextProvider, TranscriptionProvider
 {
+    use ClassifiesTrait;
     use GeneratesAudioTrait;
     use GeneratesEmbeddingsTrait;
     use GeneratesImagesTrait;
     use GeneratesTextTrait;
     use GeneratesTranscriptionsTrait;
     use HasAudioGatewayTrait;
+    use HasClassificationGatewayTrait;
     use HasEmbeddingGatewayTrait;
     use HasFileGatewayTrait;
     use HasImageGatewayTrait;
@@ -114,6 +124,17 @@ class GeminiProvider extends Provider implements AudioProvider, EmbeddingProvide
     }
 
     /**
+     * Get the code execution tool options for the provider.
+     *
+     * @param \Crustum\Ai\Providers\Tools\CodeExecution $codeExecution Code execution tool
+     * @return array<string, mixed>
+     */
+    public function codeExecutionToolOptions(CodeExecution $codeExecution): array
+    {
+        return $codeExecution->providerOptions(Lab::Gemini);
+    }
+
+    /**
      * Get the file search tool options for the provider.
      *
      * @param \Crustum\Ai\Providers\Tools\FileSearch $search File search tool
@@ -122,8 +143,8 @@ class GeminiProvider extends Provider implements AudioProvider, EmbeddingProvide
     public function fileSearchToolOptions(FileSearch $search): array
     {
         return array_filter([
-            'fileSearchStoreNames' => $search->ids(),
-            'metadataFilter' => $search->filters === []
+            'file_search_store_names' => $search->ids(),
+            'metadata_filter' => $search->filters === []
                 ? null
                 : $this->formatMetadataFilter($search->filters),
         ]);
@@ -137,15 +158,22 @@ class GeminiProvider extends Provider implements AudioProvider, EmbeddingProvide
      */
     protected function formatMetadataFilter(array $filters): string
     {
-        return (new Collection($filters))->map(fn(mixed $filter): string => match ($filter['type']) {
-            'eq' => is_numeric($filter['value'])
-                ? "{$filter['key']}={$filter['value']}"
-                : "{$filter['key']}=\"{$filter['value']}\"",
-            'ne' => is_numeric($filter['value'])
-                ? "{$filter['key']}!={$filter['value']}"
-                : "{$filter['key']}!=\"{$filter['value']}\"",
-            'in' => '(' . (new Collection($filter['value']))->map(fn(mixed $v): string => is_numeric($v) ? "{$filter['key']}={$v}" : "{$filter['key']}=\"{$v}\"")->implode(' OR ') . ')',
-            default => '',
+        $formatValue = fn(mixed $value): string => is_numeric($value)
+            ? (string)$value
+            : '"' . str_replace(['\\', '"'], ['\\\\', '\\"'], (string)$value) . '"';
+
+        return (new Collection($filters))->map(function (mixed $filter) use ($formatValue): string {
+            if (!preg_match('/^[A-Za-z_][A-Za-z0-9_.]*$/D', $filter['key'])) {
+                throw new InvalidArgumentException("Invalid metadata filter key [{$filter['key']}].");
+            }
+
+            return '(' . match ($filter['type']) {
+                'eq' => $filter['key'] . '=' . $formatValue($filter['value']),
+                'ne' => $filter['key'] . '!=' . $formatValue($filter['value']),
+                'in' => (new Collection($filter['value']))->map(fn(mixed $value): string => $filter['key'] . '=' . $formatValue($value))->implode(' OR '),
+                'nin' => (new Collection($filter['value']))->map(fn(mixed $value): string => $filter['key'] . '!=' . $formatValue($value))->implode(' AND '),
+                default => '',
+            } . ')';
         })->implode(' AND ');
     }
 
@@ -232,6 +260,40 @@ class GeminiProvider extends Provider implements AudioProvider, EmbeddingProvide
     }
 
     /**
+     * Get the provider's classification gateway.
+     *
+     * @return \Crustum\Ai\Contracts\Gateway\ClassificationGateway
+     */
+    public function classificationGateway(): ClassificationGateway
+    {
+        if (!isset($this->classificationGateway)) {
+            $this->classificationGateway = new GeminiClassificationGateway($this->events);
+        }
+
+        return $this->classificationGateway;
+    }
+
+    /**
+     * Get the name of the default classification model.
+     *
+     * @return string
+     */
+    public function defaultClassificationModel(): string
+    {
+        return $this->config['models']['classification']['default'] ?? 'gemini-decision-1';
+    }
+
+    /**
+     * Determine if the provider can classify attachments alongside the state.
+     *
+     * @return bool
+     */
+    public function supportsClassificationAttachments(): bool
+    {
+        return true;
+    }
+
+    /**
      * Get the provider's file gateway.
      *
      * @return \Crustum\Ai\Contracts\Gateway\FileGateway
@@ -266,7 +328,7 @@ class GeminiProvider extends Provider implements AudioProvider, EmbeddingProvide
      */
     public function defaultTextModel(): string
     {
-        return $this->config['models']['text']['default'] ?? 'gemini-3.7-flash';
+        return $this->config['models']['text']['default'] ?? 'gemini-4-hydrogen';
     }
 
     /**
@@ -276,7 +338,7 @@ class GeminiProvider extends Provider implements AudioProvider, EmbeddingProvide
      */
     public function cheapestTextModel(): string
     {
-        return $this->config['models']['text']['cheapest'] ?? 'gemini-3.5-flash-lite';
+        return $this->config['models']['text']['cheapest'] ?? 'gemini-3.1-flash-lite';
     }
 
     /**
@@ -286,7 +348,7 @@ class GeminiProvider extends Provider implements AudioProvider, EmbeddingProvide
      */
     public function smartestTextModel(): string
     {
-        return $this->config['models']['text']['smartest'] ?? 'gemini-3.7-flash';
+        return $this->config['models']['text']['smartest'] ?? 'gemini-4-carbon';
     }
 
     /**
@@ -296,7 +358,7 @@ class GeminiProvider extends Provider implements AudioProvider, EmbeddingProvide
      */
     public function defaultImageModel(): string
     {
-        return $this->config['models']['image']['default'] ?? 'gemini-3.1-flash-image-preview';
+        return $this->config['models']['image']['default'] ?? 'gemini-3.1-flash-image';
     }
 
     /**
@@ -332,7 +394,7 @@ class GeminiProvider extends Provider implements AudioProvider, EmbeddingProvide
      */
     public function defaultAudioModel(): string
     {
-        return $this->config['models']['audio']['default'] ?? 'gemini-2.5-flash-preview-tts';
+        return $this->config['models']['audio']['default'] ?? 'gemini-3.8-flash-lite-tts';
     }
 
     /**
@@ -342,7 +404,7 @@ class GeminiProvider extends Provider implements AudioProvider, EmbeddingProvide
      */
     public function defaultTranscriptionModel(): string
     {
-        return $this->config['models']['transcription']['default'] ?? 'gemini-3.5-flash';
+        return $this->config['models']['transcription']['default'] ?? 'gemini-3.5-transcribe';
     }
 
     /**

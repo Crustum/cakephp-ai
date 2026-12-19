@@ -5,6 +5,8 @@ namespace Crustum\Ai\Gateway\Anthropic\Trait;
 
 use Cake\Collection\CollectionInterface;
 use Closure;
+use Crustum\Ai\Contracts\HasProviderOptions;
+use Crustum\Ai\Enums\Lab;
 use Crustum\Ai\Files\Base64Document;
 use Crustum\Ai\Files\Base64Image;
 use Crustum\Ai\Files\File;
@@ -131,7 +133,9 @@ trait MapsAttachmentsTrait
                 $mapped['title'] = $attachment->name();
             }
 
-            return $mapped;
+            return $attachment instanceof HasProviderOptions
+                ? array_merge($attachment->providerOptions(Lab::Anthropic), $mapped)
+                : $mapped;
         })->toList();
     }
 

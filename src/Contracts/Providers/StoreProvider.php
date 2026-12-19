@@ -29,7 +29,7 @@ interface StoreProvider extends Provider
      *
      * @param string $name Store name
      * @param string|null $description Store description
-     * @param \Cake\Collection\CollectionInterface|null $fileIds Collection of file IDs
+     * @param \Cake\Collection\CollectionInterface<int, string>|null $fileIds Collection of file IDs
      * @param \DateInterval|null $expiresWhenIdleFor Idle expiration interval
      * @return \Crustum\Ai\Store
      */
@@ -73,6 +73,14 @@ interface StoreProvider extends Provider
      * @return \Crustum\Ai\Contracts\Gateway\StoreGateway
      */
     public function storeGateway(): StoreGateway;
+
+    /**
+     * List the documents in a vector store, fetching further pages as the collection is iterated.
+     *
+     * @param string $storeId Store ID
+     * @return \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\StoreDocument>
+     */
+    public function listStoreFiles(string $storeId): CollectionInterface;
 
     /**
      * Set the provider's store gateway.

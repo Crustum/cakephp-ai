@@ -5,6 +5,7 @@ namespace Crustum\Ai\Gateway\OpenAi;
 
 use Cake\Event\EventManagerInterface;
 use Cake\Utility\Hash;
+use Crustum\Ai\Contracts\Files\StorableFile;
 use Crustum\Ai\Contracts\Files\TranscribableAudio;
 use Crustum\Ai\Contracts\Gateway\Gateway;
 use Crustum\Ai\Contracts\Gateway\StepTextGateway;
@@ -12,8 +13,7 @@ use Crustum\Ai\Contracts\Providers\AudioProvider;
 use Crustum\Ai\Contracts\Providers\EmbeddingProvider;
 use Crustum\Ai\Contracts\Providers\ImageProvider;
 use Crustum\Ai\Contracts\Providers\TranscriptionProvider;
-use Crustum\Ai\Files\LocalImage;
-use Crustum\Ai\Files\StoredImage;
+use Crustum\Ai\Files\Image;
 use Crustum\Ai\Gateway\OpenAi\Trait\BuildsTextRequestsTrait;
 use Crustum\Ai\Gateway\OpenAi\Trait\CreatesOpenAiClientTrait;
 use Crustum\Ai\Gateway\OpenAi\Trait\HandlesTextGenerationTrait;
@@ -30,6 +30,7 @@ use Crustum\Ai\Responses\AudioResponse;
 use Crustum\Ai\Responses\Data\GeneratedImage;
 use Crustum\Ai\Responses\Data\Meta;
 use Crustum\Ai\Responses\Data\TranscriptionSegment;
+use Crustum\Ai\Responses\Data\TranscriptionUsage;
 use Crustum\Ai\Responses\Data\Usage;
 use Crustum\Ai\Responses\EmbeddingsResponse;
 use Crustum\Ai\Responses\ImageResponse;
@@ -75,6 +76,7 @@ class OpenAiGateway implements Gateway, StepTextGateway
      * @param string|null $size Image size
      * @param string|null $quality Image quality
      * @param int|null $timeout Timeout in seconds
+     * @param array<string, mixed> $providerOptions Provider-specific options
      * @return \Crustum\Ai\Responses\ImageResponse
      */
     public function generateImage(
@@ -85,19 +87,24 @@ class OpenAiGateway implements Gateway, StepTextGateway
         ?string $size = null,
         ?string $quality = null,
         ?int $timeout = null,
+        array $providerOptions = [],
     ): ImageResponse {
         $hasAttachments = Value::filled($attachments);
+
+        if (!$hasAttachments && isset($providerOptions['mask'])) {
+            throw new InvalidArgumentException('An image mask can only be used when editing an attached image.');
+        }
 
         $response = $this->withErrorHandling(
             $provider->name(),
             fn(): HttpResponseInterface => $hasAttachments
-                ? $this->sendImageEditRequest($provider, $model, $prompt, $attachments, $size, $quality, $timeout)
-                : $this->sendImageGenerationRequest($provider, $model, $prompt, $size, $quality, $timeout),
+                ? $this->sendImageEditRequest($provider, $model, $prompt, $attachments, $size, $quality, $timeout, $providerOptions)
+                : $this->sendImageGenerationRequest($provider, $model, $prompt, $size, $quality, $timeout, $providerOptions),
         );
 
         $data = $response->getJson() ?? [];
 
-        return new ImageResponse(
+        return (new ImageResponse(
             array_map(
                 fn(array $image): GeneratedImage => new GeneratedImage(
                     $image['b64_json'] ?? '',
@@ -105,9 +112,9 @@ class OpenAiGateway implements Gateway, StepTextGateway
                 ),
                 $data['data'] ?? [],
             ),
-            $this->extractUsage($data),
+            $this->extractImageUsage($data),
             new Meta($provider->name(), $model),
-        );
+        ))->withRawResponse($response);
     }
 
     /**
@@ -119,6 +126,7 @@ class OpenAiGateway implements Gateway, StepTextGateway
      * @param string|null $size Image size
      * @param string|null $quality Image quality
      * @param int|null $timeout Timeout in seconds
+     * @param array<string, mixed> $providerOptions Provider-specific options
      * @return \Crustum\Ai\Http\Contract\HttpResponseInterface
      */
     protected function sendImageGenerationRequest(
@@ -128,13 +136,15 @@ class OpenAiGateway implements Gateway, StepTextGateway
         ?string $size,
         ?string $quality,
         ?int $timeout,
+        array $providerOptions = [],
     ): HttpResponseInterface {
         return $this->client($provider, $timeout ?? 120)->post('images/generations', [
+            ...$providerOptions,
             'model' => $model,
             'prompt' => $prompt,
             ...$provider->defaultImageOptions($size, $quality),
-            ...(str_starts_with($model, 'gpt-image')
-                ? ['moderation' => 'low']
+            ...(str_starts_with($model, 'gpt-image') || str_starts_with($model, 'chatgpt-image')
+                ? ['moderation' => $providerOptions['moderation'] ?? 'low']
                 : ['response_format' => 'b64_json']),
         ]);
     }
@@ -149,6 +159,7 @@ class OpenAiGateway implements Gateway, StepTextGateway
      * @param string|null $size Image size
      * @param string|null $quality Image quality
      * @param int|null $timeout Timeout in seconds
+     * @param array<string, mixed> $providerOptions Provider-specific options
      * @return \Crustum\Ai\Http\Contract\HttpResponseInterface
      */
     protected function sendImageEditRequest(
@@ -159,33 +170,45 @@ class OpenAiGateway implements Gateway, StepTextGateway
         ?string $size,
         ?string $quality,
         ?int $timeout,
+        array $providerOptions = [],
     ): HttpResponseInterface {
         $request = $this->client($provider, $timeout ?? 120);
 
-        $isGptImage = str_starts_with($model, 'gpt-image');
+        $isGptImage = str_starts_with($model, 'gpt-image') || str_starts_with($model, 'chatgpt-image');
         $field = $isGptImage ? 'image[]' : 'image';
 
         foreach ($attachments as $attachment) {
-            $content = match (true) {
-                $attachment instanceof LocalImage => (string)file_get_contents($attachment->path),
-                $attachment instanceof StoredImage => $attachment->content(),
-                $attachment instanceof UploadedFile => $attachment->getStream()->getContents(),
-                default => throw new InvalidArgumentException(
-                    'Unsupported image attachment type [' . get_debug_type($attachment) . ']',
-                ),
-            };
-
-            $request = $request->attach($field, $content, 'image.png');
+            $request = $request->attach($field, $this->imageEditContent($attachment), 'image.png');
         }
 
-        return $request->post('images/edits', array_filter([
+        $mask = $providerOptions['mask'] ?? null;
+        unset($providerOptions['mask']);
+        if ($mask !== null) {
+            $request = $request->attach('mask', $this->imageEditContent($mask), 'mask.png');
+        }
+
+        return $request->post('images/edits', array_merge($providerOptions, array_filter([
             'model' => $model,
             'prompt' => $prompt,
             ...$provider->defaultImageOptions($size, $quality),
             ...($isGptImage
-                ? ['moderation' => 'low']
+                ? ['moderation' => $providerOptions['moderation'] ?? 'low']
                 : ['response_format' => 'b64_json']),
-        ]));
+        ])));
+    }
+
+    /**
+     * Get the contents of an image sent to the edits endpoint.
+     */
+    protected function imageEditContent(mixed $image): string
+    {
+        return match (true) {
+            $image instanceof Image && $image instanceof StorableFile => $image->content(),
+            $image instanceof UploadedFile => $image->getStream()->getContents(),
+            default => throw new InvalidArgumentException(
+                'Unsupported image attachment type [' . get_debug_type($image) . ']',
+            ),
+        };
     }
 
     /**
@@ -197,6 +220,7 @@ class OpenAiGateway implements Gateway, StepTextGateway
      * @param string $voice Voice identifier
      * @param string|null $instructions Optional instructions
      * @param int $timeout Timeout in seconds
+     * @param array<string, mixed> $providerOptions Provider-specific options
      * @return \Crustum\Ai\Responses\AudioResponse
      */
     public function generateAudio(
@@ -206,27 +230,28 @@ class OpenAiGateway implements Gateway, StepTextGateway
         string $voice,
         ?string $instructions = null,
         int $timeout = 30,
+        array $providerOptions = [],
     ): AudioResponse {
         $voice = match ($voice) {
             'default-male' => 'ash',
             'default-female' => 'alloy',
-            default => $voice,
+            default => str_starts_with($voice, 'voice_') ? ['id' => $voice] : $voice,
         };
 
         $response = $this->withErrorHandling(
             $provider->name(),
-            fn(): HttpResponseInterface => $this->client($provider, $timeout)->post('audio/speech', array_filter([
+            fn(): HttpResponseInterface => $this->client($provider, $timeout)->post('audio/speech', array_merge(['speed' => 1.0], $providerOptions, array_filter([
                 'model' => $model,
                 'input' => $text,
                 'voice' => $voice,
                 'response_format' => 'mp3',
-                'speed' => 1.0,
                 'instructions' => $instructions,
-            ])),
+            ]))),
         );
 
         return new AudioResponse(
             base64_encode($response->getStringBody()),
+            new Usage(),
             new Meta($provider->name(), $model),
             'audio/mpeg',
         );
@@ -243,7 +268,7 @@ class OpenAiGateway implements Gateway, StepTextGateway
      * @param int $timeout Timeout in seconds
      * @param array<string, mixed> $providerOptions Provider-specific options
      * @return \Crustum\Ai\Responses\TranscriptionResponse
-     * @throws \LogicException
+     * @throws \LogicException if the model does not support the requested diarization options.
      */
     public function generateTranscription(
         TranscriptionProvider $provider,
@@ -254,6 +279,12 @@ class OpenAiGateway implements Gateway, StepTextGateway
         int $timeout = 30,
         array $providerOptions = [],
     ): TranscriptionResponse {
+        $usesLanguages = str_starts_with($model, 'gpt-transcribe');
+
+        if ($usesLanguages && $diarize) {
+            throw new LogicException('OpenAI model [' . $model . '] does not support diarization.');
+        }
+
         if ($diarize && Value::filled($providerOptions['prompt'] ?? null)) {
             throw new LogicException('OpenAI does not support the `prompt` option for diarized transcriptions.');
         }
@@ -262,20 +293,32 @@ class OpenAiGateway implements Gateway, StepTextGateway
             $model = str_replace('-diarize', '', $model);
         }
 
+        $client = $this->client($provider, $timeout)
+            ->attach('file', $audio->content(), $this->audioFilename($audio), array_filter(['Content-Type' => $audio->mimeType()]));
+
+        if ($usesLanguages) {
+            $languages = $language ?? $providerOptions['languages'] ?? $providerOptions['language'] ?? [];
+            $languages = is_array($languages) ? array_values($languages) : [$languages];
+
+            unset($providerOptions['language'], $providerOptions['languages']);
+
+            foreach ($languages as $value) {
+                $client = $client->attach('languages[]', (string)$value);
+            }
+        }
+
         $response = $this->withErrorHandling(
             $provider->name(),
-            fn(): HttpResponseInterface => $this->client($provider, $timeout)
-                ->attach('file', $audio->content(), $this->audioFilename($audio), array_filter(['Content-Type' => $audio->mimeType()]))
-                ->post('audio/transcriptions', array_merge($providerOptions, array_filter([
-                    'model' => $model,
-                    'language' => $language,
-                    'response_format' => $diarize ? 'diarized_json' : 'json',
-                ]))),
+            fn(): HttpResponseInterface => $client->post('audio/transcriptions', array_merge($providerOptions, array_filter([
+                'model' => $model,
+                'language' => $usesLanguages ? null : $language,
+                'response_format' => $diarize ? 'diarized_json' : 'json',
+            ]))),
         );
 
         $data = $response->getJson() ?? [];
 
-        return new TranscriptionResponse(
+        return (new TranscriptionResponse(
             $data['text'] ?? '',
             collection(array_map(
                 fn(array $segment): TranscriptionSegment => new TranscriptionSegment(
@@ -286,12 +329,13 @@ class OpenAiGateway implements Gateway, StepTextGateway
                 ),
                 $data['segments'] ?? [],
             )),
-            new Usage(
-                (int)Hash::get($data, 'usage.input_tokens', 0),
-                (int)Hash::get($data, 'usage.output_tokens', 0),
+            new TranscriptionUsage(
+                inputTokens: (int)Hash::get($data, 'usage.input_tokens', 0),
+                outputTokens: (int)Hash::get($data, 'usage.output_tokens', 0),
+                audioSeconds: Hash::get($data, 'usage.seconds') ?? Hash::get($data, 'duration'),
             ),
             new Meta($provider->name(), $model),
-        );
+        ))->withRawResponse($response);
     }
 
     /**
@@ -324,10 +368,13 @@ class OpenAiGateway implements Gateway, StepTextGateway
 
         $data = $response->getJson() ?? [];
 
-        return new EmbeddingsResponse(
-            collection($data['data'] ?? [])->extract('embedding')->toList(),
-            $data['usage']['prompt_tokens'] ?? 0,
+        /** @var array<int, array<string, mixed>> $rows */
+        $rows = $data['data'] ?? [];
+
+        return (new EmbeddingsResponse(
+            collection($rows)->sortBy('index', SORT_ASC)->extract('embedding')->toList(),
+            new Usage($data['usage']['prompt_tokens'] ?? 0),
             new Meta($provider->name(), $model),
-        );
+        ))->withRawResponse($response);
     }
 }

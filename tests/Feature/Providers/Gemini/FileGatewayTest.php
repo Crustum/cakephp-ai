@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use Cake\Core\Configure;
+use Crustum\Ai\Exception\InvalidApiKeyException;
 use Crustum\Ai\Files;
 use Crustum\Ai\Files\Document;
 
@@ -23,7 +24,8 @@ test('get file sends correct request', function (): void {
 
     $response = Files::get('abc123', provider: 'gemini');
 
-    expect($response->id)->toBe('files/abc123');
+    expect($response->id)->toBe('files/abc123')
+        ->and($response->raw)->not->toBeNull();
     expect($response->mime)->toBe('text/plain');
 
     aiAssertHttpSent(fn($request): bool => $request->method() === 'GET'
@@ -58,7 +60,8 @@ test('put file sends multipart upload', function (): void {
         provider: 'gemini',
     );
 
-    expect($response->id)->toBe('files/uploaded123');
+    expect($response->id)->toBe('files/uploaded123')
+        ->and($response->raw)->not->toBeNull();
 
     aiAssertHttpSent(fn($request): bool => $request->method() === 'POST'
         && str_contains((string)$request->url(), '/upload/v1beta/files')
@@ -127,6 +130,24 @@ test('delete file normalizes id with prefix', function (): void {
         && ! str_contains((string)$request->url(), 'files/files/'));
 });
 
+test('delete file encodes the id as a single path segment', function (): void {
+    aiHttpFake([
+        'generativelanguage.googleapis.com/*' => aiHttpResponse([], 200),
+    ]);
+
+    Files::delete('files/../fileSearchStores/store123?force=true', provider: 'gemini');
+
+    aiAssertHttpSent(fn($request): bool => $request->method() === 'DELETE'
+        && (string)$request->url() === 'https://generativelanguage.googleapis.com/v1beta/files/..%2FfileSearchStores%2Fstore123%3Fforce%3Dtrue');
+});
+
+test('delete file rejects a prefixed dot segment id', function (): void {
+    aiHttpFake();
+
+    expect(fn() => Files::delete('files/..', provider: 'gemini'))->toThrow(InvalidArgumentException::class);
+
+    aiAssertHttpNothingSent();
+});
 test('file gateway uses custom base url', function (): void {
     Configure::write('Ai.providers.gemini', [
 
@@ -146,3 +167,16 @@ test('file gateway uses custom base url', function (): void {
 
     aiAssertHttpSent(fn($request): bool => str_contains((string)$request->url(), 'custom.api.example.com/v1beta/files/abc123'));
 });
+
+test('a rejected API key hints at the key', function (): void {
+    aiHttpFake([
+        'generativelanguage.googleapis.com/*' => aiHttpResponse(['error' => [
+            'code' => 400,
+            'message' => 'API key not valid. Please pass a valid API key.',
+            'status' => 'INVALID_ARGUMENT',
+            'details' => [['@type' => 'type.googleapis.com/google.rpc.ErrorInfo', 'reason' => 'API_KEY_INVALID']],
+        ]], 400),
+    ]);
+
+    Files::get('abc123', provider: 'gemini');
+})->throws(InvalidApiKeyException::class, 'Missing or invalid API key for AI provider [gemini].');

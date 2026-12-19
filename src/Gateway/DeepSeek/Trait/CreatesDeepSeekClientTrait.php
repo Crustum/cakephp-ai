@@ -34,6 +34,11 @@ trait CreatesDeepSeekClientTrait
     protected bool $deepSeekHttpStream = false;
 
     /**
+     * Pre-encoded JSON body for the pending HTTP request.
+     */
+    protected ?string $deepSeekHttpBody = null;
+
+    /**
      * Configure an HTTP client for the DeepSeek API.
      *
      * @param \Crustum\Ai\Contracts\Providers\Provider $provider Provider instance
@@ -44,6 +49,7 @@ trait CreatesDeepSeekClientTrait
         $this->deepSeekHttpProvider = $provider;
         $this->deepSeekHttpTimeout = $timeout ?? 60;
         $this->deepSeekHttpStream = false;
+        $this->deepSeekHttpBody = null;
 
         return $this;
     }
@@ -61,13 +67,25 @@ trait CreatesDeepSeekClientTrait
     }
 
     /**
+     * Set a pre-encoded JSON body for the pending POST request.
+     *
+     * @param string $body Pre-encoded JSON request body
+     */
+    protected function withBody(string $body): static
+    {
+        $this->deepSeekHttpBody = $body;
+
+        return $this;
+    }
+
+    /**
      * Send a POST request to the DeepSeek API.
      *
      * @param string $path API path
      * @param array<string, mixed> $body Request body
      * @return \Crustum\Ai\Http\Contract\HttpResponseInterface
      */
-    protected function post(string $path, array $body): HttpResponseInterface
+    protected function post(string $path, array $body = []): HttpResponseInterface
     {
         $provider = $this->deepSeekHttpProvider;
 
@@ -92,7 +110,7 @@ trait CreatesDeepSeekClientTrait
 
         $http = $this->createHttpClient($this->deepSeekHttpTimeout);
 
-        return $http->post($url, json_encode($body) ?: '{}', $options);
+        return $http->post($url, $this->deepSeekHttpBody ?? json_encode($body) ?: '{}', $options);
     }
 
     /**

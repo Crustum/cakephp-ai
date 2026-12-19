@@ -7,21 +7,23 @@ use Cake\Event\EventManagerInterface;
 use Cake\Utility\Hash;
 use Crustum\Ai\Contracts\Files\TranscribableAudio;
 use Crustum\Ai\Contracts\Gateway\Gateway;
+use Crustum\Ai\Contracts\Gateway\RerankingGateway;
 use Crustum\Ai\Contracts\Gateway\StepTextGateway;
 use Crustum\Ai\Contracts\Providers\AudioProvider;
 use Crustum\Ai\Contracts\Providers\EmbeddingProvider;
 use Crustum\Ai\Contracts\Providers\ImageProvider;
 use Crustum\Ai\Contracts\Providers\Provider;
+use Crustum\Ai\Contracts\Providers\RerankingProvider;
 use Crustum\Ai\Contracts\Providers\SupportsWebFetch;
 use Crustum\Ai\Contracts\Providers\SupportsWebSearch;
 use Crustum\Ai\Contracts\Providers\TranscriptionProvider;
-use Crustum\Ai\Gateway\OpenAiCompatible\Trait\MapsChatCompletionMessagesTrait;
 use Crustum\Ai\Gateway\OpenAiCompatible\Trait\MapsChatCompletionToolsTrait;
 use Crustum\Ai\Gateway\OpenAiCompatible\Trait\PerformsChatCompletionStepsTrait;
 use Crustum\Ai\Gateway\OpenRouter\Trait\BuildsTextRequestsTrait;
 use Crustum\Ai\Gateway\OpenRouter\Trait\CreatesOpenRouterClientTrait;
 use Crustum\Ai\Gateway\OpenRouter\Trait\HandlesTextStreamingTrait;
 use Crustum\Ai\Gateway\OpenRouter\Trait\MapsAttachmentsTrait;
+use Crustum\Ai\Gateway\OpenRouter\Trait\MapsMessagesTrait;
 use Crustum\Ai\Gateway\OpenRouter\Trait\ParsesTextResponsesTrait;
 use Crustum\Ai\Gateway\Trait\HandlesFailoverErrorsTrait;
 use Crustum\Ai\Gateway\Trait\ParsesServerSentEventsTrait;
@@ -32,10 +34,15 @@ use Crustum\Ai\Providers\Tools\WebFetch;
 use Crustum\Ai\Providers\Tools\WebSearch;
 use Crustum\Ai\Responses\AudioResponse;
 use Crustum\Ai\Responses\Data\GeneratedImage;
+use Crustum\Ai\Responses\Data\ImageUsage;
 use Crustum\Ai\Responses\Data\Meta;
+use Crustum\Ai\Responses\Data\RankedDocument;
+use Crustum\Ai\Responses\Data\RerankingUsage;
+use Crustum\Ai\Responses\Data\TranscriptionUsage;
 use Crustum\Ai\Responses\Data\Usage;
 use Crustum\Ai\Responses\EmbeddingsResponse;
 use Crustum\Ai\Responses\ImageResponse;
+use Crustum\Ai\Responses\RerankingResponse;
 use Crustum\Ai\Responses\TranscriptionResponse;
 use Crustum\Ai\Utility\Reflection;
 use InvalidArgumentException;
@@ -45,15 +52,15 @@ use RuntimeException;
 /**
  * OpenRouter API gateway.
  */
-class OpenRouterGateway implements Gateway, StepTextGateway
+class OpenRouterGateway implements Gateway, RerankingGateway, StepTextGateway
 {
     use BuildsTextRequestsTrait;
     use CreatesOpenRouterClientTrait;
     use HandlesTextStreamingTrait;
     use MapsAttachmentsTrait;
+    use MapsMessagesTrait;
     use ParsesTextResponsesTrait;
     use HandlesFailoverErrorsTrait;
-    use MapsChatCompletionMessagesTrait;
     use MapsChatCompletionToolsTrait;
     use ParsesServerSentEventsTrait;
     use PerformsChatCompletionStepsTrait;
@@ -66,6 +73,16 @@ class OpenRouterGateway implements Gateway, StepTextGateway
      */
     public function __construct(protected EventManagerInterface $events)
     {
+    }
+
+    /**
+     * Determine if the provider honors the "strict" flag on function definitions.
+     *
+     * @return bool
+     */
+    protected function supportsStrictTools(): bool
+    {
+        return true;
     }
 
     /**
@@ -134,6 +151,7 @@ class OpenRouterGateway implements Gateway, StepTextGateway
      * @param string|null $size Image size
      * @param string|null $quality Image quality
      * @param int|null $timeout Timeout in seconds
+     * @param array<string, mixed> $providerOptions Provider-specific options
      * @return \Crustum\Ai\Responses\ImageResponse
      */
     public function generateImage(
@@ -144,65 +162,41 @@ class OpenRouterGateway implements Gateway, StepTextGateway
         ?string $size = null,
         ?string $quality = null,
         ?int $timeout = null,
+        array $providerOptions = [],
     ): ImageResponse {
-        $imageOptions = $provider->defaultImageOptions($size, $quality);
-
-        $imageConfig = array_filter([
-            'aspect_ratio' => $imageOptions['aspect_ratio'] ?? null,
-            'image_size' => $imageOptions['image_size'] ?? null,
-        ]);
+        $imageConfig = $providerOptions['image_config'] ?? [];
+        unset($providerOptions['image_config']);
 
         $response = $this->withErrorHandling(
             $provider->name(),
             fn(): HttpResponseInterface => $this->client($provider, $timeout ?? 120)
-                ->post('chat/completions', array_filter([
+                ->post('images', array_merge($providerOptions, array_filter([
+                    'aspect_ratio' => $imageConfig['aspect_ratio'] ?? null,
+                    'resolution' => $imageConfig['image_size'] ?? null,
+                ]), array_filter([
                     'model' => $model,
-                    'messages' => $this->buildImageMessages($prompt, $attachments),
-                    'modalities' => ['image'],
-                    'image_config' => $imageConfig ?: null,
-                ])),
+                    'prompt' => $prompt,
+                    ...$provider->defaultImageOptions($size, $quality),
+                    'input_references' => $this->mapAttachments(collection($attachments)) ?: null,
+                ]))),
         );
 
         $data = $response->getJson() ?? [];
 
-        $message = $data['choices'][0]['message'] ?? [];
+        /** @var array<int, array<string, mixed>> $imageData */
+        $imageData = $data['data'] ?? [];
 
-        $images = collection($message['images'] ?? [])->map(function (array $image): ?GeneratedImage {
-            $url = $image['image_url']['url'] ?? '';
+        /** @var array<int, \Crustum\Ai\Responses\Data\GeneratedImage> $images */
+        $images = collection($imageData)->map(fn(array $image): GeneratedImage => new GeneratedImage(
+            $image['b64_json'] ?? '',
+            $image['media_type'] ?? 'image/png',
+        ))->toList();
 
-            if (preg_match('/^data:(image\/[\w+.-]+);base64,(.+)$/', $url, $matches) === 1) {
-                return new GeneratedImage($matches[2], $matches[1]);
-            }
-
-            return null;
-        })->filter()->toList();
-
-        $usage = $data['usage'] ?? [];
-
-        return new ImageResponse(
+        return (new ImageResponse(
             $images,
-            new Usage($usage['prompt_tokens'] ?? 0, $usage['completion_tokens'] ?? 0),
-            new Meta($provider->name(), $data['model'] ?? $model),
-        );
-    }
-
-    /**
-     * Build the messages array for an image generation request.
-     *
-     * @param string $prompt Image prompt
-     * @param array<int, \Crustum\Ai\Files\Image> $attachments Image attachments
-     * @return array<int, array<string, mixed>>
-     */
-    protected function buildImageMessages(string $prompt, array $attachments): array
-    {
-        if ($attachments === []) {
-            return [['role' => 'user', 'content' => $prompt]];
-        }
-
-        return [['role' => 'user', 'content' => array_merge(
-            [['type' => 'text', 'text' => $prompt]],
-            $this->mapAttachments(collection($attachments)),
-        )]];
+            new ImageUsage($data['usage']['prompt_tokens'] ?? 0, $data['usage']['completion_tokens'] ?? 0),
+            new Meta($provider->name(), $model),
+        ))->withRawResponse($response);
     }
 
     /**
@@ -214,6 +208,7 @@ class OpenRouterGateway implements Gateway, StepTextGateway
      * @param string $voice Voice identifier
      * @param string|null $instructions Optional instructions
      * @param int $timeout Timeout in seconds
+     * @param array<string, mixed> $providerOptions Provider-specific options
      * @return \Crustum\Ai\Responses\AudioResponse
      */
     public function generateAudio(
@@ -223,23 +218,24 @@ class OpenRouterGateway implements Gateway, StepTextGateway
         string $voice,
         ?string $instructions = null,
         int $timeout = 30,
+        array $providerOptions = [],
     ): AudioResponse {
         $format = $this->audioResponseFormat($model);
 
         $response = $this->withErrorHandling(
             $provider->name(),
-            fn(): HttpResponseInterface => $this->client($provider, $timeout)->post('audio/speech', array_filter([
+            fn(): HttpResponseInterface => $this->client($provider, $timeout)->post('audio/speech', array_merge(['speed' => 1.0], $providerOptions, array_filter([
                 'model' => $model,
                 'input' => $text,
                 'voice' => $this->resolveVoice($model, $voice),
                 'response_format' => $format,
-                'speed' => 1.0,
                 'instructions' => $instructions,
-            ])),
+            ]))),
         );
 
         return new AudioResponse(
             base64_encode($response->getStringBody()),
+            new Usage(),
             new Meta($provider->name(), $model),
             $this->audioResponseMimeType($format),
         );
@@ -334,7 +330,7 @@ class OpenRouterGateway implements Gateway, StepTextGateway
     ): TranscriptionResponse {
         if ($diarize) {
             throw new LogicException(
-                'OpenRouter does not support diarized transcription. Use the OpenAI, ElevenLabs, Mistral, or Gemini provider for diarization.',
+                'OpenRouter does not support diarized transcription. Use the ElevenLabs, Mistral, or Gemini provider for diarization.',
             );
         }
 
@@ -360,15 +356,16 @@ class OpenRouterGateway implements Gateway, StepTextGateway
 
         $data = $response->getJson() ?? [];
 
-        return new TranscriptionResponse(
+        return (new TranscriptionResponse(
             $data['text'] ?? '',
             collection([]),
-            new Usage(
-                (int)Hash::get($data, 'usage.input_tokens', 0),
-                (int)Hash::get($data, 'usage.output_tokens', 0),
+            new TranscriptionUsage(
+                inputTokens: (int)Hash::get($data, 'usage.input_tokens', 0),
+                outputTokens: (int)Hash::get($data, 'usage.output_tokens', 0),
+                audioSeconds: Hash::get($data, 'usage.seconds'),
             ),
             new Meta($provider->name(), $model),
-        );
+        ))->withRawResponse($response);
     }
 
     /**
@@ -386,9 +383,10 @@ class OpenRouterGateway implements Gateway, StepTextGateway
             'audio/mp4', 'audio/m4a', 'audio/x-m4a' => 'm4a',
             'audio/flac', 'audio/x-flac' => 'flac',
             'audio/aac' => 'aac',
+            'audio/aiff', 'audio/x-aiff' => 'aiff',
             'audio/mpeg', 'audio/mp3' => 'mp3',
             default => throw new InvalidArgumentException(
-                sprintf('Unsupported audio MIME type [%s] for OpenRouter transcription. Supported types: audio/wav, audio/mp3, audio/mpeg, audio/flac, audio/m4a, audio/mp4, audio/ogg, audio/webm, audio/aac.', $mimeType),
+                sprintf('Unsupported audio MIME type [%s] for OpenRouter. Supported types: audio/wav, audio/mp3, audio/mpeg, audio/flac, audio/m4a, audio/mp4, audio/ogg, audio/webm, audio/aac, audio/aiff.', $mimeType),
             ),
         };
     }
@@ -427,10 +425,59 @@ class OpenRouterGateway implements Gateway, StepTextGateway
 
         $this->validateTextResponse($data);
 
-        return new EmbeddingsResponse(
-            collection($data['data'] ?? [])->extract('embedding')->toList(),
-            $data['usage']['prompt_tokens'] ?? 0,
+        /** @var array<int, array<string, mixed>> $rows */
+        $rows = $data['data'] ?? [];
+
+        return (new EmbeddingsResponse(
+            collection($rows)->extract('embedding')->toList(),
+            new Usage($data['usage']['prompt_tokens'] ?? 0),
             new Meta($provider->name(), $model),
+        ))->withRawResponse($response);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function rerank(
+        RerankingProvider $provider,
+        string $model,
+        array $documents,
+        string $query,
+        ?int $limit = null,
+        int $timeout = 30,
+        array $providerOptions = [],
+    ): RerankingResponse {
+        $response = $this->withErrorHandling(
+            $provider->name(),
+            fn(): HttpResponseInterface => $this->client($provider, $timeout)->post('rerank', array_merge($providerOptions, array_filter([
+                'model' => $model,
+                'query' => $query,
+                'documents' => $documents,
+                'top_n' => $limit,
+            ]))),
         );
+
+        $data = $response->getJson() ?? [];
+
+        $this->validateTextResponse($data);
+
+        /** @var array<int, array<string, mixed>> $resultItems */
+        $resultItems = $data['results'];
+
+        /** @var array<int, \Crustum\Ai\Responses\Data\RankedDocument> $results */
+        $results = collection($resultItems)->map(fn(array $result): RankedDocument => new RankedDocument(
+            index: $result['index'],
+            document: $documents[$result['index']],
+            score: $result['relevance_score'],
+        ))->toList();
+
+        return (new RerankingResponse(
+            $results,
+            new RerankingUsage(
+                inputTokens: $data['usage']['total_tokens'] ?? 0,
+                searchUnits: $data['usage']['search_units'] ?? null,
+            ),
+            new Meta($provider->name(), $model),
+        ))->withRawResponse($response);
     }
 }

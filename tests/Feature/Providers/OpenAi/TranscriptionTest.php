@@ -4,6 +4,7 @@ declare(strict_types=1);
 use Cake\Core\Configure;
 use Crustum\Ai\Exception\ProviderOverloadedException;
 use Crustum\Ai\Exception\RateLimitedException;
+use Crustum\Ai\Http\Response;
 use Crustum\Ai\Test\Support\Http\AiHttpRequest;
 use Crustum\Ai\Test\Support\Http\AiHttpResponseDefinition;
 use Crustum\Ai\Transcription;
@@ -43,13 +44,13 @@ test('transcription request posts to correct endpoint', function (): void {
         && str_contains($request->header('Content-Type')[0] ?? '', 'multipart/form-data'));
 });
 
-test('transcription includes model in request', function (): void {
+test('transcription uses gpt-transcribe by default', function (): void {
     aiHttpFake(['*' => fakeOpenAiTranscriptionResponse()]);
 
     Transcription::fromBase64(base64_encode('fake-audio'), 'audio/mp3')
         ->generate(provider: 'openai');
 
-    aiAssertHttpSent(fn(AiHttpRequest $request): bool => str_contains($request->body(), 'gpt-4o-transcribe'));
+    aiAssertHttpSent(fn(AiHttpRequest $request): bool => str_contains($request->body(), "\r\n\r\ngpt-transcribe\r\n"));
 });
 
 test('transcription strips diarize suffix from model when diarize is off', function (): void {
@@ -72,6 +73,16 @@ test('transcription response text is correctly parsed', function (): void {
         ->and($response->meta->provider)->toBe('openai');
 });
 
+test('the raw http response is exposed on the transcription response', function (): void {
+    aiHttpFake(['*' => fakeOpenAiTranscriptionResponse()]);
+
+    $response = Transcription::fromBase64(base64_encode('fake-audio'), 'audio/mp3')
+        ->generate(provider: 'openai');
+
+    expect($response->raw)->toBeInstanceOf(Response::class)
+        ->and($response->raw->getJson()['text'])->toBe('Hello, world!');
+});
+
 test('transcription usage is correctly parsed', function (): void {
     aiHttpFake(['*' => aiHttpResponse([
         'text' => 'Hello',
@@ -85,19 +96,78 @@ test('transcription usage is correctly parsed', function (): void {
     $response = Transcription::fromBase64(base64_encode('fake-audio'), 'audio/mp3')
         ->generate(provider: 'openai');
 
-    expect($response->usage->promptTokens)->toBe(100)
-        ->and($response->usage->completionTokens)->toBe(50);
+    expect($response->usage->inputTokens)->toBe(100)
+        ->and($response->usage->outputTokens)->toBe(50);
 });
 
-test('transcription sends language when provided', function (): void {
+test('transcription sends languages instead of language for the current model', function (): void {
     aiHttpFake(['*' => fakeOpenAiTranscriptionResponse()]);
 
     Transcription::fromBase64(base64_encode('fake-audio'), 'audio/mp3')
         ->language('en')
+        ->withProviderOptions(['language' => 'de', 'languages' => ['fr']])
         ->generate(provider: 'openai');
 
-    aiAssertHttpSent(fn(AiHttpRequest $request): bool => str_contains($request->body(), 'language')
-        && str_contains($request->body(), 'en'));
+    aiAssertHttpSent(fn(AiHttpRequest $request): bool => str_contains($request->body(), 'name="languages[]"')
+        && str_contains($request->body(), "\r\n\r\nen\r\n")
+        && !str_contains($request->body(), 'name="language"')
+        && !str_contains($request->body(), "\r\n\r\nfr\r\n")
+        && !str_contains($request->body(), "\r\n\r\nde\r\n"));
+});
+
+test('transcription sends languages as a multipart array', function (): void {
+    aiHttpFake(['*' => fakeOpenAiTranscriptionResponse()]);
+
+    Transcription::fromBase64(base64_encode('fake-audio'), 'audio/mp3')
+        ->withProviderOptions(['languages' => ['en', 'fr'], 'language' => 'de'])
+        ->generate(provider: 'openai');
+
+    aiAssertHttpSent(fn(AiHttpRequest $request): bool => substr_count($request->body(), 'name="languages[]"') === 2
+        && str_contains($request->body(), "\r\n\r\nen\r\n")
+        && str_contains($request->body(), "\r\n\r\nfr\r\n")
+        && !str_contains($request->body(), 'name="language"'));
+});
+
+test('transcription wraps a single languages provider option', function (): void {
+    aiHttpFake(['*' => fakeOpenAiTranscriptionResponse()]);
+
+    Transcription::fromBase64(base64_encode('fake-audio'), 'audio/mp3')
+        ->withProviderOptions(['languages' => 'en'])
+        ->generate(provider: 'openai');
+
+    aiAssertHttpSent(fn(AiHttpRequest $request): bool => substr_count($request->body(), 'name="languages[]"') === 1
+        && str_contains($request->body(), "\r\n\r\nen\r\n"));
+});
+
+test('transcription sends no language fields when none are given', function (): void {
+    aiHttpFake(['*' => fakeOpenAiTranscriptionResponse()]);
+
+    Transcription::fromBase64(base64_encode('fake-audio'), 'audio/mp3')
+        ->generate(provider: 'openai');
+
+    aiAssertHttpSent(fn(AiHttpRequest $request): bool => !str_contains($request->body(), 'name="languages[]"')
+        && !str_contains($request->body(), 'name="language"'));
+});
+
+test('transcription retains singular language for explicitly selected legacy models', function (): void {
+    aiHttpFake(['*' => fakeOpenAiTranscriptionResponse()]);
+
+    Transcription::fromBase64(base64_encode('fake-audio'), 'audio/mp3')
+        ->language('fr')
+        ->generate(provider: 'openai', model: 'gpt-4o-transcribe');
+
+    aiAssertHttpSent(fn(AiHttpRequest $request): bool => str_contains($request->body(), 'name="language"')
+        && !str_contains($request->body(), 'name="languages[]"'));
+});
+
+test('default transcription rejects diarization before sending audio', function (): void {
+    aiHttpFake();
+
+    expect(fn(): mixed => Transcription::fromBase64(base64_encode('fake-audio'), 'audio/mp3')
+        ->diarize()->generate(provider: 'openai'))
+        ->toThrow(LogicException::class, 'OpenAI model [gpt-transcribe] does not support diarization.');
+
+    aiAssertHttpNothingSent();
 });
 
 test('transcription request sends bearer token', function (): void {
@@ -161,3 +231,51 @@ function fakeOpenAiTranscriptionResponse(string $text = 'Hello, world!'): AiHttp
         ],
     ]);
 }
+
+test('transcription reports the billed audio seconds for duration based models', function (): void {
+    aiHttpFake(['*' => aiHttpResponse([
+        'text' => 'Hello, world!',
+        'usage' => ['type' => 'duration', 'seconds' => 12.5],
+    ])]);
+
+    $response = Transcription::fromBase64(base64_encode('fake-audio'), 'audio/mp3')
+        ->generate(provider: 'openai', model: 'whisper-1');
+
+    expect($response->usage->audioSeconds)->toBe(12.5)
+        ->and($response->usage->inputTokens)->toBe(0);
+});
+
+test('transcription leaves the audio seconds null for token based models', function (): void {
+    aiHttpFake(['*' => aiHttpResponse([
+        'text' => 'Hello, world!',
+        'usage' => [
+            'type' => 'tokens',
+            'input_tokens' => 14,
+            'output_tokens' => 4,
+            'input_token_details' => ['text_tokens' => 0, 'audio_tokens' => 14],
+        ],
+    ])]);
+
+    $response = Transcription::fromBase64(base64_encode('fake-audio'), 'audio/mp3')
+        ->generate(provider: 'openai', model: 'gpt-4o-transcribe');
+
+    expect($response->usage->audioSeconds)->toBeNull()
+        ->and($response->usage->inputTokens)->toBe(14);
+});
+
+test('diarized transcription reports the audio duration when usage is token based', function (): void {
+    aiHttpFake(['*' => aiHttpResponse([
+        'task' => 'transcribe',
+        'duration' => 42.7,
+        'text' => 'Hello, world!',
+        'segments' => [],
+        'usage' => ['type' => 'tokens', 'input_tokens' => 14, 'output_tokens' => 4, 'total_tokens' => 18],
+    ])]);
+
+    $response = Transcription::fromBase64(base64_encode('fake-audio'), 'audio/mp3')
+        ->diarize()
+        ->generate(provider: 'openai', model: 'gpt-4o-transcribe-diarize');
+
+    expect($response->usage->audioSeconds)->toBe(42.7)
+        ->and($response->usage->inputTokens)->toBe(14);
+});
