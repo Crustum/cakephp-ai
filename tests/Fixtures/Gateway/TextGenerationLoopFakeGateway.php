@@ -31,6 +31,11 @@ class TextGenerationLoopFakeGateway implements StepTextGateway
      */
     public array $tools = [];
 
+    /**
+     * @var array<int, \Crustum\Ai\Contracts\Providers\TextProvider>
+     */
+    public array $providers = [];
+
     public function __construct(
         public array $steps = [],
         public array $streams = [],
@@ -52,6 +57,7 @@ class TextGenerationLoopFakeGateway implements StepTextGateway
         $this->contexts[] = $stepContext;
         $this->messages[] = $messages;
         $this->tools[] = $tools;
+        $this->providers[] = $provider;
 
         return array_shift($this->steps);
     }
@@ -71,6 +77,7 @@ class TextGenerationLoopFakeGateway implements StepTextGateway
         $this->streamCalls++;
         $this->contexts[] = $stepContext;
         $this->tools[] = $tools;
+        $this->providers[] = $provider;
 
         [$events, $result] = array_shift($this->streams);
 

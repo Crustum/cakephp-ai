@@ -179,13 +179,7 @@ class Store
      */
     public function assertRemoved(Closure|string $documentId): static
     {
-        if ($documentId instanceof Closure) {
-            Ai::manager()->assertFileRemovedFromStore(fn(string $storeId, string $fileId): bool => $storeId === $this->id && $documentId($fileId));
-
-            return $this;
-        }
-
-        Ai::manager()->assertFileRemovedFromStore($this->id, $documentId);
+        Ai::manager()->assertFileRemovedFromStore($this->fileAssertionCallback($documentId));
 
         return $this;
     }
@@ -197,13 +191,7 @@ class Store
      */
     public function assertNotRemoved(Closure|string $documentId): static
     {
-        if ($documentId instanceof Closure) {
-            Ai::manager()->assertFileNotRemovedFromStore(fn(string $storeId, string $fileId): bool => $storeId === $this->id && $documentId($fileId));
-
-            return $this;
-        }
-
-        Ai::manager()->assertFileNotRemovedFromStore($this->id, $documentId);
+        Ai::manager()->assertFileNotRemovedFromStore($this->fileAssertionCallback($documentId));
 
         return $this;
     }
@@ -220,9 +208,12 @@ class Store
             return fn($s, $f): bool => $s === $this->id && $fileId($f);
         }
 
-        $expectedFileId = str_starts_with($fileId, 'fake_file_') ? $fileId : Files::fakeId($fileId);
+        $expectedFileIds = str_starts_with($fileId, 'fake_file_') ? [$fileId] : [$fileId, Files::fakeId($fileId)];
 
-        return fn($s, $f): bool => $s === $this->id && $this->fileIdMatches($f, $expectedFileId);
+        return fn($s, $f): bool => $s === $this->id && array_any(
+            $expectedFileIds,
+            fn(string $expectedFileId): bool => $this->fileIdMatches($f, $expectedFileId),
+        );
     }
 
     /**

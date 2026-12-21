@@ -7,6 +7,7 @@ use Closure;
 use Crustum\Ai\Contracts\Files\TranscribableAudio;
 use Crustum\Ai\Files\Base64Audio;
 use Crustum\Ai\Files\LocalAudio;
+use Crustum\Ai\Files\RemoteAudio;
 use Crustum\Ai\Files\StoredAudio;
 use Crustum\Ai\Gateway\FakeTranscriptionGateway;
 use Crustum\Ai\PendingResponses\PendingTranscriptionGeneration;
@@ -59,6 +60,18 @@ class Transcription
     public static function fromPath(string $path, ?string $mimeType = null): PendingTranscriptionGeneration
     {
         return static::of(new LocalAudio($path, $mimeType));
+    }
+
+    /**
+     * Generate a transcription of the audio at the given URL.
+     *
+     * @param string $url Audio URL
+     * @param string|null $mimeType MIME type
+     * @return \Crustum\Ai\PendingResponses\PendingTranscriptionGeneration
+     */
+    public static function fromUrl(string $url, ?string $mimeType = null): PendingTranscriptionGeneration
+    {
+        return static::of(new RemoteAudio($url, $mimeType));
     }
 
     /**

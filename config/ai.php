@@ -390,12 +390,12 @@ return [
         /**
          * MCP integration configuration
          *
-         * MCP support is disabled by default. Set driver to `crustum/mcp` and
-         * install `crustum/mcp` to use MCP tools. Use `auto` to enable
-         * automatically when the package is installed.
+         * The driver defaults to `auto`: MCP activates when its package is
+         * installed and stays off otherwise, so existing installs keep
+         * working without config changes. Set an explicit driver to pin it.
          */
         'mcp' => [
-            'driver' => env('AI_MCP_DRIVER', 'disabled'),
+            'driver' => env('AI_MCP_DRIVER', 'auto'),
         ],
 
         /**

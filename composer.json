@@ -13,7 +13,7 @@
         "php": ">=8.4",
         "cakephp/cakephp": "^5.4",
         "cakephp/chronos": "^3.5",
-        "crustum/cakephp-queue": "^1.4",
+        "crustum/cakephp-queue": "^1.4|^2.0",
         "crustum/broadcasting": "^1.4",
         "crustum/json-schema": "^1.0",
         "enqueue/enqueue": "^0.10.27",
@@ -107,10 +107,6 @@
     "minimum-stability": "dev",
     "prefer-stable": true,
     "repositories": [
-        {
-            "type": "vcs",
-            "url": "git@github.com:skie/cakephp-queue.git"
-        }
     ],
     "config": {
         "allow-plugins": {

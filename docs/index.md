@@ -1503,7 +1503,7 @@ return FileStorage::all('s3')
 <a name="mcp-tools"></a>
 ### MCP Tools
 
-If your application uses a [Model Context Protocol](https://modelcontextprotocol.io) server, you may give your agents tools exposed by that server. MCP support is disabled by default. Install the `crustum/mcp` package and set `Ai.mcp.driver` to `crustum/mcp` to enable it. The AI plugin then automatically wraps each MCP server tool in the `McpServerTool` class so the agent can call it like any other tool:
+If your application uses a [Model Context Protocol](https://modelcontextprotocol.io) server, you may give your agents tools exposed by that server. MCP support is optional and defaults to `auto`: it activates when the package is installed and stays off otherwise. Install the `crustum/mcp` package to enable it. The AI plugin then automatically wraps each MCP server tool in the `McpServerTool` class so the agent can call it like any other tool:
 
 ```php
 // config/ai.php
@@ -1533,7 +1533,7 @@ public function tools(): iterable
 ```
 
 > [!NOTE]
-> MCP tools are disabled by default. Install the `crustum/mcp` package and set `Ai.mcp.driver` to `crustum/mcp` to use them.
+> Set `Ai.mcp.driver` to `disabled` to switch MCP off even when a package is installed. Without any MCP package installed, support stays off on its own.
 
 The `supports` static method may be used to determine whether a given value is an MCP server tool:
 

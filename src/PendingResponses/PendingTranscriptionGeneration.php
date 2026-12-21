@@ -11,6 +11,7 @@ use Crustum\Ai\Enums\Lab;
 use Crustum\Ai\Event\ProviderFailedOver;
 use Crustum\Ai\Exception\FailoverableException;
 use Crustum\Ai\Files\LocalAudio;
+use Crustum\Ai\Files\RemoteAudio;
 use Crustum\Ai\Files\StoredAudio;
 use Crustum\Ai\Job\GenerateTranscriptionJob;
 use Crustum\Ai\Job\PendingDispatch;
@@ -141,15 +142,16 @@ class PendingTranscriptionGeneration
      * @param \Crustum\Ai\Enums\Lab|array<string, string>|string|null $provider Provider or array of providers
      * @param string|null $model The model to use
      * @return \Crustum\Ai\Responses\QueuedTranscriptionResponse
-     * @throws \LogicException if the audio attachment is not a local audio or an audio file stored on a filesystem disk.
+     * @throws \LogicException if the audio attachment is not a local, stored, or remote audio file.
      */
     public function queue(Lab|array|string|null $provider = null, ?string $model = null): QueuedTranscriptionResponse
     {
         if (
             !$this->audio instanceof StoredAudio &&
-            !$this->audio instanceof LocalAudio
+            !$this->audio instanceof LocalAudio &&
+            !$this->audio instanceof RemoteAudio
         ) {
-            throw new LogicException('Only local audio or audio stored on a filesystem disk may be attachments for queued transcription generations.');
+            throw new LogicException('Only local audio, remote audio, or audio stored on a filesystem disk may be attachments for queued transcription generations.');
         }
 
         if (Ai::manager()->transcriptionsAreFaked()) {
