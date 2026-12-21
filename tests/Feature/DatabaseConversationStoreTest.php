@@ -412,6 +412,31 @@ function storeTestGeminiInteraction(array $steps): array
     ];
 }
 
+test('it stores non-ascii text unescaped in the json columns', function (): void {
+    $store = new DatabaseConversationStore();
+    $conversationId = $store->storeConversation('user', ConversationFixtures::PARTICIPANT, 'Переписка');
+
+    $prompt = new AgentPrompt(
+        new ToolUsingAgent(),
+        'Покажи справочник.',
+        [],
+        Double::for(TextProvider::class),
+        'test-model',
+    );
+
+    $response = new AgentResponse('invocation-id', 'Готово.', new TextUsage(), new Meta());
+    $response->toolCalls = collect([new ToolCall('call-1', 'lookup', [])]);
+    $response->toolResults = collect([new ToolResult('call-1', 'lookup', [], 'Справочник')]);
+
+    $store->storeAssistantMessage($conversationId, 'user', ConversationFixtures::PARTICIPANT, $prompt, $response);
+
+    $row = ConversationTable::first('agent_conversation_messages', ['role' => 'assistant']);
+
+    expect($row->steps)->toContain('Справочник')
+        ->and($row->steps)->not->toContain('\u0421')
+        ->and($row->content)->toBe('Готово.');
+});
+
 test('it preserves the gemini thought signature across a persisted tool conversation', function (): void {
     aiHttpFake([
         '*' => aiHttpSequence([

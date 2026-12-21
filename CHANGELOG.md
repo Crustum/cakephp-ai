@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.0]
+
+### Added
+
+- Generation runs can enrich their provider once before the first step through `Crustum\Ai\Contracts\RunProviderEnricher` (for example with per-run headers derived from the run context); the loop reuses the enriched instance for every step, other providers pass through unchanged.
+- Optional MCP support: MCP is optional and defaults to `auto` — active when its package is installed, off otherwise, so existing installs keep working without config changes. Install either the `crustum/mcp` or the `cakedc/cakephp-mcp` package and select it with the `Ai.mcp.driver` setting (`AI_MCP_DRIVER` env). Without a package the application boots and agents run normally; any explicit MCP use fails with a clear error telling what to install and enable.
+- Second MCP stack: agents can use tools from `cakedc/cakephp-mcp` servers through a named `Mcp.clients` entry, with the same tool behavior as the `crustum/mcp` stack (raw server tool names, structured results as JSON, tool errors with the standard prefix). Only app mode is supported: per-user OAuth sign-in, the tool catalog, and in-process hosting of `cakedc` server tools are out of scope.
+- Remote audio can be queued for transcription: `Transcription::fromUrl()` builds a transcription from a URL, and `queue()` accepts remote audio (the URL is fetched inside the worker instead of downloading it first); remote files drop their cached fetched response when serialized for the queue.
+- The Laravel Cloud provider also generates embeddings (Nova at 1024 dimensions by default, results returned in input order) and answers classification questions through the gateway's Clef endpoint, sending image attachments inline; its default text models moved to `claude-sonnet-5-5` and `claude-haiku-5-5`.
+
+### Changed
+
+- Conversation JSON columns (`attachments`, `steps`, `usage_data`, `meta`) are stored with unescaped Unicode and slashes, so non-ASCII transcript content stays readable instead of `\uXXXX` escapes; existing rows keep decoding unchanged.
+- Each delegation to a sub-agent starts its own conversation: `AgentTool` clones the wrapped agent per call, so a remembering sub-agent no longer continues the previous delegation's conversation.
+
+### Fixed
+
+- Store fake assertions match plain provider file IDs (`file_123`, `ProviderDocument('file_456')`) in addition to `fake_file_*` IDs and friendly names, for added and removed files alike.
+- The Responses finish reason reports tool calls when any completed `function_call` is present in the output, even when reasoning or message items follow it, instead of losing the tool calls behind the trailing item.
+
 ## [2.3.0]
 
 ### Added
@@ -28,8 +48,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Provider tool events carry the `invocation_id` they belong to.
 - The run logs a warning naming the provider tools a provider skipped because it does not support them.
 - `SimilaritySearch` subclasses can override the search through `search()`; the `using` callback is now optional.
-- Optional MCP support: MCP is disabled by default and no longer required to install. Install either the `crustum/mcp` or the `cakedc/cakephp-mcp` package and select it with the `Ai.mcp.driver` setting (`AI_MCP_DRIVER` env). Without a package the application boots and agents run normally; any explicit MCP use fails with a clear error telling what to install and enable.
-- Second MCP stack: agents can use tools from `cakedc/cakephp-mcp` servers through a named `Mcp.clients` entry, with the same tool behavior as the `crustum/mcp` stack (raw server tool names, structured results as JSON, tool errors with the standard prefix). Only app mode is supported: per-user OAuth sign-in, the tool catalog, and in-process hosting of `cakedc` server tools are out of scope.
 
 ### Changed
 

@@ -5,10 +5,20 @@ namespace Crustum\Ai\Providers;
 
 use Cake\Event\EventManager;
 use Cake\Event\EventManagerInterface;
+use Crustum\Ai\Contracts\Gateway\ClassificationGateway;
+use Crustum\Ai\Contracts\Gateway\EmbeddingGateway;
 use Crustum\Ai\Contracts\Gateway\StepTextGateway;
+use Crustum\Ai\Contracts\Providers\ClassificationProvider;
+use Crustum\Ai\Contracts\Providers\EmbeddingProvider;
 use Crustum\Ai\Contracts\Providers\TextProvider;
+use Crustum\Ai\Gateway\LaravelCloud\LaravelCloudClassificationGateway;
 use Crustum\Ai\Gateway\LaravelCloud\LaravelCloudGateway;
+use Crustum\Ai\Gateway\LaravelCloud\LaravelCloudOpenResponsesGateway;
+use Crustum\Ai\Providers\Trait\ClassifiesTrait;
+use Crustum\Ai\Providers\Trait\GeneratesEmbeddingsTrait;
 use Crustum\Ai\Providers\Trait\GeneratesTextTrait;
+use Crustum\Ai\Providers\Trait\HasClassificationGatewayTrait;
+use Crustum\Ai\Providers\Trait\HasEmbeddingGatewayTrait;
 use Crustum\Ai\Providers\Trait\HasTextGatewayTrait;
 use Crustum\Ai\Providers\Trait\StreamsTextTrait;
 use Override;
@@ -16,9 +26,13 @@ use Override;
 /**
  * Laravel Cloud AI gateway provider.
  */
-class LaravelCloudProvider extends Provider implements TextProvider
+class LaravelCloudProvider extends Provider implements ClassificationProvider, EmbeddingProvider, TextProvider
 {
+    use ClassifiesTrait;
+    use GeneratesEmbeddingsTrait;
     use GeneratesTextTrait;
+    use HasClassificationGatewayTrait;
+    use HasEmbeddingGatewayTrait;
     use HasTextGatewayTrait;
     use StreamsTextTrait;
 
@@ -79,7 +93,7 @@ class LaravelCloudProvider extends Provider implements TextProvider
      */
     public function defaultTextModel(): string
     {
-        return $this->config['models']['text']['default'] ?? 'anthropic/claude-sonnet-5';
+        return $this->config['models']['text']['default'] ?? 'anthropic/claude-sonnet-5-5';
     }
 
     /**
@@ -89,7 +103,7 @@ class LaravelCloudProvider extends Provider implements TextProvider
      */
     public function cheapestTextModel(): string
     {
-        return $this->config['models']['text']['cheapest'] ?? 'anthropic/claude-haiku-4-5';
+        return $this->config['models']['text']['cheapest'] ?? 'anthropic/claude-haiku-5-5';
     }
 
     /**
@@ -100,5 +114,69 @@ class LaravelCloudProvider extends Provider implements TextProvider
     public function smartestTextModel(): string
     {
         return $this->config['models']['text']['smartest'] ?? 'anthropic/claude-opus-5-5';
+    }
+
+    /**
+     * Get the provider's embedding gateway.
+     *
+     * @return \Crustum\Ai\Contracts\Gateway\EmbeddingGateway
+     */
+    public function embeddingGateway(): EmbeddingGateway
+    {
+        return $this->embeddingGateway ??= new LaravelCloudOpenResponsesGateway($this->events);
+    }
+
+    /**
+     * Get the name of the default embeddings model.
+     *
+     * @return string
+     */
+    public function defaultEmbeddingsModel(): string
+    {
+        return $this->config['models']['embeddings']['default'] ?? 'amazon/nova-2-multimodal-embeddings';
+    }
+
+    /**
+     * Get the default dimensions of the default embeddings model.
+     *
+     * @return int
+     */
+    public function defaultEmbeddingsDimensions(): int
+    {
+        return $this->config['models']['embeddings']['dimensions'] ?? 1024;
+    }
+
+    /**
+     * Get the provider's classification gateway.
+     *
+     * @return \Crustum\Ai\Contracts\Gateway\ClassificationGateway
+     */
+    public function classificationGateway(): ClassificationGateway
+    {
+        if (!isset($this->classificationGateway)) {
+            $this->classificationGateway = new LaravelCloudClassificationGateway();
+        }
+
+        return $this->classificationGateway;
+    }
+
+    /**
+     * Get the name of the default classification model.
+     *
+     * @return string
+     */
+    public function defaultClassificationModel(): string
+    {
+        return $this->config['models']['classification']['default'] ?? 'cloudflare/clef-2';
+    }
+
+    /**
+     * Determine if the provider can classify attachments alongside the state.
+     *
+     * @return bool
+     */
+    public function supportsClassificationAttachments(): bool
+    {
+        return true;
     }
 }

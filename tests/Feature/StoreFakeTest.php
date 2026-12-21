@@ -18,6 +18,7 @@ use Crustum\Ai\Store;
 use Crustum\Ai\Stores;
 use Crustum\Ai\Test\Support\TestFile;
 use Laminas\Diactoros\UploadedFile;
+use PHPUnit\Framework\ExpectationFailedException;
 
 describe('store operations', function (): void {
     test('stores can be faked', function (): void {
@@ -256,6 +257,33 @@ describe('file assertions', function (): void {
 
         $store->assertNotRemoved(fn($fileId): bool => $fileId === 'file_456');
     });
+
+    test('can assert provider file ids added to and removed from store', function (): void {
+        Stores::fake();
+
+        $store = Stores::get('vs_123');
+
+        $store->add('file_123');
+        $store->add(new ProviderDocument('file_456'));
+        $store->remove('file_789');
+
+        $store->assertAdded('file_123');
+        $store->assertAdded('file_456');
+        $store->assertRemoved('file_789');
+
+        $store->assertNotAdded('file_789');
+        $store->assertNotRemoved('file_123');
+    });
+
+    test('asserting a provider file id was not added fails when it was added', function (): void {
+        Stores::fake();
+
+        $store = Stores::get('vs_123');
+
+        $store->add('file_123');
+
+        $store->assertNotAdded('file_123');
+    })->throws(ExpectationFailedException::class);
 });
 
 describe('listing documents', function (): void {
