@@ -3,8 +3,10 @@ declare(strict_types=1);
 
 use Cake\Queue\Job\Message;
 use Crustum\Ai\Ai;
+use Crustum\Ai\AiManager;
 use Crustum\Ai\Job\PendingDispatch;
 use Crustum\Ai\Queue\AiJobProcessor;
+use Crustum\Ai\Registry\ProviderRegistry;
 use Crustum\Ai\Test\Fixtures\Jobs\FailingJob;
 use Crustum\Ai\Test\Fixtures\Jobs\NestedOnDemandDispatchJob;
 use Crustum\Ai\Test\Fixtures\Jobs\OnDemandBuildingJob;
@@ -279,7 +281,7 @@ test('on-demand providers survive a nested sync dispatch and flush after the out
 
 test('on-demand providers flush for a manager override without a container', function (): void {
     $container = Ai::container();
-    $manager = new \Crustum\Ai\AiManager(new \Crustum\Ai\Registry\ProviderRegistry());
+    $manager = new AiManager(new ProviderRegistry());
     $built = $manager->build([
         'driver' => 'anthropic',
         'key' => 'tenant-key',

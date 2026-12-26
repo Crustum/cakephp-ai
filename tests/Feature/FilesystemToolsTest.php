@@ -419,8 +419,13 @@ test('path traversal cannot read, write, copy or delete outside the root', funct
             ->toBe('File [../secret-outside.txt] does not exist.')
             ->and(file_get_contents($outsideSecret))->toBe('outside-secret');
     } finally {
-        @unlink($outsideSecret);
-        @unlink($outsideEvil);
+        if (file_exists($outsideSecret)) {
+            unlink($outsideSecret);
+        }
+
+        if (file_exists($outsideEvil)) {
+            unlink($outsideEvil);
+        }
     }
 });
 

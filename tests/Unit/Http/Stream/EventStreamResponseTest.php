@@ -15,7 +15,7 @@ test('a failure mid-stream is logged with the real message while the wire frame 
             throw new RuntimeException('Connection refused at db.internal:3306');
         })();
 
-        $response = new class($events) extends EventStreamResponse {
+        $response = new class ($events) extends EventStreamResponse {
             public function streamNow(): void
             {
                 $this->streamData();

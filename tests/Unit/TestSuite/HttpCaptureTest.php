@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use Crustum\Ai\Http\HttpClientFactory;
 use Crustum\Ai\TestSuite\Capture\HttpCapture;
+use GuzzleHttp\Exception\GuzzleException;
 
 afterEach(function (): void {
     HttpCapture::reset();
@@ -38,5 +39,5 @@ test('real requests pass through only when explicitly allowed', function (): voi
     HttpCapture::allowRealRequests();
 
     expect(fn() => HttpClientFactory::create(1)->post('https://127.0.0.1:9/unmatched', '{}'))
-        ->toThrow(\GuzzleHttp\Exception\GuzzleException::class);
+        ->toThrow(GuzzleException::class);
 });

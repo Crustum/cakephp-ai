@@ -9,6 +9,8 @@ use Crustum\Ai\AiManager;
 use Crustum\Ai\AiPlugin;
 use Crustum\Ai\AnonymousAgent;
 use Crustum\Ai\Registry\ProviderRegistry;
+use InvalidArgumentException;
+use stdClass;
 
 beforeEach(function (): void {
     $container = new Container();
@@ -51,7 +53,7 @@ test('manager methods are reachable via Ai::manager()', function (): void {
 
 test('clearInstances drops registered provider instances', function (): void {
     $manager = Ai::manager();
-    $instance = new \stdClass();
+    $instance = new stdClass();
     $manager->registerProviderInstance('custom-x', $instance);
 
     expect($manager->provider('custom-x'))->toBe($instance);
@@ -59,7 +61,7 @@ test('clearInstances drops registered provider instances', function (): void {
     $manager->clearInstances();
 
     expect(fn() => $manager->provider('custom-x'))
-        ->toThrow(\InvalidArgumentException::class, "Provider 'custom-x' is not configured.");
+        ->toThrow(InvalidArgumentException::class, "Provider 'custom-x' is not configured.");
 });
 
 test('Ai::make resolves named constructor arguments via ReflectionContainer', function (): void {

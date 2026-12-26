@@ -6,6 +6,7 @@ namespace Crustum\Ai\Test\Unit;
 use Cake\Core\Configure;
 use Crustum\Ai\AiManager;
 use Crustum\Ai\Registry\ProviderRegistry;
+use stdClass;
 
 beforeEach(function (): void {
     $this->registry = new ProviderRegistry();
@@ -33,8 +34,8 @@ test('clearInstances clears registry', function (): void {
 });
 
 test('registering a single provider instance keeps previously registered instances', function (): void {
-    $alpha = new \stdClass();
-    $beta = new \stdClass();
+    $alpha = new stdClass();
+    $beta = new stdClass();
 
     $this->manager->registerProviderInstance('alpha', $alpha);
     $this->manager->registerProviderInstance('beta', $beta);
@@ -44,8 +45,8 @@ test('registering a single provider instance keeps previously registered instanc
 });
 
 test('registering multiple provider instances replaces previously registered instances', function (): void {
-    $this->manager->registerProviderInstance('alpha', new \stdClass());
-    $this->manager->registerProviderInstances(['beta' => new \stdClass()]);
+    $this->manager->registerProviderInstance('alpha', new stdClass());
+    $this->manager->registerProviderInstances(['beta' => new stdClass()]);
 
     expect($this->registry->has('alpha'))->toBeFalse()
         ->and($this->registry->has('beta'))->toBeTrue();

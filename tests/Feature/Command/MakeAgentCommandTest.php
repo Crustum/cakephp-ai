@@ -6,7 +6,7 @@ use Crustum\Ai\Contracts\HasStructuredOutput;
 use Crustum\JsonSchema\JsonSchemaTypeFactory;
 
 it('can create an agent class', function (): void {
-    $this->exec('bake agent Test');
+    $this->exec('bake agent Test', ['n']);
 
     $this->assertExitCode(Command::CODE_SUCCESS);
     expect(aiBakeClassPath('Agents/TestAgent.php'))->toBeFile();
@@ -38,16 +38,36 @@ it('can create a structured agent class', function (): void {
         ->and(array_keys($agent->schema(new JsonSchemaTypeFactory())))->toBe(['value']);
 });
 
+it('asks whether the agent generates structured output when not specified', function (): void {
+    $this->exec('bake agent Interactive', ['y']);
+
+    $this->assertExitCode(Command::CODE_SUCCESS);
+
+    $content = (string)file_get_contents(aiBakeClassPath('Agents/InteractiveAgent.php'));
+
+    expect($content)->toContain('HasStructuredOutput');
+});
+
+it('defaults to a plain agent when the structured question is declined', function (): void {
+    $this->exec('bake agent Plain', ['n']);
+
+    $this->assertExitCode(Command::CODE_SUCCESS);
+
+    $content = (string)file_get_contents(aiBakeClassPath('Agents/PlainAgent.php'));
+
+    expect($content)->not->toContain('HasStructuredOutput');
+});
+
 it('has bake templates available from the plugin', function (): void {
     expect(aiBakeTemplatePath('Agent', 'agent'))->toBeFile()
         ->and(aiBakeTemplatePath('Agent', 'structured_agent'))->toBeFile();
 });
 
 it('respects force flag for existing files', function (): void {
-    $this->exec('bake agent Test');
+    $this->exec('bake agent Test', ['n']);
     $this->assertExitCode(Command::CODE_SUCCESS);
 
-    $this->exec('bake agent Test --force');
+    $this->exec('bake agent Test --force', ['n']);
     $this->assertExitCode(Command::CODE_SUCCESS);
 
     expect(aiBakeClassPath('Agents/TestAgent.php'))->toBeFile();

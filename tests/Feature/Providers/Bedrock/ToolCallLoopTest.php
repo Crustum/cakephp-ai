@@ -10,6 +10,7 @@ use Crustum\Ai\Messages\UserMessage;
 use Crustum\Ai\Responses\StructuredTextResponse;
 use Crustum\Ai\Responses\TextResponse;
 use Crustum\Ai\Streaming\Event\StreamEnd;
+use Crustum\Ai\Streaming\Event\TextDelta;
 use Crustum\Ai\Streaming\Event\ToolResult as ToolResultEvent;
 use Crustum\Ai\Test\Fixtures\Agents\AssistantAgent;
 use Crustum\Ai\Test\Fixtures\Pipeline\DependentStepMiddleware;
@@ -343,18 +344,20 @@ describe('tool call loop', function (): void {
         };
 
         expect(function () use ($gateway, $stopCheck, &$events): void {
-            foreach ((new TextGenerationLoop($gateway))->stream(
-                'inv-1',
-                $this->bedrockProvider(),
-                'anthropic.claude-opus-4-7-v1:0',
-                null,
-                stopCheck: $stopCheck,
-            ) as $event) {
+            foreach (
+                (new TextGenerationLoop($gateway))->stream(
+                    'inv-1',
+                    $this->bedrockProvider(),
+                    'anthropic.claude-opus-4-7-v1:0',
+                    null,
+                    stopCheck: $stopCheck,
+                ) as $event
+            ) {
                 $events[] = $event;
             }
         })->toThrow(StoppedException::class, 'The stream was stopped.');
 
-        $textDeltas = array_values(array_filter($events, fn($event): bool => $event instanceof \Crustum\Ai\Streaming\Event\TextDelta));
+        $textDeltas = array_values(array_filter($events, fn($event): bool => $event instanceof TextDelta));
 
         expect(count($textDeltas))->toBeLessThan(3)
             ->and(array_filter($events, fn($event): bool => $event instanceof StreamEnd))->toBe([]);

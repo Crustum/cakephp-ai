@@ -2,10 +2,13 @@
 declare(strict_types=1);
 
 use Cake\Core\Configure;
+use Cake\Event\EventManager;
 use Crustum\Ai\Ai;
 use Crustum\Ai\Contracts\Agent;
 use Crustum\Ai\Contracts\HasProviderOptions;
+use Crustum\Ai\Contracts\Providers\Provider;
 use Crustum\Ai\Enums\Lab;
+use Crustum\Ai\Gateway\Groq\GroqGateway;
 use Crustum\Ai\Streaming\Event\ReasoningDelta;
 use Crustum\Ai\Streaming\Event\ReasoningEnd;
 use Crustum\Ai\Streaming\Event\ReasoningStart;
@@ -14,6 +17,7 @@ use Crustum\Ai\Streaming\Event\TextStart;
 use Crustum\Ai\Test\Fixtures\Agents\AssistantAgent;
 use Crustum\Ai\Test\Support\Http\AiHttpRequest;
 use Crustum\Ai\Trait\PromptableTrait;
+use Laminas\Diactoros\StreamFactory;
 
 beforeEach(function (): void {
     Configure::write('Ai.providers.groq', [
@@ -103,20 +107,20 @@ test('streaming emits reasoning events before the text', function (): void {
 
 test('streamed reasoning is not replayed into the step response', function (): void {
     $provider = Ai::manager()->provider('groq');
-    $body = (new \Laminas\Diactoros\StreamFactory())->createStream($this->ssePayload([
+    $body = (new StreamFactory())->createStream($this->ssePayload([
         $this->chatChunk(['role' => 'assistant', 'reasoning' => 'Let me ']),
         $this->chatChunk(['reasoning' => 'think...']),
         $this->chatChunk(['content' => 'Hello']),
         $this->chatChunkFinish('stop', ['prompt_tokens' => 1, 'completion_tokens' => 1]),
     ]));
 
-    $gateway = new class extends \Crustum\Ai\Gateway\Groq\GroqGateway {
+    $gateway = new class extends GroqGateway {
         public function __construct()
         {
-            parent::__construct(\Cake\Event\EventManager::instance());
+            parent::__construct(EventManager::instance());
         }
 
-        public function process(\Crustum\Ai\Contracts\Providers\Provider $provider, object $streamBody): Generator
+        public function process(Provider $provider, object $streamBody): Generator
         {
             return $this->processTextStream('inv-1', $provider, 'model', $streamBody);
         }
