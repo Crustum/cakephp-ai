@@ -363,14 +363,6 @@ return [
         ],
 
         /**
-         * Broadcasting integration configuration
-         */
-        'broadcasting' => [
-            'enabled' => env('AI_BROADCASTING_ENABLED', false),
-            'channel' => env('AI_BROADCASTING_CHANNEL', 'ai'),
-        ],
-
-        /**
          * Queue integration configuration
          *
          * Ai jobs never share the application's `default` queue: they run
@@ -380,7 +372,6 @@ return [
          * queue that worker consumes.
          */
         'queue' => [
-            'enabled' => env('AI_QUEUE_ENABLED', false),
             'connection' => env('AI_QUEUE_CONNECTION', 'ai'),
             'queue' => env('AI_QUEUE_NAME', 'ai'),
         ],
@@ -410,14 +401,6 @@ return [
          */
         'mcp' => [
             'driver' => env('AI_MCP_DRIVER', 'auto'),
-        ],
-
-        /**
-         * Storage configuration for conversations and files
-         */
-        'storage' => [
-            'driver' => env('AI_STORAGE_DRIVER', 'database'),
-            'table' => env('AI_STORAGE_TABLE', 'ai_conversations'),
         ],
 
         /**

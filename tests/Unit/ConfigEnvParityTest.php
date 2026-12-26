@@ -96,6 +96,16 @@ test('shipped config carries no dead provider timeout keys', function (): void {
         ->and($config['providers']['openai'])->not->toHaveKey('timeout');
 });
 
+test('shipped config carries no dead queue broadcasting or storage keys', function (): void {
+    $config = loadAiConfigWithEnv([]);
+
+    expect($config)->not->toHaveKey('broadcasting')
+        ->and($config)->not->toHaveKey('storage')
+        ->and($config['queue'])->not->toHaveKey('enabled')
+        ->and($config['queue']['connection'])->toBe('ai')
+        ->and($config['queue']['queue'])->toBe('ai');
+});
+
 test('shipped model defaults match provider fallbacks', function (): void {
     $config = loadAiConfigWithEnv([
         'ANTHROPIC_TEXT_MODEL_CHEAPEST' => null,
