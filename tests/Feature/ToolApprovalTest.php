@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use Cake\Core\Configure;
+use Cake\Http\Response as CakeHttpResponse;
 use Crustum\Ai\Ai;
 use Crustum\Ai\Approvals\ApprovalMismatchException;
 use Crustum\Ai\Approvals\Decision;
@@ -235,8 +236,10 @@ test('an approval mismatch renders as a 409 carrying the pending approvals', fun
 
     $response = $exception->render();
 
-    expect($response->getStatusCode())->toBe(409)
-        ->and(json_decode($response->getBody()->getContents(), true))->toBe([
+    expect($response)->toBeInstanceOf(CakeHttpResponse::class)
+        ->and($response->getHeaderLine('Content-Type'))->toContain('application/json')
+        ->and($response->getStatusCode())->toBe(409)
+        ->and(json_decode((string)$response->getBody(), true))->toBe([
             'message' => 'Approval decisions do not match the pending tool calls.',
             'approvals' => [[
                 'id' => 'call-1',

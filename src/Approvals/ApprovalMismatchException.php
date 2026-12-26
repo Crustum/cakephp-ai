@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace Crustum\Ai\Approvals;
 
 use Cake\Collection\CollectionInterface;
-use Cake\Http\Client\Response;
+use Cake\Http\Response;
 use Crustum\Ai\Exception\AiException;
 
 /**
@@ -24,16 +24,20 @@ class ApprovalMismatchException extends AiException
     /**
      * Render the exception as a 409 response carrying the pending approvals.
      *
-     * @return \Cake\Http\Client\Response
+     * @return \Cake\Http\Response
      */
     public function render(): Response
     {
-        return new Response(['HTTP/1.1 409 Conflict'], json_encode([
-            'message' => $this->getMessage(),
-            'approvals' => array_map(
-                fn(PendingApproval $approval): array => $approval->toArray(),
-                $this->pendingApprovals->toList(),
-            ),
-        ]));
+        return new Response([
+            'body' => (string)json_encode([
+                'message' => $this->getMessage(),
+                'approvals' => array_map(
+                    fn(PendingApproval $approval): array => $approval->toArray(),
+                    $this->pendingApprovals->toList(),
+                ),
+            ]),
+            'status' => 409,
+            'type' => 'application/json',
+        ]);
     }
 }
