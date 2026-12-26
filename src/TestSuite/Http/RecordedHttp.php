@@ -141,6 +141,13 @@ class RecordedHttp implements ArrayAccess
     /**
      * Determine whether a follow-up request includes tool output for a tool.
      *
+     * OpenAI `function_call_output` items carry no tool name; the name
+     * lives on the preceding `function_call` item with the same
+     * `call_id`. When that pairing is present in this payload the match
+     * is strict by call id. When the name is not in the payload at all
+     * (e.g. a `previous_response_id` continuation sending only outputs),
+     * the tool argument cannot be verified and any output matches.
+     *
      * @param string|null $tool Optional tool name when the provider includes it
      * @return bool
      */
@@ -152,6 +159,8 @@ class RecordedHttp implements ArrayAccess
             return false;
         }
 
+        $namesByCallId = [];
+
         foreach ($input as $item) {
             if (!is_array($item)) {
                 continue;
@@ -159,10 +168,31 @@ class RecordedHttp implements ArrayAccess
 
             $type = $item['type'] ?? null;
 
-            if (
-                $type === 'function_call_output'
-                && ($tool === null || !isset($item['name']) || $item['name'] === $tool)
-            ) {
+            if ($type === 'function_call' && isset($item['call_id'], $item['name']) && is_string($item['name'])) {
+                $namesByCallId[(string)$item['call_id']] = $item['name'];
+
+                continue;
+            }
+
+            if ($type !== 'function_call_output') {
+                continue;
+            }
+
+            if ($tool === null) {
+                return true;
+            }
+
+            $callId = isset($item['call_id']) ? (string)$item['call_id'] : null;
+
+            if ($callId !== null && isset($namesByCallId[$callId])) {
+                if ($namesByCallId[$callId] === $tool) {
+                    return true;
+                }
+
+                continue;
+            }
+
+            if (!isset($item['name']) || $item['name'] === $tool) {
                 return true;
             }
         }
