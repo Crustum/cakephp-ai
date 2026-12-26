@@ -103,6 +103,11 @@ test('parameterized rules are rejected with a clear exception instead of a raw e
         ->toThrow(InvalidArgumentException::class, 'Unsupported validation rule [' . $rule . ']');
 })->with(['max:5', 'in:red,blue', 'between:1,5']);
 
+test('bare rules that require parameters are rejected with a clear exception', function (string $rule): void {
+    expect(fn(): array => (new Request(['name' => 'abcdef']))->validate(['name' => 'required|' . $rule]))
+        ->toThrow(InvalidArgumentException::class, 'Unsupported validation rule [' . $rule . ']');
+})->with(['inList', 'maxLength', 'minLength']);
+
 test('unknown rules are rejected with a clear exception instead of a raw error', function (): void {
     expect(fn(): array => (new Request(['x' => 'y']))->validate(['x' => 'required|frobnicate']))
         ->toThrow(InvalidArgumentException::class, 'Unknown validation rule [frobnicate]');

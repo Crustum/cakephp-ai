@@ -8,6 +8,7 @@ use Cake\Validation\Validation;
 use Cake\Validation\Validator;
 use Crustum\Ai\Exception\ValidationException;
 use InvalidArgumentException;
+use ReflectionMethod;
 
 /**
  * Tool Request
@@ -288,6 +289,15 @@ class Request implements ArrayAccess
                 if (!method_exists(Validation::class, $rule)) {
                     throw new InvalidArgumentException(sprintf(
                         'Unknown validation rule [%s] for field [%s].',
+                        $rule,
+                        $field,
+                    ));
+                }
+
+                if ((new ReflectionMethod(Validation::class, $rule))->getNumberOfRequiredParameters() > 1) {
+                    throw new InvalidArgumentException(sprintf(
+                        'Unsupported validation rule [%s] for field [%s]: rule parameters are not supported; '
+                        . 'pass a configured Cake Validator instance for parameterized rules.',
                         $rule,
                         $field,
                     ));

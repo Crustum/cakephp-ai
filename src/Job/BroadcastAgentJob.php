@@ -14,6 +14,7 @@ use Crustum\Ai\Streaming\Event\StreamEvent;
 use Crustum\Ai\Utility\Uuid;
 use Crustum\Broadcasting\Channel\Channel;
 use Interop\Queue\Processor;
+use InvalidArgumentException;
 use Throwable;
 
 /**
@@ -40,12 +41,13 @@ class BroadcastAgentJob implements AiJobInterface
      */
     public function failed(Throwable $exception, array $data = []): void
     {
-        /** @var \Crustum\Broadcasting\Channel\Channel|array<\Crustum\Broadcasting\Channel\Channel> $channels */
         $channels = static::unpack($data['channels'] ?? null);
 
         if (!$channels instanceof Channel && !is_array($channels)) {
-            throw new \InvalidArgumentException('Job payload [channels] is missing or invalid.');
+            throw new InvalidArgumentException('Job payload [channels] is missing or invalid.');
         }
+
+        /** @var \Crustum\Broadcasting\Channel\Channel|array<\Crustum\Broadcasting\Channel\Channel> $channels */
         $invocationId = isset($data['invocationId']) && is_string($data['invocationId'])
             ? $data['invocationId']
             : Uuid::v7();
@@ -138,12 +140,13 @@ class BroadcastAgentJob implements AiJobInterface
         $agent = static::unpackPayload($data, 'agent', Agent::class);
         /** @var \Crustum\Ai\Approvals\Decisions|string $prompt */
         $prompt = static::unpack($data['prompt'] ?? null) ?? '';
-        /** @var \Crustum\Broadcasting\Channel\Channel|array<\Crustum\Broadcasting\Channel\Channel> $channels */
         $channels = static::unpack($data['channels'] ?? null);
 
         if (!$channels instanceof Channel && !is_array($channels)) {
-            throw new \InvalidArgumentException('Job payload [channels] is missing or invalid.');
+            throw new InvalidArgumentException('Job payload [channels] is missing or invalid.');
         }
+
+        /** @var \Crustum\Broadcasting\Channel\Channel|array<\Crustum\Broadcasting\Channel\Channel> $channels */
 
         /** @var array<mixed> $attachments */
         $attachments = static::unpack($data['attachments'] ?? null) ?? [];

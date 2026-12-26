@@ -237,7 +237,7 @@ class McpServerTool implements Approvable, Tool
                 $isError = $response->isError();
             }
 
-            if ($found && $appUri !== null) {
+            if ($appUri !== null) {
                 break;
             }
         }

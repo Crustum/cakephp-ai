@@ -56,12 +56,12 @@ class InvalidToolInputException extends ValidationException
             'body' => (string)json_encode([
                 'message' => $this->getMessage(),
                 'errors' => $this->errors(),
-                'approvals' => $this->pendingApprovals === null
-                    ? []
-                    : array_map(
+                'approvals' => $this->pendingApprovals instanceof CollectionInterface
+                    ? array_map(
                         fn(PendingApproval $approval): array => $approval->toArray(),
                         $this->pendingApprovals->toList(),
-                    ),
+                    )
+                    : [],
             ]),
             'status' => $this->getCode(),
             'type' => 'application/json',
