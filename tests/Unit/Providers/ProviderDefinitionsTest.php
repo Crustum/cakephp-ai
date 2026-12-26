@@ -67,6 +67,47 @@ test('shipped config resolves the expected provider class and capabilities', fun
     expect($actual)->toBe($capabilities);
 })->with('provider-definitions');
 
+test('provider credentials expose key values from key and apiKey config', function (string $name, string $class, array $capabilities): void {
+    $withKey = new $class(['name' => $name, 'driver' => $name, 'key' => 'secret-key']);
+    $withApiKey = new $class(['name' => $name, 'driver' => $name, 'apiKey' => 'legacy-key']);
+    $missing = new $class(['name' => $name, 'driver' => $name]);
+
+    expect($withKey->providerCredentials()['key'] ?? null)->toBe('secret-key')
+        ->and($withApiKey->providerCredentials()['key'] ?? null)->toBe('legacy-key');
+
+    if ($name === 'bedrock') {
+        expect($missing->providerCredentials())->toBe([]);
+    } elseif ($name === 'ollama') {
+        expect($missing->providerCredentials())->toBe(['key' => '']);
+    } else {
+        expect($missing->providerCredentials())->toBe(['key' => null]);
+    }
+})->with('provider-definitions');
+
+test('azure additional configuration defaults and normalization', function (): void {
+    $empty = new AzureOpenAiProvider(['name' => 'azure', 'driver' => 'azure']);
+    $custom = new AzureOpenAiProvider([
+        'name' => 'azure',
+        'driver' => 'azure',
+        'url' => 'https://example.openai.azure.com/',
+        'api_version' => '2024-10-21',
+        'store' => false,
+        'headers' => ['x-test' => '1'],
+    ]);
+
+    expect($empty->additionalConfiguration())->toBe([
+        'url' => '',
+        'api_version' => '2025-04-01-preview',
+        'store' => true,
+        'headers' => [],
+    ])->and($custom->additionalConfiguration())->toBe([
+        'url' => 'https://example.openai.azure.com',
+        'api_version' => '2024-10-21',
+        'store' => false,
+        'headers' => ['x-test' => '1'],
+    ]);
+});
+
 test('shipped model defaults match provider fallbacks', function (string $name, string $class, array $capabilities): void {
     $shipped = Ai::manager()->provider($name);
     $empty = new $class(['name' => $name, 'driver' => $name]);

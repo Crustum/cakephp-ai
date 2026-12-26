@@ -80,6 +80,34 @@ test('boolean env keys keep their defaults when unset', function (): void {
         ->and($config['conversations']['generate_title'])->toBeTrue();
 });
 
+test('bedrock env values reach the shipped config', function (): void {
+    $config = loadAiConfigWithEnv([
+        'AWS_ACCESS_KEY_ID' => 'AKIAEXAMPLE',
+        'AWS_SECRET_ACCESS_KEY' => 'secret-example',
+        'AWS_BEARER_TOKEN_BEDROCK' => 'bearer-example',
+        'AWS_SESSION_TOKEN' => 'session-example',
+        'AWS_REGION' => 'eu-west-1',
+        'AWS_USE_DEFAULT_CREDENTIALS' => 'false',
+        'AWS_BEDROCK_ASSUME_ROLE_ARN' => 'arn:aws:iam::123456789012:role/example',
+        'AWS_BEDROCK_ASSUME_ROLE_SESSION_NAME' => 'ai-session',
+        'AWS_BEDROCK_ASSUME_ROLE_DURATION_SECONDS' => '900',
+        'AWS_BEDROCK_ASSUME_ROLE_EXTERNAL_ID' => 'external-example',
+    ]);
+
+    expect($config['providers']['bedrock']['access_key_id'])->toBe('AKIAEXAMPLE')
+        ->and($config['providers']['bedrock']['secret_access_key'])->toBe('secret-example')
+        ->and($config['providers']['bedrock']['key'])->toBe('bearer-example')
+        ->and($config['providers']['bedrock']['session_token'])->toBe('session-example')
+        ->and($config['providers']['bedrock']['region'])->toBe('eu-west-1')
+        ->and($config['providers']['bedrock']['use_default_credential_provider'])->toBeFalse()
+        ->and($config['providers']['bedrock']['assume_role'])->toBe([
+            'arn' => 'arn:aws:iam::123456789012:role/example',
+            'session_name' => 'ai-session',
+            'duration_seconds' => '900',
+            'external_id' => 'external-example',
+        ]);
+});
+
 test('embeddings cache store falls back to CACHE_STORE', function (): void {
     $config = loadAiConfigWithEnv([
         'AI_EMBEDDINGS_CACHE_STORE' => '',

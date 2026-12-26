@@ -343,8 +343,12 @@ class HttpCapture
             return [$methods, []];
         }
 
-        if (!str_starts_with($pattern, 'http://') && !str_starts_with($pattern, 'https://')) {
-            $pattern = 'https://' . ltrim($pattern, '/');
+        if (
+            !str_starts_with($pattern, '/')
+            && !str_starts_with($pattern, 'http://')
+            && !str_starts_with($pattern, 'https://')
+        ) {
+            $pattern = 'https://' . $pattern;
         }
 
         if (str_ends_with($pattern, '*') && !str_ends_with($pattern, '/*')) {

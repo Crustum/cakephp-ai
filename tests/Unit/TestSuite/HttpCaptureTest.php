@@ -26,6 +26,17 @@ test('unmatched requests fail fast instead of reaching the real handler', functi
         ->toThrow(RuntimeException::class, 'Stray HTTP request');
 });
 
+test('path-only fake patterns register and match by suffix', function (): void {
+    expect(HttpCapture::patternMatches('/v1/*', 'GET', 'https://api.openai.com/v1/models'))->toBeTrue();
+
+    HttpCapture::fake(['/v1/*' => HttpCapture::response(['ok' => true])]);
+
+    $response = HttpClientFactory::create()->get('https://api.openai.com/v1/models');
+
+    expect($response->getStatusCode())->toBe(200)
+        ->and($response->getJson())->toBe(['ok' => true]);
+});
+
 test('matching requests still resolve through the fake', function (): void {
     HttpCapture::fake(['POST api.openai.com/*' => HttpCapture::response(['ok' => true])]);
 
