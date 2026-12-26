@@ -112,7 +112,7 @@ return [
                     ],
                     'embeddings' => [
                         'default' => env('OPENAI_COMPATIBLE_EMBEDDINGS_MODEL'),
-                        'dimensions' => (int)env('OPENAI_COMPATIBLE_EMBEDDINGS_DIMENSIONS', 1536),
+                        'dimensions' => (int)env('OPENAI_COMPATIBLE_EMBEDDINGS_DIMENSIONS', 0),
                     ],
                 ],
             ],
@@ -138,7 +138,7 @@ return [
                     ],
                     'embeddings' => [
                         'default' => env('OLLAMA_EMBEDDINGS_MODEL', 'nomic-embed-text'),
-                        'dimensions' => (int)env('OLLAMA_EMBEDDINGS_DIMENSIONS', 768),
+                        'dimensions' => (int)env('OLLAMA_EMBEDDINGS_DIMENSIONS', 0),
                     ],
                 ],
             ],
@@ -190,7 +190,7 @@ return [
                 'models' => [
                     'text' => [
                         'default' => env('MISTRAL_TEXT_MODEL', 'mistral-large-4-0'),
-                        'cheapest' => env('MISTRAL_TEXT_MODEL_CHEAPEST', 'mistral-small-4'),
+                        'cheapest' => env('MISTRAL_TEXT_MODEL_CHEAPEST', 'mistral-small-2603'),
                         'smartest' => env('MISTRAL_TEXT_MODEL_SMARTEST', 'mistral-large-4-0'),
                     ],
                     'embeddings' => [
@@ -210,7 +210,7 @@ return [
                 'models' => [
                     'text' => [
                         'default' => env('ANTHROPIC_TEXT_MODEL', 'claude-sonnet-5-5'),
-                        'cheapest' => env('ANTHROPIC_TEXT_MODEL_CHEAPEST', 'claude-haiku-4-5-20251001'),
+                        'cheapest' => env('ANTHROPIC_TEXT_MODEL_CHEAPEST', 'claude-haiku-5-5'),
                         'smartest' => env('ANTHROPIC_TEXT_MODEL_SMARTEST', 'claude-fable-5-2'),
                     ],
                 ],

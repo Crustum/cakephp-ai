@@ -13,8 +13,10 @@ function loadAiConfigWithEnv(array $env): array
     }
 
     foreach ($env as $key => $value) {
-        $_ENV[$key] = $value;
-        putenv("{$key}={$value}");
+        if ($value !== null) {
+            $_ENV[$key] = $value;
+            putenv("{$key}={$value}");
+        }
     }
 
     try {
@@ -64,6 +66,20 @@ test('shipped config carries no dead provider timeout keys', function (): void {
 
     expect($config['providers']['openrouter'])->not->toHaveKey('timeout')
         ->and($config['providers']['openai'])->not->toHaveKey('timeout');
+});
+
+test('shipped model defaults match provider fallbacks', function (): void {
+    $config = loadAiConfigWithEnv([
+        'ANTHROPIC_TEXT_MODEL_CHEAPEST' => null,
+        'MISTRAL_TEXT_MODEL_CHEAPEST' => null,
+        'OLLAMA_EMBEDDINGS_DIMENSIONS' => null,
+        'OPENAI_COMPATIBLE_EMBEDDINGS_DIMENSIONS' => null,
+    ]);
+
+    expect($config['providers']['anthropic']['models']['text']['cheapest'])->toBe('claude-haiku-5-5')
+        ->and($config['providers']['mistral']['models']['text']['cheapest'])->toBe('mistral-small-2603')
+        ->and($config['providers']['ollama']['models']['embeddings']['dimensions'])->toBe(0)
+        ->and($config['providers']['openai-compatible']['models']['embeddings']['dimensions'])->toBe(0);
 });
 
 test('env example defaults match shipped config defaults', function (): void {
