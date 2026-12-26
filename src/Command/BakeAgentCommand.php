@@ -36,11 +36,11 @@ class BakeAgentCommand extends BakeAiCommand
     public function execute(Arguments $args, ConsoleIo $io): ?int
     {
         if (!$args->getOption('structured')) {
-            $this->structuredConfirmed = $io->askChoice(
+            $this->structuredConfirmed = strtolower($io->askChoice(
                 'Will your agent generate structured output?',
                 ['y', 'n'],
                 'n',
-            ) === 'y';
+            )) === 'y';
         }
 
         return parent::execute($args, $io);

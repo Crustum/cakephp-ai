@@ -48,6 +48,16 @@ it('asks whether the agent generates structured output when not specified', func
     expect($content)->toContain('HasStructuredOutput');
 });
 
+it('accepts an uppercase Y answer to the structured question', function (): void {
+    $this->exec('bake agent Uppercase', ['Y']);
+
+    $this->assertExitCode(Command::CODE_SUCCESS);
+
+    $content = (string)file_get_contents(aiBakeClassPath('Agents/UppercaseAgent.php'));
+
+    expect($content)->toContain('HasStructuredOutput');
+});
+
 it('defaults to a plain agent when the structured question is declined', function (): void {
     $this->exec('bake agent Plain', ['n']);
 
