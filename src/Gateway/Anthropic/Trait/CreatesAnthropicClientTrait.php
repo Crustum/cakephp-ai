@@ -211,7 +211,7 @@ trait CreatesAnthropicClientTrait
 
         $headers = array_filter([
             'anthropic-version' => $config['version'] ?? '2023-06-01',
-            'anthropic-beta' => $config['anthropic_beta'] ?? 'web-fetch-2025-09-10',
+            'anthropic-beta' => $this->anthropicBeta($provider),
         ]);
 
         if (Value::filled($key)) {
@@ -219,6 +219,17 @@ trait CreatesAnthropicClientTrait
         }
 
         return $this->mergeConfiguredHeaders($headers, $config['headers'] ?? []);
+    }
+
+    /**
+     * Get the Anthropic beta header value for this gateway.
+     *
+     * @param \Crustum\Ai\Contracts\Providers\Provider $provider Provider instance
+     * @return string
+     */
+    protected function anthropicBeta(Provider $provider): string
+    {
+        return (string)($provider->additionalConfiguration()['anthropic_beta'] ?? 'web-fetch-2025-09-10');
     }
 
     /**

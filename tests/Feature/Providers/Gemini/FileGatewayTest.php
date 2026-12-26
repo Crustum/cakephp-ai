@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use Cake\Core\Configure;
+use Crustum\Ai\Ai;
 use Crustum\Ai\Exception\InvalidApiKeyException;
 use Crustum\Ai\Files;
 use Crustum\Ai\Files\Document;
@@ -31,6 +32,23 @@ test('get file sends correct request', function (): void {
     aiAssertHttpSent(fn($request): bool => $request->method() === 'GET'
         && str_contains((string)$request->url(), 'v1beta/files/abc123')
         && $request->hasHeader('x-goog-api-key', 'test-gemini-key'));
+});
+
+test('file operations run without a timeout', function (): void {
+    aiHttpFake([
+        'generativelanguage.googleapis.com/*' => aiHttpResponse([
+            'name' => 'files/abc123',
+            'mimeType' => 'text/plain',
+        ]),
+    ]);
+
+    $provider = Ai::getManager()->provider('gemini');
+    $gateway = $provider->fileGateway();
+    $gateway->getFile($provider, 'abc123');
+
+    $timeout = new ReflectionProperty($gateway, 'geminiHttpTimeout');
+
+    expect($timeout->getValue($gateway))->toBe(0);
 });
 
 test('get file normalizes id with prefix', function (): void {

@@ -26,7 +26,8 @@ test('get file sends correct request', function (): void {
 
     aiAssertHttpSent(fn(AiHttpRequest $request): bool => $request->method() === 'GET'
         && $request->url() === 'https://api.anthropic.com/v1/files/file-abc123'
-        && $request->hasHeader('x-api-key', 'test-key'));
+        && $request->hasHeader('x-api-key', 'test-key')
+        && $request->hasHeader('anthropic-beta', 'files-api-2025-04-14'));
 });
 
 test('put file sends multipart upload', function (): void {

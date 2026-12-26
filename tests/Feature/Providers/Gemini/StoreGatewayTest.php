@@ -53,6 +53,20 @@ test('get store sends correct request', function (): void {
         && $request->hasHeader('x-goog-api-key', 'test-gemini-key'));
 });
 
+test('store operations run without a timeout', function (): void {
+    aiHttpFake([
+        'generativelanguage.googleapis.com/*' => aiHttpResponse(fakeStoreResponse()),
+    ]);
+
+    $provider = geminiProvider();
+    $gateway = $provider->storeGateway();
+    $gateway->getStore($provider, 'store123');
+
+    $timeout = new ReflectionProperty($gateway, 'geminiHttpTimeout');
+
+    expect($timeout->getValue($gateway))->toBe(0);
+});
+
 test('get store normalizes id with prefix', function (): void {
     aiHttpFake([
         'generativelanguage.googleapis.com/*' => aiHttpResponse(fakeStoreResponse()),

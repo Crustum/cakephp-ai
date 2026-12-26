@@ -7,6 +7,7 @@ use Cake\Event\EventManagerInterface;
 use Crustum\Ai\Contracts\Files\StorableFile;
 use Crustum\Ai\Contracts\Gateway\FileGateway;
 use Crustum\Ai\Contracts\Providers\FileProvider;
+use Crustum\Ai\Contracts\Providers\Provider;
 use Crustum\Ai\Enums\Lab;
 use Crustum\Ai\Gateway\Anthropic\Trait\CreatesAnthropicClientTrait;
 use Crustum\Ai\Gateway\Trait\EncodesResourceIdsTrait;
@@ -99,6 +100,17 @@ class AnthropicFileGateway implements FileGateway
             $provider->name(),
             fn(): HttpResponseInterface => $this->client($provider)->delete('files/' . $this->resourceId($fileId)),
         );
+    }
+
+    /**
+     * The Files API beta, regardless of the text beta configuration.
+     *
+     * @param \Crustum\Ai\Contracts\Providers\Provider $provider Provider instance
+     * @return string
+     */
+    protected function anthropicBeta(Provider $provider): string
+    {
+        return 'files-api-2025-04-14';
     }
 
     /**

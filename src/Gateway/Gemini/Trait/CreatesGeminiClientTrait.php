@@ -55,12 +55,22 @@ trait CreatesGeminiClientTrait
     protected function client(Provider $provider, ?int $timeout = null): static
     {
         $this->geminiHttpProvider = $provider;
-        $this->geminiHttpTimeout = $timeout ?? 60;
+        $this->geminiHttpTimeout = $timeout ?? $this->defaultTimeout();
         $this->geminiHttpStream = false;
         $this->geminiHttpUseUploadBaseUrl = false;
         $this->geminiHttpAttachments = [];
 
         return $this;
+    }
+
+    /**
+     * Timeout applied when a request does not pass one explicitly.
+     *
+     * @return int
+     */
+    protected function defaultTimeout(): int
+    {
+        return 60;
     }
 
     /**

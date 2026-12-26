@@ -32,6 +32,16 @@ class GeminiStoreGateway implements StoreGateway
     use HandlesGeminiErrorsTrait;
 
     /**
+     * Store operations run without a timeout, like the upstream endpoint client.
+     *
+     * @return int
+     */
+    protected function defaultTimeout(): int
+    {
+        return 0;
+    }
+
+    /**
      * Constructor.
      *
      * @param \Cake\Event\EventManagerInterface $events Event manager instance
