@@ -254,7 +254,7 @@ class DatabaseConversationStore implements ConversationStore, PaginatesConversat
             }
         }
 
-        $newest = $this->assistantRows($conversationId)->all()->toList()[0] ?? null;
+        $newest = $this->assistantRows($conversationId)->limit(1)->first();
 
         if (!$newest instanceof ConversationMessage) {
             return null;

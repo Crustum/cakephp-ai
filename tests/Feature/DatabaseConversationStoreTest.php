@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use Cake\Collection\Collection;
 use Cake\Core\Configure;
+use Cake\Database\Log\LoggedQuery;
 use Cake\Datasource\ConnectionManager;
 use Cake\Http\ServerRequest;
 use Cake\I18n\DateTime;
@@ -53,6 +54,8 @@ use Crustum\Ai\Test\Support\Database\ConversationFixtures;
 use Crustum\Ai\Test\Support\Database\ConversationSchema;
 use Crustum\Ai\Test\Support\Database\ConversationTable;
 use JMac\Testing\Double;
+use Psr\Log\AbstractLogger;
+use Psr\Log\NullLogger;
 use TestApp\Model\Entity\User;
 
 beforeEach(function (): void {
@@ -1273,6 +1276,66 @@ test('completing a turn stores no replay blocks and drops those of the paused ro
 
     expect($blocks)->toBe([[], []])
         ->and($messagesTable->get(ConversationFixtures::MESSAGE_ONE)->status)->toBe(MessageStatus::Completed);
+});
+
+test('resuming a settled turn fetches only the newest assistant row', function (): void {
+    $store = new DatabaseConversationStore();
+    $conversationId = $store->storeConversation('user', ConversationFixtures::PARTICIPANT, 'Tool conversation');
+
+    insertAssistantTurn($conversationId, ConversationFixtures::MESSAGE_ONE, '', [
+        assistantStep(
+            [['id' => 'call-1', 'name' => 'delete_file', 'arguments' => ['path' => 'b'], 'result' => 'deleted']],
+            [],
+            [['type' => 'thinking', 'signature' => 'sig-1'], ['type' => 'tool_use', 'id' => 'call-1']],
+        ),
+    ], [], ['provider' => 'anthropic']);
+
+    $prompt = new AgentPrompt(
+        new ToolUsingAgent(),
+        '',
+        [],
+        Double::for(TextProvider::class),
+        'test-model',
+        approvalDecisions: Decisions::from(['call-9' => true]),
+    );
+
+    $response = (new AgentResponse('invocation-id', 'Deleted b.', new TextUsage(), new Meta('anthropic')))
+        ->withSteps(collection([
+            new Step('Deleted b.', [], [], FinishReason::Stop, new TextUsage(), new Meta(), '', [['type' => 'thinking', 'signature' => 'sig-2'], ['type' => 'text', 'text' => 'Deleted b.']]),
+        ]));
+
+    $driver = ConnectionManager::get('test')->getDriver();
+    $logger = new class extends AbstractLogger {
+        /**
+         * @var array<int, string>
+         */
+        public array $queries = [];
+
+        public function log($level, $message, array $context = []): void
+        {
+            $query = $context['query'] ?? null;
+            $this->queries[] = $query instanceof LoggedQuery ? (string)$query : (string)$message;
+        }
+    };
+    $driver->setLogger($logger);
+
+    try {
+        $store->storeAssistantMessage($conversationId, 'user', ConversationFixtures::PARTICIPANT, $prompt, $response);
+    } finally {
+        $driver->setLogger(new NullLogger());
+        $driver->disableQueryLogging();
+    }
+
+    $hasLimitedFetch = false;
+    foreach ($logger->queries as $query) {
+        if (str_contains($query, 'agent_conversation_messages') && str_contains($query, 'LIMIT 1')) {
+            $hasLimitedFetch = true;
+
+            break;
+        }
+    }
+
+    expect($hasLimitedFetch)->toBeTrue();
 });
 
 test('a turn that pauses again keeps the replay blocks of the rows it resumed', function (): void {
