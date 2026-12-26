@@ -160,10 +160,19 @@ test('an invalid submission carries the errors and every pause to answer again',
 
         $this->fail('The submission should have been refused.');
     } catch (InvalidToolInputException $exception) {
+        $rendered = $exception->render();
+        $payload = json_decode((string)$rendered->getBody(), true);
+
         expect($exception->errors())->toBe(['toolu_1.answer' => ['The provided value must be one of: `Basic, Pro`']])
+            ->and($exception->messages())->toBe(['The provided value must be one of: `Basic, Pro`'])
             ->and($exception->getMessage())->toBe('The provided value must be one of: `Basic, Pro`')
+            ->and($exception->getCode())->toBe(422)
             ->and($exception->pendingApprovals->count())->toBe(1)
-            ->and($exception->pendingApprovals->first()->inputSchema['properties']['answer']['enum'])->toBe(['Basic', 'Pro']);
+            ->and($exception->pendingApprovals->first()->inputSchema['properties']['answer']['enum'])->toBe(['Basic', 'Pro'])
+            ->and($rendered->getStatusCode())->toBe(422)
+            ->and($payload['message'])->toBe('The provided value must be one of: `Basic, Pro`')
+            ->and($payload['errors'])->toBe(['toolu_1.answer' => ['The provided value must be one of: `Basic, Pro`']])
+            ->and(count($payload['approvals']))->toBe(1);
     }
 });
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Crustum\Ai\Approvals;
 
 use Cake\Collection\CollectionInterface;
+use Cake\Http\Response;
 use Crustum\Ai\Exception\ValidationException;
 
 /**
@@ -13,6 +14,12 @@ use Crustum\Ai\Exception\ValidationException;
  * Carries every pause the caller must answer again, so a client can
  * re-render each one; the refused submission records no failed turn
  * and the pauses stay open.
+ *
+ * Carries a 422 status (inherited from ValidationException) so the
+ * framework's error renderer turns it into an Unprocessable response
+ * automatically. (Cake never invokes an exception render() hook
+ * automatically; the method below is kept for callers that render it
+ * manually, mirroring ApprovalMismatchException.)
  */
 class InvalidToolInputException extends ValidationException
 {
@@ -36,6 +43,29 @@ class InvalidToolInputException extends ValidationException
         $exception->pendingApprovals = $pendingApprovals;
 
         return $exception;
+    }
+
+    /**
+     * Render the exception as a 422 response carrying the errors and the pauses to answer again.
+     *
+     * @return \Cake\Http\Response
+     */
+    public function render(): Response
+    {
+        return new Response([
+            'body' => (string)json_encode([
+                'message' => $this->getMessage(),
+                'errors' => $this->errors(),
+                'approvals' => $this->pendingApprovals === null
+                    ? []
+                    : array_map(
+                        fn(PendingApproval $approval): array => $approval->toArray(),
+                        $this->pendingApprovals->toList(),
+                    ),
+            ]),
+            'status' => $this->getCode(),
+            'type' => 'application/json',
+        ]);
     }
 
     /**
