@@ -37,7 +37,7 @@ return [
         'caching' => [
             'embeddings' => [
                 'cache' => env('AI_EMBEDDINGS_CACHE', false),
-                'store' => env('AI_EMBEDDINGS_CACHE_STORE', 'default'),
+                'store' => env('AI_EMBEDDINGS_CACHE_STORE') ?: env('CACHE_STORE', 'default'),
                 'seconds' => (int)env('AI_EMBEDDINGS_CACHE_SECONDS', 60 * 60 * 24 * 30),
                 'individually' => env('AI_EMBEDDINGS_CACHE_INDIVIDUALLY', true),
             ],
@@ -50,7 +50,6 @@ return [
          * - className: Fully qualified class name
          * - apiKey: API key for the provider
          * - baseUrl: Base URL for API requests
-         * - timeout: Request timeout in seconds
          * - models: Array of model configurations
          */
         'providers' => [
@@ -58,7 +57,6 @@ return [
                 'className' => 'Crustum\Ai\Providers\OpenRouterProvider',
                 'apiKey' => env('OPENROUTER_API_KEY'),
                 'baseUrl' => env('OPENROUTER_BASE_URL', 'https://openrouter.ai/api/v1'),
-                'timeout' => (int)env('OPENROUTER_TIMEOUT', 120),
                 'models' => [
                     'text' => [
                         'default' => env('OPENROUTER_TEXT_MODEL', 'anthropic/claude-sonnet-5.5'),
@@ -83,7 +81,6 @@ return [
                 'apiKey' => env('OPENAI_API_KEY'),
                 'url' => env('OPENAI_URL', 'https://api.openai.com/v1'),
                 'store' => env('OPENAI_STORE', true),
-                'timeout' => (int)env('OPENAI_TIMEOUT', 120),
                 'models' => [
                     'text' => [
                     'default' => env('OPENAI_TEXT_MODEL', 'gpt-6.2-sol'),
@@ -265,6 +262,7 @@ return [
                 'className' => 'Crustum\Ai\Providers\AzureOpenAiProvider',
                 'key' => env('AZURE_OPENAI_API_KEY'),
                 'url' => env('AZURE_OPENAI_URL'),
+                'store' => filter_var(env('AZURE_OPENAI_STORE', true), FILTER_VALIDATE_BOOLEAN),
                 'api_version' => env('AZURE_OPENAI_API_VERSION', '2025-04-01-preview'),
                 'deployment' => env('AZURE_OPENAI_DEPLOYMENT', 'gpt-6.2-sol'),
                 'image_deployment' => env('AZURE_OPENAI_IMAGE_DEPLOYMENT', 'gpt-image-2.5-flare'),
@@ -287,7 +285,7 @@ return [
             ],
             'voyageai' => [
                 'className' => 'Crustum\Ai\Providers\VoyageAiProvider',
-                'key' => env('VOYAGE_AI_API_KEY'),
+                'key' => env('VOYAGEAI_API_KEY') ?: env('VOYAGE_AI_API_KEY'),
                 'url' => env('VOYAGE_AI_URL', 'https://api.voyageai.com/v1'),
                 'models' => [
                     'embeddings' => [
