@@ -41,7 +41,7 @@
         "crustum/mcp": "^1.0",
         "crustum/plugin-manifest": "^1.2",
         "phpunit/phpunit": "^13.4",
-        "pestphp/pest": "^5.0",
+        "pestphp/pest": "^5.4",
         "pestphp/pest-plugin-type-coverage": "^5.0",
         "cakephp/cakephp-codesniffer": "^5.3",
         "phpstan/phpstan": "^2.2",
