@@ -172,7 +172,7 @@ class GeminiProvider extends Provider implements AudioProvider, ClassificationPr
                 'ne' => $filter['key'] . '!=' . $formatValue($filter['value']),
                 'in' => (new Collection($filter['value']))->map(fn(mixed $value): string => $filter['key'] . '=' . $formatValue($value))->implode(' OR '),
                 'nin' => (new Collection($filter['value']))->map(fn(mixed $value): string => $filter['key'] . '!=' . $formatValue($value))->implode(' AND '),
-                default => '',
+                default => throw new InvalidArgumentException("Invalid metadata filter type [{$filter['type']}]."),
             } . ')';
         })->implode(' AND ');
     }
