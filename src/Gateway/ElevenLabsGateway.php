@@ -280,11 +280,14 @@ class ElevenLabsGateway implements AudioGateway, TranscriptionGateway
         if ($this->elevenLabsHttpAttachments !== [] || $this->elevenLabsHttpMultipart) {
             if ($this->elevenLabsHttpAttachments !== []) {
                 $formData = $this->buildMultipartFormData($body);
+                $this->elevenLabsHttpAttachments = [];
+                $this->elevenLabsHttpMultipart = false;
                 $payload = (string)$formData;
                 $contentType = $formData->contentType();
             } else {
                 $boundary = (new FormData())->boundary();
                 $payload = $this->buildMultipartFields($body, $boundary);
+                $this->elevenLabsHttpMultipart = false;
                 $contentType = 'multipart/form-data; boundary=' . $boundary;
             }
 

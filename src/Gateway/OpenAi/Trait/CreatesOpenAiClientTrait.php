@@ -119,6 +119,7 @@ trait CreatesOpenAiClientTrait
 
         if ($this->openAiHttpAttachments !== []) {
             $formData = $this->buildMultipartFormData($body);
+            $this->openAiHttpAttachments = [];
 
             $response = $http->post($url, (string)$formData, [
                 'headers' => $headers,
@@ -134,8 +135,6 @@ trait CreatesOpenAiClientTrait
 
             $response = $http->post($url, json_encode($body) ?: '{}', $options);
         }
-
-        $this->openAiHttpAttachments = [];
 
         return $response;
     }

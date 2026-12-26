@@ -110,6 +110,7 @@ trait CreatesAnthropicClientTrait
 
         if ($this->anthropicHttpAttachments !== []) {
             $formData = $this->buildMultipartFormData($body);
+            $this->anthropicHttpAttachments = [];
             $headers = array_merge($this->authHeaders($provider), [
                 'Content-Type' => $formData->contentType(),
             ]);

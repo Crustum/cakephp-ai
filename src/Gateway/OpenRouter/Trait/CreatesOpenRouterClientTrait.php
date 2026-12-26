@@ -130,6 +130,7 @@ trait CreatesOpenRouterClientTrait
 
         if ($this->openRouterHttpAttachments !== []) {
             $formData = $this->buildMultipartFormData($body);
+            $this->openRouterHttpAttachments = [];
 
             $headers = $this->mergeConfiguredHeaders(array_filter([
                 'Authorization' => 'Bearer ' . ($provider->providerCredentials()['key'] ?? ''),
@@ -141,8 +142,6 @@ trait CreatesOpenRouterClientTrait
             $response = $http->post($url, (string)$formData, [
                 'headers' => $headers,
             ]);
-
-            $this->openRouterHttpAttachments = [];
 
             return $response;
         }

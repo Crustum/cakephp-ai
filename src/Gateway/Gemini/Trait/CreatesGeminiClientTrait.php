@@ -127,6 +127,7 @@ trait CreatesGeminiClientTrait
 
         if ($this->geminiHttpAttachments !== []) {
             $formData = $this->buildMultipartFormData($body);
+            $this->geminiHttpAttachments = [];
             $headers = array_merge($this->authHeaders($provider), [
                 'Content-Type' => $formData->contentType(),
             ]);
