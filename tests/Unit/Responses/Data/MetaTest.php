@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use Cake\Collection\CollectionInterface;
+use Crustum\Ai\Responses\Data\Citation;
 use Crustum\Ai\Responses\Data\Meta;
 use Crustum\Ai\Responses\Data\UrlCitation;
 
@@ -46,6 +47,16 @@ test('citations are backed by a collection', function (): void {
         ->and($meta->toArray()['citations'])->toBe([
             ['url' => 'https://example.com', 'title' => 'Example', 'start_index' => null, 'end_index' => null],
         ]);
+});
+
+test('upstream-shaped citation subclasses need no toArray override', function (): void {
+    $citation = new class ('Custom title') extends Citation {
+    };
+
+    $meta = new Meta('openai', 'gpt-4o', [$citation]);
+
+    expect($citation->toArray())->toBe(['title' => 'Custom title'])
+        ->and($meta->toArray()['citations'])->toBe([['title' => 'Custom title']]);
 });
 
 test('meta json serialize returns to array', function (): void {
