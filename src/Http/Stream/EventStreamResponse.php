@@ -113,7 +113,7 @@ class EventStreamResponse extends AbstractStreamResponse
             $error = new Error(
                 bin2hex(random_bytes(8)),
                 $errorType,
-                $errorType === 'stream_error' ? 'An error occurred.' : $exception->getMessage(),
+                'An error occurred.',
                 false,
                 time(),
             );

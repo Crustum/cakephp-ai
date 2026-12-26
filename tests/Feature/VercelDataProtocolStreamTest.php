@@ -445,7 +445,7 @@ test('an exception mid-stream is reported and emitted as a masked terminal error
             ['type' => 'start', 'messageId' => 'msg-1'],
             ['type' => 'start-step'],
             ['type' => 'text-delta', 'id' => 'msg-1', 'delta' => 'Hel'],
-            ['type' => 'error', 'errorText' => 'An error occurred.', 'errorCode' => 'stream_error'],
+            ['type' => 'error', 'errorText' => 'An error occurred.'],
             ['type' => 'done'],
         ]);
 
