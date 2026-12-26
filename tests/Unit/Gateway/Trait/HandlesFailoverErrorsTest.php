@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use Cake\Http\Client\Exception\ClientException;
+use Crustum\Ai\Exception\FailoverableException;
 use Crustum\Ai\Exception\InsufficientCreditsException;
 use Crustum\Ai\Exception\InvalidApiKeyException;
 use Crustum\Ai\Exception\ProviderOverloadedException;
@@ -42,6 +43,26 @@ test('401 hints at a missing or invalid API key', function (): void {
         'openai',
         fn(): Response => failoverableResponse(401, ['error' => ['message' => 'Incorrect API key provided.']]),
     ))->toThrow(InvalidApiKeyException::class, 'Missing or invalid API key for AI provider [openai].');
+
+    try {
+        $this->gateway->withErrorHandling(
+            'openai',
+            fn(): Response => failoverableResponse(401, ['error' => ['message' => 'Incorrect API key provided.']]),
+        );
+        $this->fail('Expected InvalidApiKeyException to be thrown.');
+    } catch (InvalidApiKeyException $exception) {
+        expect($exception)->not->toBeInstanceOf(FailoverableException::class)
+            ->and($exception->provider)->toBe('openai')
+            ->and($exception->getCode())->toBe(401)
+            ->and($exception->body())->toContain('Incorrect API key provided.');
+    }
+});
+
+test('non-failover error responses surface the provider error message', function (): void {
+    expect(fn() => $this->gateway->withErrorHandling(
+        'openai',
+        fn(): Response => failoverableResponse(400, ['error' => ['message' => 'Invalid file format']]),
+    ))->toThrow(ClientException::class, 'Invalid file format');
 });
 
 test('overriding overloadedStatusCodes replaces the default 503', function (): void {

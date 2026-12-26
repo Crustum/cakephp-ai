@@ -413,11 +413,16 @@ test('the Open Responses route uses the same error handling', function (): void 
     aiAssertHttpSentCount(1);
 });
 
-test('streamed error responses report the failure status on both routes', function (string $model, int $status): void {
+test('streamed error responses report the failure status and provider message on both routes', function (string $model, int $status): void {
     aiHttpFake(['*' => aiHttpResponse(['error' => ['message' => 'Gateway refused the request.']], $status)]);
 
-    expect(fn(): mixed => iterator_to_array(agent()->stream('Hello', provider: 'laravel-cloud', model: $model), false))
-        ->toThrow(ClientException::class, 'HTTP request returned status code ' . $status);
+    try {
+        iterator_to_array(agent()->stream('Hello', provider: 'laravel-cloud', model: $model), false);
+        $this->fail('Expected ClientException to be thrown.');
+    } catch (ClientException $exception) {
+        expect($exception->getCode())->toBe($status)
+            ->and($exception->getMessage())->toBe('Gateway refused the request.');
+    }
 })->with([
     'anthropic route' => ['claude-nonexistent-9', 404],
     'responses route' => ['mistral/magistral-small-2509', 400],

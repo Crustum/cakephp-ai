@@ -120,7 +120,7 @@ trait HandlesFailoverErrorsTrait
         $status = $response->getStatusCode();
 
         if ($this->isInvalidApiKey($response)) {
-            throw InvalidApiKeyException::forProvider($providerName, $status);
+            throw InvalidApiKeyException::forProvider($providerName, $status, null, $response->getStringBody());
         }
 
         if ($this->isInsufficientCredits($response)) {
@@ -151,7 +151,13 @@ trait HandlesFailoverErrorsTrait
             }
         }
 
-        throw new ClientException('HTTP request returned status code ' . $status, $status);
+        $json = $response->getJson();
+        $providerMessage = is_array($json) ? Hash::get($json, 'error.message') : null;
+        $message = is_string($providerMessage) && $providerMessage !== ''
+            ? $providerMessage
+            : 'HTTP request returned status code ' . $status;
+
+        throw new ClientException($message, $status);
     }
 
     /**
