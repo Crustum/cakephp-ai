@@ -106,10 +106,8 @@ class LoadSkill implements Tool
             return "Skill [{$name}] does not exist.";
         }
 
-        $path = $request->string('path');
-
-        return $path !== ''
-            ? $this->resource($skill, $path)
+        return $request->filled('path')
+            ? $this->resource($skill, $request->string('path'))
             : $this->instructions($skill);
     }
 
