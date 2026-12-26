@@ -364,7 +364,7 @@ public function provider(): Provider
 ```
 
 > [!NOTE]
-> Pass on-demand providers within an array, as shown above. If you give an on-demand provider a `name`, it must not match a built-in provider or a provider defined in `config/ai.php`. Long-lived queue workers should call `Ai::manager()->flushState()` between jobs so tenant configurations do not leak across jobs.
+> Pass on-demand providers within an array, as shown above. If you give an on-demand provider a `name`, it must not match a built-in provider or a provider defined in `config/ai.php`.
 
 <a name="provider-support"></a>
 ### Provider Support
@@ -1349,7 +1349,7 @@ public function handle(Request $request): Stringable|string
 }
 ```
 
-Rules use the pipe-delimited shape — each field maps to a pipe-delimited string or an array of rule names. The supported rules are `required`, `string`, `integer`, `numeric`, `boolean`, `email`, and `scalar`, plus any other rule name provided by CakePHP's validator. Custom messages and attribute names may be passed as the second and third arguments.
+Rules use the pipe-delimited shape — each field maps to a pipe-delimited string or an array of rule names. The supported rules are `required`, `string`, `integer`, `numeric`, `boolean`, `email`, and `scalar`, plus any other parameterless rule name provided by CakePHP's validator. For parameterized rules, pass a configured `Cake\Validation\Validator` instance instead, as shown below. Custom messages may be passed as the second argument.
 
 For full access to the framework's validation API, including parameterized rules, you may pass a `Cake\Validation\Validator` instance instead:
 
