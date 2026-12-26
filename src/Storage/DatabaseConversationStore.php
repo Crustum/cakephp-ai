@@ -462,10 +462,10 @@ class DatabaseConversationStore implements ConversationStore, PaginatesConversat
             }
 
             if ($result !== null) {
-                $entry += array_intersect_key(
+                $entry = array_merge($entry, array_intersect_key(
                     $result->toArray(),
-                    ['result' => true, 'denied' => true, 'failed' => true, 'data' => true],
-                );
+                    ['arguments' => true, 'result' => true, 'denied' => true, 'failed' => true, 'data' => true],
+                ));
             }
 
             $paired[] = $entry;

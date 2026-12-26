@@ -719,6 +719,46 @@ test('it stores a tool result id on the call that made it', function (): void {
         ->and($result->resultId)->toBe('result-1');
 });
 
+test('it stores the arguments the tool actually ran with when they differ from the call', function (): void {
+    $store = new DatabaseConversationStore();
+    $conversationId = $store->storeConversation(null, ConversationFixtures::PARTICIPANT, 'Tool conversation');
+
+    $prompt = new AgentPrompt(
+        new ToolUsingAgent(),
+        'Delete the file',
+        [],
+        Double::for(TextProvider::class),
+        'test-model',
+    );
+
+    $response = (new AgentResponse('invocation-id', 'Deleted y.', new TextUsage(), new Meta('openai', 'gpt-5')))
+        ->withSteps(collection([
+            new Step(
+                'Deleted y.',
+                [new ToolCall('call-1', 'DeleteFile', ['path' => 'x'])],
+                [new ToolResult('call-1', 'DeleteFile', ['path' => 'y'], 'Deleted y')],
+                FinishReason::Stop,
+                new TextUsage(),
+                new Meta('openai', 'gpt-5'),
+                '',
+                [],
+            ),
+        ]));
+
+    $store->storeAssistantMessage($conversationId, null, ConversationFixtures::PARTICIPANT, $prompt, $response);
+
+    /** @var \Crustum\Ai\Model\Table\ConversationMessagesTable $messagesTable */
+    $messagesTable = $this->getTableLocator()->get('Crustum/Ai.ConversationMessages');
+    $record = $messagesTable->find()->where(['role' => 'assistant'])->firstOrFail();
+
+    expect($record->steps[0]['tool_calls'][0])->toMatchArray([
+        'id' => 'call-1',
+        'name' => 'DeleteFile',
+        'arguments' => ['path' => 'y'],
+        'result' => 'Deleted y',
+    ]);
+});
+
 test('it treats tool results stored before the failed flag as successful', function (): void {
     $store = new DatabaseConversationStore();
     $conversationId = $store->storeConversation(null, ConversationFixtures::PARTICIPANT, 'Tool conversation');
