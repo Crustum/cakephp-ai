@@ -163,6 +163,8 @@ class PendingDispatch implements PendingDispatchInterface
         try {
             $options = array_merge(static::queueConfig(), $this->config);
 
+            self::strictDtoClass($options['dtoClass'] ?? null);
+
             if (self::syncEnabled($this->jobClass, $payload, $options)) {
                 $runner = SyncJobRunner::class;
                 $runner::run($this->jobClass, $payload, $options);
@@ -269,5 +271,32 @@ class PendingDispatch implements PendingDispatchInterface
         $resolution = $resolver::resolve($jobClass, $data, $config);
 
         return (bool)$resolution['sync'];
+    }
+
+    /**
+     * Validate the `dtoClass` dispatch option as an existing class-string or null.
+     *
+     * Queue 2.x runners validate this themselves; queue 1.x copies the
+     * option into the message body unchecked, so a mistyped dtoClass would
+     * dispatch successfully instead of failing the dispatch (and never
+     * invoking catch callbacks). Validating here keeps dispatch-failure
+     * semantics identical across supported queue versions.
+     *
+     * @param mixed $value Value to validate
+     * @return void
+     * @throws \InvalidArgumentException On a non-string or non-existent dtoClass
+     */
+    protected static function strictDtoClass(mixed $value): void
+    {
+        if ($value === null) {
+            return;
+        }
+
+        if (!is_string($value) || !class_exists($value)) {
+            throw new InvalidArgumentException(sprintf(
+                'Dispatch `dtoClass` `%s` does not exist.',
+                is_string($value) ? $value : get_debug_type($value),
+            ));
+        }
     }
 }
