@@ -6,6 +6,7 @@ use Cake\Event\EventManager;
 use Cake\Http\Client\ClientEvent;
 use Cake\Http\Client\Response as CakeHttpResponse;
 use Crustum\Ai\Http\GuzzleHttpClientAdapter;
+use Crustum\Ai\Http\Stream\TeeStream;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Psr7\Response as GuzzlePsr7Response;
@@ -169,6 +170,10 @@ test('HttpClient.afterSendStream is not dispatched without listeners', function 
     ]);
 
     $result = $adapter->post('https://api.example.com/v1/chat', '{}', ['stream' => true]);
+
+    expect($result->getBody())->not->toBeInstanceOf(TeeStream::class)
+        ->and($result->getBody()->isSeekable())->toBeTrue();
+
     $body = '';
     while (!$result->getBody()->eof()) {
         $body .= $result->getBody()->read(2);
@@ -202,13 +207,21 @@ test('a streaming request works through the byte-at-a-time SSE parser pattern', 
         ->and((string)$afterSendStream[0]->getResult()->getBody())->toBe('SSE payload');
 });
 
-test('the streamed response body is not seekable, keeping consumers honest', function (): void {
-    $adapter = mockAdapter([
-        new GuzzlePsr7Response(200, ['Content-Type' => 'text/event-stream'], 'abc'),
-    ]);
+test('the captured streamed response body is not seekable, keeping consumers honest', function (): void {
+    $afterSendStream = [];
+    $listener = recordEvent('HttpClient.afterSendStream', $afterSendStream);
 
-    $result = $adapter->post('https://api.example.com/v1/chat', '{}', ['stream' => true]);
+    try {
+        $adapter = mockAdapter([
+            new GuzzlePsr7Response(200, ['Content-Type' => 'text/event-stream'], 'abc'),
+        ]);
 
-    expect($result->getBody()->isSeekable())->toBeFalse()
-        ->and($result->getBody()->isReadable())->toBeTrue();
+        $result = $adapter->post('https://api.example.com/v1/chat', '{}', ['stream' => true]);
+
+        expect($result->getBody())->toBeInstanceOf(TeeStream::class)
+            ->and($result->getBody()->isSeekable())->toBeFalse()
+            ->and($result->getBody()->isReadable())->toBeTrue();
+    } finally {
+        removeEvent($listener);
+    }
 });
