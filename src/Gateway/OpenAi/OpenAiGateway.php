@@ -204,7 +204,7 @@ class OpenAiGateway implements Gateway, StepTextGateway
     {
         return match (true) {
             $image instanceof Image && $image instanceof StorableFile => $image->content(),
-            $image instanceof UploadedFile => $image->getStream()->getContents(),
+            $image instanceof UploadedFile => $this->uploadStreamContents($image),
             default => throw new InvalidArgumentException(
                 'Unsupported image attachment type [' . get_debug_type($image) . ']',
             ),

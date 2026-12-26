@@ -18,6 +18,7 @@ use Crustum\Ai\Files\RemoteDocument;
 use Crustum\Ai\Files\RemoteImage;
 use Crustum\Ai\Files\StoredDocument;
 use Crustum\Ai\Files\StoredImage;
+use Crustum\Ai\Gateway\Trait\ReadsUploadStreamsTrait;
 use Crustum\Ai\Utility\Value;
 use InvalidArgumentException;
 use Laminas\Diactoros\UploadedFile;
@@ -27,6 +28,8 @@ use Laminas\Diactoros\UploadedFile;
  */
 trait MapsAttachmentsTrait
 {
+    use ReadsUploadStreamsTrait;
+
     /**
      * Map the given attachments to Anthropic content blocks.
      *
@@ -115,15 +118,15 @@ trait MapsAttachmentsTrait
                     'source' => [
                         'type' => 'base64',
                         'media_type' => $attachment->getClientMediaType(),
-                        'data' => base64_encode($attachment->getStream()->getContents()),
+                        'data' => base64_encode($this->uploadStreamContents($attachment)),
                     ],
                 ],
                 $attachment instanceof UploadedFile => [
                     'type' => 'document',
                     'source' => $this->documentSource(
                         $attachment->getClientMediaType(),
-                        fn(): string => $attachment->getStream()->getContents(),
-                        fn(): string => base64_encode($attachment->getStream()->getContents()),
+                        fn(): string => $this->uploadStreamContents($attachment),
+                        fn(): string => base64_encode($this->uploadStreamContents($attachment)),
                     ),
                 ],
                 default => throw new InvalidArgumentException('Unsupported attachment type [' . $attachment::class . ']'),
