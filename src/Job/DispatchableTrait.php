@@ -65,7 +65,8 @@ trait DispatchableTrait
      * Values may contain `SerializableClosure` instances (e.g. header/option
      * resolvers, queued completion callbacks), which only PHP serialization
      * can carry across the process boundary. Queue content is therefore
-     * trusted the same way Laravel trusts it when shipping closures.
+     * trusted: it is only ever produced by application code in the same
+     * deployment.
      *
      * @param mixed $value Value to pack
      * @return string
