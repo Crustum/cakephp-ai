@@ -38,7 +38,7 @@ return Architecture::define()
     // Foundation is resolved first among the remaining patterns (first-match wins), so shared value types that
     // physically live in domain folders are pulled down to the leaf here.
     ->layerPattern('Foundation', [
-        '/^Crustum\\\\Ai\\\\(Contracts|Enums|Exception|Messages|Responses|Schema|Streaming|Support|Utility|Attributes|Registry)(\\\\.*)?$/',
+        '/^Crustum\\\\Ai\\\\(Contracts|Enums|Exception|Filesystem|Messages|Responses|Schema|Streaming|Support|Utility|Attributes|Registry)(\\\\.*)?$/',
         '/^Crustum\\\\Ai\\\\Tools\\\\Request$/',
         '/^Crustum\\\\Ai\\\\Approvals\\\\(Approval|Decision|Decisions)$/',
         '/^Crustum\\\\Ai\\\\Prompts\\\\(AgentPrompt|Prompt)$/',
@@ -94,7 +94,7 @@ return Architecture::define()
     ->layerPattern('Http', '/^Crustum\\\\Ai\\\\Http\\\\.*$/')
     ->layerPattern('Providers', '/^Crustum\\\\Ai\\\\Providers\\\\.*$/')
     ->layerPattern('Files', [
-        '/^Crustum\\\\Ai\\\\(Files|Filesystem)(\\\\.*)?$/',
+        '/^Crustum\\\\Ai\\\\Files(\\\\.*)?$/',
         // Fake returned by the root Files entrypoint sits with that entrypoint.
         '/^Crustum\\\\Ai\\\\Gateway\\\\FakeFileGateway$/',
     ])

@@ -199,6 +199,36 @@ test('storing an image publicly passes public visibility to the disk', function 
         ->and($named)->toBe('sunset.png');
 });
 
+test('storing to an unconfigured named disk throws instead of writing locally', function (): void {
+    Image::fake([base64_encode('raw-bytes')]);
+
+    $response = Image::of('A sunset')->generate();
+
+    $response->storeAs('sub', 'pic.png', 'missing-disk-xyz');
+})->throws(InvalidArgumentException::class, 'Filesystem [missing-disk-xyz] is not configured.');
+
+test('storing to a named array-root disk writes through flysystem', function (): void {
+    Image::fake([base64_encode('raw-bytes')]);
+
+    $response = Image::of('A sunset')->generate();
+    $root = TMP . 'ai_test_storable_named_disk';
+
+    Configure::write('Ai.filesystem.named.arraydisk', ['root' => $root]);
+
+    try {
+        $result = $response->storeAs('sub', 'pic.png', 'arraydisk');
+
+        expect($result)->toBe('sub/pic.png')
+            ->and(file_get_contents($root . '/sub/pic.png'))->toBe('raw-bytes');
+    } finally {
+        Configure::delete('Ai.filesystem.named.arraydisk');
+        \Crustum\Ai\Filesystem\FilesystemRegistry::forget('arraydisk');
+        if (is_dir($root)) {
+            \Crustum\Ai\Test\Support\Storage\TmpCleanup::removeDirectory($root);
+        }
+    }
+});
+
 test('queued images can be faked', function (): void {
     Image::fake();
 
