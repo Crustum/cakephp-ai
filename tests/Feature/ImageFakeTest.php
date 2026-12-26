@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use Cake\Core\Configure;
 use Crustum\Ai\Enums\Lab;
+use Crustum\Ai\Filesystem\FilesystemRegistry;
 use Crustum\Ai\Image;
 use Crustum\Ai\Job\GenerateImageJob;
 use Crustum\Ai\Prompts\ImagePrompt;
@@ -12,6 +13,7 @@ use Crustum\Ai\Responses\Data\ImageUsage;
 use Crustum\Ai\Responses\Data\Meta;
 use Crustum\Ai\Responses\ImageList;
 use Crustum\Ai\Responses\ImageResponse;
+use Crustum\Ai\Test\Support\Storage\TmpCleanup;
 use JMac\Testing\Double;
 use JMac\Testing\Matching\Argument;
 use League\Flysystem\FilesystemOperator;
@@ -230,9 +232,9 @@ test('storing to a named array-root disk writes through flysystem', function ():
             ->and(file_get_contents($root . '/sub/pic.png'))->toBe('raw-bytes');
     } finally {
         Configure::delete('Ai.filesystem.named.arraydisk');
-        \Crustum\Ai\Filesystem\FilesystemRegistry::forget('arraydisk');
+        FilesystemRegistry::forget('arraydisk');
         if (is_dir($root)) {
-            \Crustum\Ai\Test\Support\Storage\TmpCleanup::removeDirectory($root);
+            TmpCleanup::removeDirectory($root);
         }
     }
 });

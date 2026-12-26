@@ -44,7 +44,7 @@ class StoredMessage implements JsonSerializable
      */
     public static function fromArray(array $record): self
     {
-        $createdAt = $record['created'] ?? null;
+        $createdAt = $record['created'] ?? $record['created_at'] ?? null;
 
         if ($createdAt instanceof DateTimeInterface) {
             $parsed = $createdAt;
