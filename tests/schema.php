@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+use Cake\Database\Schema\TableSchema;
+
 /**
  * Test database schema for Ai plugin tests.
  */
@@ -124,6 +126,7 @@ return [
             ],
             'steps' => [
                 'type' => 'text',
+                'length' => TableSchema::LENGTH_LONG,
                 'null' => false,
             ],
             'usage_data' => [
@@ -271,6 +274,7 @@ return [
             ],
             'steps' => [
                 'type' => 'text',
+                'length' => TableSchema::LENGTH_LONG,
                 'null' => false,
             ],
             'usage_data' => [
