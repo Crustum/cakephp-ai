@@ -265,24 +265,49 @@ class Vercel
     public static function fromUiMessage(array $message): Message
     {
         $parts = $message['parts'] ?? [];
-        $textParts = array_filter($parts, fn(array $p): bool => ($p['type'] ?? '') === 'text');
+        if (!is_array($parts)) {
+            $parts = [];
+        }
+        $textParts = array_filter($parts, fn(mixed $p): bool => is_array($p) && ($p['type'] ?? '') === 'text');
         $text = implode(PHP_EOL . PHP_EOL, array_column($textParts, 'text'));
 
         return match ($message['role'] ?? null) {
-            'user' => new UserMessage($text, (new Collection(array_filter($parts, fn(array $p): bool => ($p['type'] ?? '') === 'file')))
-                ->map(fn(array $part): ?File => static::fileFrom($part))
-                ->filter()
-                ->values()),
+            'user' => new UserMessage($text, static::fileAttachmentsFrom($parts)),
             'assistant' => new AssistantMessage(
                 $text,
                 collection(array_map(fn(array $part): ToolCall => new ToolCall(
                     id: $part['toolCallId'],
                     name: substr($part['type'], strlen('tool-')),
                     arguments: is_array($part['input'] ?? null) ? $part['input'] : [],
-                ), array_filter($parts, fn(array $p): bool => str_starts_with($p['type'] ?? '', 'tool-')))),
+                ), array_filter($parts, fn(mixed $p): bool => is_array($p) && is_string($p['type'] ?? null) && str_starts_with($p['type'], 'tool-')))),
             ),
             default => throw new InvalidArgumentException('Invalid message role.'),
         };
+    }
+
+    /**
+     * Create file attachments from the file parts of a UI message.
+     *
+     * @param array<int, mixed> $parts UI message parts
+     * @return \Cake\Collection\Collection<int, \Crustum\Ai\Files\File>
+     */
+    protected static function fileAttachmentsFrom(array $parts): Collection
+    {
+        /** @var array<int, \Crustum\Ai\Files\File> $files */
+        $files = [];
+
+        foreach ($parts as $part) {
+            if (!is_array($part) || ($part['type'] ?? '') !== 'file') {
+                continue;
+            }
+
+            $file = static::fileFrom($part);
+            if ($file !== null) {
+                $files[] = $file;
+            }
+        }
+
+        return collection($files);
     }
 
     /**

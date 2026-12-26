@@ -119,6 +119,27 @@ describe('creating messages from UI messages', function (): void {
             ->and($attachments[0]->name())->toBe('c.png');
     });
 
+    test('malformed parts are skipped', function (): void {
+        $userMessage = Vercel::fromUiMessage([
+            'id' => 'm1',
+            'role' => 'user',
+            'parts' => ['junk', null, 42, ['type' => ['bad']], ['text' => 'no type'], ['type' => 'text', 'text' => 'Hello']],
+        ]);
+
+        expect($userMessage)->toBeInstanceOf(UserMessage::class)
+            ->and($userMessage->content)->toBe('Hello');
+
+        $assistantMessage = Vercel::fromUiMessage([
+            'id' => 'm2',
+            'role' => 'assistant',
+            'parts' => ['junk', ['type' => 'tool-weather', 'toolCallId' => 'c1', 'input' => []], ['type' => 'text', 'text' => 'Done']],
+        ]);
+
+        expect($assistantMessage)->toBeInstanceOf(AssistantMessage::class)
+            ->and($assistantMessage->content)->toBe('Done')
+            ->and($assistantMessage->toolCalls)->toHaveCount(1);
+    });
+
     test('reasoning and step parts are ignored while tool parts become tool calls', function (): void {
         $message = Vercel::fromUiMessage([
             'id' => 'm1',
