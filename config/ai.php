@@ -149,8 +149,16 @@ return [
                 'className' => 'Crustum\Ai\Providers\BedrockProvider',
                 'access_key_id' => env('AWS_ACCESS_KEY_ID'),
                 'secret_access_key' => env('AWS_SECRET_ACCESS_KEY'),
-                'region' => env('AWS_REGION', 'us-east-1'),
-                'use_default_credential_provider' => true,
+                'key' => env('AWS_BEARER_TOKEN_BEDROCK'),
+                'session_token' => env('AWS_SESSION_TOKEN'),
+                'region' => env('AWS_BEDROCK_REGION') ?? env('AWS_REGION', 'us-east-1'),
+                'use_default_credential_provider' => filter_var(env('AWS_USE_DEFAULT_CREDENTIALS', true), FILTER_VALIDATE_BOOLEAN),
+                'assume_role' => [
+                    'arn' => env('AWS_BEDROCK_ASSUME_ROLE_ARN'),
+                    'session_name' => env('AWS_BEDROCK_ASSUME_ROLE_SESSION_NAME'),
+                    'duration_seconds' => env('AWS_BEDROCK_ASSUME_ROLE_DURATION_SECONDS'),
+                    'external_id' => env('AWS_BEDROCK_ASSUME_ROLE_EXTERNAL_ID'),
+                ],
                 'models' => [
                     'text' => [
                         'default' => env('BEDROCK_TEXT_MODEL', 'global.anthropic.claude-sonnet-5-5'),
