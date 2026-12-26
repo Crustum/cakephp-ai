@@ -147,6 +147,34 @@ test('similarTo finder rejects an unknown dialect', function (): void {
     )->sql())->toThrow(InvalidArgumentException::class);
 });
 
+test('similarTo finder rejects ambiguous or empty vector sources', function (array $args, string $message): void {
+    Embeddings::fake([[[0.9, 0.8]]]);
+
+    expect(fn(): string => vectorSearchTestTable(['dialect' => 'postgres'])->find(
+        'similarTo',
+        ...$args,
+        column: 'embedding',
+    )->sql())->toThrow(InvalidArgumentException::class, $message);
+})->with([
+    'both embedding and search' => [['embedding' => [0.1, 0.2], 'search' => 'query'], 'Pass either [embedding] or [search], not both.'],
+    'neither embedding nor search' => [[], 'Pass either a non-empty [embedding] or a non-empty [search].'],
+    'empty search string' => [['search' => ''], 'Pass either a non-empty [embedding] or a non-empty [search].'],
+    'empty embedding array' => [['embedding' => []], 'Pass either a non-empty [embedding] or a non-empty [search].'],
+]);
+
+test('similarTo finder treats an empty embedding array as not provided', function (): void {
+    Embeddings::fake([[[0.9, 0.8]]]);
+
+    $query = vectorSearchTestTable(['dialect' => 'postgres'])->find(
+        'similarTo',
+        column: 'embedding',
+        embedding: [],
+        search: 'best wineries in Napa Valley',
+    );
+
+    expect($query->sql())->toContain('[0.9,0.8]');
+});
+
 test('similarTo finder generates embeddings from a query string', function (): void {
     Embeddings::fake([[[0.9, 0.8]]]);
 
@@ -168,34 +196,39 @@ test('similarTo finder executes against a pgvector column', function (): void {
         title TEXT,
         embedding vector(3)
     )');
-    $connection->execute('DELETE FROM vector_test_docs');
-    $connection->execute(
-        'INSERT INTO vector_test_docs (id, title, embedding) VALUES '
-        . "(1, 'First', '[0.1,0.2,0.3]'), "
-        . "(2, 'Second', '[0.4,0.5,0.6]')",
-    );
 
-    $table = new Table(['alias' => 'VectorTestDocs']);
-    $table->setConnection($connection);
-    $table->setSchema(new TableSchema('vector_test_docs', [
-        'id' => 'integer',
-        'title' => 'text',
-        'embedding' => 'string',
-    ]));
-    $table->addBehavior('Crustum/Ai.VectorSearch');
+    try {
+        $connection->execute('DELETE FROM vector_test_docs');
+        $connection->execute(
+            'INSERT INTO vector_test_docs (id, title, embedding) VALUES '
+            . "(1, 'First', '[0.1,0.2,0.3]'), "
+            . "(2, 'Second', '[0.4,0.5,0.6]')",
+        );
 
-    $results = $table->find(
-        'similarTo',
-        column: 'embedding',
-        embedding: [0.1, 0.2, 0.3],
-        minSimilarity: 0.0,
-    )
-        ->select(['id', 'title'])
-        ->all();
+        $table = new Table(['alias' => 'VectorTestDocs']);
+        $table->setConnection($connection);
+        $table->setSchema(new TableSchema('vector_test_docs', [
+            'id' => 'integer',
+            'title' => 'text',
+            'embedding' => 'string',
+        ]));
+        $table->addBehavior('Crustum/Ai.VectorSearch');
 
-    expect($results->count())->toBeGreaterThanOrEqual(1);
+        $results = $table->find(
+            'similarTo',
+            column: 'embedding',
+            embedding: [0.1, 0.2, 0.3],
+            minSimilarity: 0.0,
+        )
+            ->select(['id', 'title'])
+            ->all();
 
-    $connection->execute('DROP TABLE vector_test_docs');
+        expect($results->count())->toBe(2)
+            ->and($results->first()->get('title'))->toBe('First')
+            ->and($results->last()->get('title'))->toBe('Second');
+    } finally {
+        $connection->execute('DROP TABLE IF EXISTS vector_test_docs');
+    }
 })->skip(!hasPgvector(), 'pgvector extension is required for execution tests.');
 
 test('similarTo finder executes against a MariaDB native vector column', function (): void {
