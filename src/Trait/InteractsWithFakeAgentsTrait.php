@@ -51,7 +51,6 @@ trait InteractsWithFakeAgentsTrait
     {
         $gateway = new FakeTextGateway($responses);
         $this->fakeAgentGateways[$agent] = $gateway;
-        unset($this->recordedPrompts[$agent], $this->recordedQueuedPrompts[$agent]);
 
         return $gateway;
     }
