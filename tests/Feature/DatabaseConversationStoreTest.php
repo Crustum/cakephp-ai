@@ -370,6 +370,18 @@ test('it accepts a cursor passed directly, without a request', function (): void
     expect(array_map(fn(StoredMessage $message): string => $message->id, $secondPage->items()))->toBe([ConversationFixtures::MESSAGE_THREE, ConversationFixtures::MESSAGE_TWO]);
 });
 
+test('it rejects a malformed cursor instead of restarting pagination, and treats an empty cursor as the first page', function (): void {
+    $store = new DatabaseConversationStore();
+    $conversationId = $store->storeConversation('user', ConversationFixtures::PARTICIPANT, 'Transcript');
+
+    insertStoredConversationMessages($conversationId, [ConversationFixtures::MESSAGE_ONE, ConversationFixtures::MESSAGE_TWO]);
+
+    expect(fn() => $store->paginateConversationMessages($conversationId, 2, cursor: 'forged-cursor'))
+        ->toThrow(InvalidArgumentException::class, 'Invalid conversation cursor.')
+        ->and(array_map(fn(StoredMessage $message): string => $message->id, $store->paginateConversationMessages($conversationId, 2, cursor: '')->items()))
+        ->toBe([ConversationFixtures::MESSAGE_TWO, ConversationFixtures::MESSAGE_ONE]);
+});
+
 test('it finds the latest conversation by participant type and id', function (): void {
     $store = new DatabaseConversationStore();
     $type = User::class;
