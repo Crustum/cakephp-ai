@@ -492,6 +492,28 @@ test('list files follows the page token to the next page', function (): void {
     aiAssertHttpSent(fn(AiHttpRequest $request): bool => $request->url() === 'https://generativelanguage.googleapis.com/v1beta/fileSearchStores/store123/documents?pageSize=20&pageToken=page-2');
 });
 
+test('list files can be iterated twice from the buffered cache', function (): void {
+    aiHttpFake([
+        'generativelanguage.googleapis.com/*' => aiHttpResponse([
+            'documents' => [
+                ['name' => 'fileSearchStores/store123/documents/doc-1', 'state' => 'STATE_ACTIVE'],
+                ['name' => 'fileSearchStores/store123/documents/doc-2', 'state' => 'STATE_ACTIVE'],
+            ],
+        ]),
+    ]);
+
+    $provider = geminiProvider();
+    $files = $provider->storeGateway()->listFiles($provider, 'store123');
+
+    $first = $files->map(fn(StoreDocument $document): string => $document->id)->toList();
+    $second = $files->map(fn(StoreDocument $document): string => $document->id)->toList();
+
+    expect($first)->toBe(['doc-1', 'doc-2'])
+        ->and($second)->toBe(['doc-1', 'doc-2']);
+
+    aiAssertHttpSentCount(1);
+});
+
 test('list files normalizes the store id with prefix', function (): void {
     aiHttpFake([
         'generativelanguage.googleapis.com/*' => aiHttpResponse([]),

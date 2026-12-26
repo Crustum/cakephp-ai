@@ -239,7 +239,7 @@ class GeminiStoreGateway implements StoreGateway
 
                 $pageToken = $data['nextPageToken'] ?? null;
             } while (Value::filled($pageToken));
-        })());
+        })())->buffered();
     }
 
     /**

@@ -283,6 +283,28 @@ test('list files only fetches the pages that are iterated', function (): void {
     aiAssertHttpSentCount(1);
 });
 
+test('list files can be iterated twice from the buffered cache', function (): void {
+    aiHttpFake([
+        'api.openai.com/*' => aiHttpResponse([
+            'object' => 'list',
+            'data' => [fakeOpenAiStoreFile('file-1'), fakeOpenAiStoreFile('file-2')],
+            'last_id' => 'file-2',
+            'has_more' => false,
+        ]),
+    ]);
+
+    $provider = openAiProvider();
+    $files = $provider->storeGateway()->listFiles($provider, 'vs-123');
+
+    $first = $files->map(fn(StoreDocument $document): string => $document->id)->toList();
+    $second = $files->map(fn(StoreDocument $document): string => $document->id)->toList();
+
+    expect($first)->toBe(['file-1', 'file-2'])
+        ->and($second)->toBe(['file-1', 'file-2']);
+
+    aiAssertHttpSentCount(1);
+});
+
 test('list files returns an empty collection for an empty store', function (): void {
     aiHttpFake([
         'api.openai.com/*' => aiHttpResponse(['object' => 'list', 'data' => [], 'has_more' => false]),
