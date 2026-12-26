@@ -1,3 +1,6 @@
+includes:
+    - phpstan-baseline.neon
+
 parameters:
     level: 6
     paths:
@@ -7,14 +10,10 @@ parameters:
     tmpDir: build/phpstan
     ignoreErrors:
         -
-            identifier: missingType.iterableValue
-        -
             identifier: new.static
             path: src/Trait/PromptableTrait.php
-            reportUnmatched: false
         -
             identifier: trait.unused
             path: src/Trait/RemembersConversationsTrait.php
-            reportUnmatched: false
 
 services:
