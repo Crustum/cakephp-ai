@@ -146,7 +146,8 @@ class RecordedHttp implements ArrayAccess
      * `call_id`. When that pairing is present in this payload the match
      * is strict by call id. When the name is not in the payload at all
      * (e.g. a `previous_response_id` continuation sending only outputs),
-     * the tool argument cannot be verified and any output matches.
+     * a named-tool check fails closed: unverifiable output never matches
+     * a specific tool. The no-argument form matches any tool output.
      *
      * @param string|null $tool Optional tool name when the provider includes it
      * @return bool
@@ -192,7 +193,7 @@ class RecordedHttp implements ArrayAccess
                 continue;
             }
 
-            if (!isset($item['name']) || $item['name'] === $tool) {
+            if (isset($item['name']) && $item['name'] === $tool) {
                 return true;
             }
         }

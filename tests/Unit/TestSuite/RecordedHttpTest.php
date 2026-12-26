@@ -45,6 +45,7 @@ test('recorded HTTP detects tool output follow-up requests', function (): void {
     );
 
     expect($request->containsToolOutput())->toBeTrue()
+        ->and($request->containsToolOutput('Weather'))->toBeFalse()
         ->and($request->summary())->toContain('previous_response_id', 'tool_outputs');
 });
 
