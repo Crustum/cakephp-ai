@@ -233,7 +233,11 @@ class RecordedHttp implements ArrayAccess
      */
     public function isMultipart(): bool
     {
-        return $this->attachments !== [];
+        if ($this->attachments !== []) {
+            return true;
+        }
+
+        return str_contains(strtolower($this->header('Content-Type')[0] ?? ''), 'multipart/form-data');
     }
 
     /**
