@@ -83,14 +83,45 @@ test('failing ai job invokes the failed hook and catch callbacks, then requeues'
     aiSyncQueue();
 
     $GLOBALS['processorCaught'] = null;
+    $GLOBALS['processorCaughtCount'] = 0;
 
     $dispatch = new PendingDispatch(FailingJob::class, []);
     $dispatch->getJob()->catch(function ($exception): void {
         $GLOBALS['processorCaught'] = $exception;
+        $GLOBALS['processorCaughtCount']++;
     });
     unset($dispatch);
 
-    expect($GLOBALS['processorCaught'])->toBeInstanceOf(RuntimeException::class);
+    expect($GLOBALS['processorCaught'])->toBeInstanceOf(RuntimeException::class)
+        ->and($GLOBALS['processorCaughtCount'])->toBe(1);
+});
+
+test('a dispatch failure invokes catch callbacks with the dispatch exception', function (): void {
+    aiSyncQueue();
+
+    $GLOBALS['dispatchCaught'] = null;
+
+    $dispatch = new PendingDispatch(SucceedingJob::class, [], ['dtoClass' => 'DoesNotExistDtoClass']);
+    $dispatch->getJob()->catch(function ($exception): void {
+        $GLOBALS['dispatchCaught'] = $exception;
+    });
+    unset($dispatch);
+
+    expect($GLOBALS['dispatchCaught'])->toBeInstanceOf(InvalidArgumentException::class)
+        ->and($GLOBALS['dispatchCaught']->getMessage())->toContain('DoesNotExistDtoClass');
+});
+
+test('a throwing catch callback on dispatch failure does not escape the destructor', function (): void {
+    aiSyncQueue();
+
+    $dispatch = new PendingDispatch(SucceedingJob::class, [], ['dtoClass' => 'DoesNotExistDtoClass']);
+    $dispatch->getJob()->catch(function (): void {
+        throw new RuntimeException('catch callback boom');
+    });
+
+    expect(function () use (&$dispatch): void {
+        unset($dispatch);
+    })->not->toThrow(Throwable::class);
 });
 
 test('message with an invalid target is rejected, not fatal', function (): void {

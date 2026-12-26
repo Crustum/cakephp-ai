@@ -3,11 +3,14 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Queue;
 
+use Cake\Queue\Job\Message as CakeJobMessage;
 use Crustum\Ai\Ai;
 use Crustum\Queue\Processor\CallbackProcessor;
 use Interop\Queue\Context;
 use Interop\Queue\Message as QueueMessage;
 use Override;
+use Throwable;
+use WeakMap;
 
 /**
  * Extends Crustum/Callback queue processor.
@@ -43,6 +46,30 @@ use Override;
 class AiJobProcessor extends CallbackProcessor
 {
     /**
+     * Job exceptions this processor already handled (its `failed()` hook
+     * and payload "catch" callbacks have run for them).
+     *
+     * Sync dispatch rethrows the recorded job exception to the caller
+     * after processing, so the dispatch side uses this registry to tell
+     * "the processor already notified the catch callbacks" apart from a
+     * genuine dispatch failure that never reached a processor.
+     *
+     * @var \WeakMap<\Throwable, bool>|null
+     */
+    private static ?WeakMap $handledJobExceptions = null;
+
+    /**
+     * Whether this processor already handled the given job exception.
+     *
+     * @param \Throwable $throwable Throwable recorded from a processed message
+     * @return bool
+     */
+    public static function jobFailureHandled(Throwable $throwable): bool
+    {
+        return self::$handledJobExceptions !== null && isset(self::$handledJobExceptions[$throwable]);
+    }
+
+    /**
      * @param \Interop\Queue\Message $message Message
      * @param \Interop\Queue\Context $context Context
      * @return object|string
@@ -53,9 +80,35 @@ class AiJobProcessor extends CallbackProcessor
         try {
             return parent::process($message, $context);
         } finally {
+            $this->rememberHandledJobException($message);
+
             if (Ai::hasContainer()) {
                 Ai::manager()->flushState();
             }
+        }
+    }
+
+    /**
+     * Record the message's `jobException` property, when the parent
+     * processor recorded one, as already handled.
+     *
+     * @param \Interop\Queue\Message $message Message
+     * @return void
+     */
+    protected function rememberHandledJobException(QueueMessage $message): void
+    {
+        try {
+            $candidate = $message instanceof CakeJobMessage ? $message->getOriginalMessage() : $message;
+            $jobException = method_exists($candidate, 'getProperty')
+                ? $candidate->getProperty('jobException')
+                : null;
+        } catch (Throwable) {
+            return;
+        }
+
+        if ($jobException instanceof Throwable) {
+            self::$handledJobExceptions ??= new WeakMap();
+            self::$handledJobExceptions[$jobException] = true;
         }
     }
 }
