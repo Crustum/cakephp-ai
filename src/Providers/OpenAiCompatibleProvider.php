@@ -163,9 +163,7 @@ class OpenAiCompatibleProvider extends Provider implements ClassificationProvide
      */
     public function classificationGateway(): ClassificationGateway
     {
-        if (!isset($this->classificationGateway)) {
-            $this->classificationGateway = new OpenAiCompatibleClassificationGateway();
-        }
+        $this->classificationGateway ??= new OpenAiCompatibleClassificationGateway();
 
         return $this->classificationGateway;
     }

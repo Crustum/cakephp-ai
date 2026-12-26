@@ -153,9 +153,7 @@ class LaravelCloudProvider extends Provider implements ClassificationProvider, E
      */
     public function classificationGateway(): ClassificationGateway
     {
-        if (!isset($this->classificationGateway)) {
-            $this->classificationGateway = new LaravelCloudClassificationGateway();
-        }
+        $this->classificationGateway ??= new LaravelCloudClassificationGateway();
 
         return $this->classificationGateway;
     }

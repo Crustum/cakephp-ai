@@ -153,7 +153,7 @@ class Conversation extends Entity
             return null;
         }
 
-        return $type . '#' . (string)$id;
+        return $type . '#' . $id;
     }
 
     /**

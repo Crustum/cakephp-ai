@@ -302,7 +302,7 @@ class Vercel
             }
 
             $file = static::fileFrom($part);
-            if ($file !== null) {
+            if ($file instanceof File) {
                 $files[] = $file;
             }
         }

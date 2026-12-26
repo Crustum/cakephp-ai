@@ -3,7 +3,16 @@ declare(strict_types=1);
 
 use Cake\Event\EventManager;
 use Cake\Event\EventManagerInterface;
+use Crustum\Ai\Contracts\Gateway\AudioGateway;
+use Crustum\Ai\Contracts\Gateway\ClassificationGateway;
+use Crustum\Ai\Contracts\Gateway\EmbeddingGateway;
+use Crustum\Ai\Contracts\Gateway\FileGateway;
 use Crustum\Ai\Contracts\Gateway\Gateway;
+use Crustum\Ai\Contracts\Gateway\ImageGateway;
+use Crustum\Ai\Contracts\Gateway\RerankingGateway;
+use Crustum\Ai\Contracts\Gateway\StepTextGateway;
+use Crustum\Ai\Contracts\Gateway\StoreGateway;
+use Crustum\Ai\Contracts\Gateway\TranscriptionGateway;
 use Crustum\Ai\Gateway\Anthropic\AnthropicGateway;
 use Crustum\Ai\Providers\Provider;
 use Crustum\Ai\Providers\Trait\HasAudioGatewayTrait;
@@ -39,15 +48,15 @@ test('trait gateway access without a configured gateway throws a logic exception
         }
     };
 
-    expect(fn() => $provider->textGateway())->toThrow(LogicException::class, 'No text gateway configured')
-        ->and(fn() => $provider->fileGateway())->toThrow(LogicException::class, 'No file gateway configured')
-        ->and(fn() => $provider->audioGateway())->toThrow(LogicException::class, 'No audio gateway configured')
-        ->and(fn() => $provider->classificationGateway())->toThrow(LogicException::class, 'No classification gateway configured')
-        ->and(fn() => $provider->embeddingGateway())->toThrow(LogicException::class, 'No embedding gateway configured')
-        ->and(fn() => $provider->imageGateway())->toThrow(LogicException::class, 'No image gateway configured')
-        ->and(fn() => $provider->rerankingGateway())->toThrow(LogicException::class, 'No reranking gateway configured')
-        ->and(fn() => $provider->storeGateway())->toThrow(LogicException::class, 'No store gateway configured')
-        ->and(fn() => $provider->transcriptionGateway())->toThrow(LogicException::class, 'No transcription gateway configured');
+    expect(fn(): StepTextGateway => $provider->textGateway())->toThrow(LogicException::class, 'No text gateway configured')
+        ->and(fn(): FileGateway => $provider->fileGateway())->toThrow(LogicException::class, 'No file gateway configured')
+        ->and(fn(): AudioGateway => $provider->audioGateway())->toThrow(LogicException::class, 'No audio gateway configured')
+        ->and(fn(): ClassificationGateway => $provider->classificationGateway())->toThrow(LogicException::class, 'No classification gateway configured')
+        ->and(fn(): EmbeddingGateway => $provider->embeddingGateway())->toThrow(LogicException::class, 'No embedding gateway configured')
+        ->and(fn(): ImageGateway => $provider->imageGateway())->toThrow(LogicException::class, 'No image gateway configured')
+        ->and(fn(): RerankingGateway => $provider->rerankingGateway())->toThrow(LogicException::class, 'No reranking gateway configured')
+        ->and(fn(): StoreGateway => $provider->storeGateway())->toThrow(LogicException::class, 'No store gateway configured')
+        ->and(fn(): TranscriptionGateway => $provider->transcriptionGateway())->toThrow(LogicException::class, 'No transcription gateway configured');
 });
 
 test('gateway injected through the base constructor remains the trait fallback', function (): void {

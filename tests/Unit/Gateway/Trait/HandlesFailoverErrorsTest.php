@@ -275,12 +275,12 @@ test('laravel cloud 403 and rate_limited 429 without Retry-After carry provider 
             ->and($exception->body())->toContain('Forbidden key');
     }
 
-    expect(fn() => $gateway->withErrorHandling(
+    expect(fn(): mixed => $gateway->withErrorHandling(
         'laravel-cloud',
         fn(): Response => failoverableResponse(429, ['error' => ['code' => 'rate_limited', 'message' => 'Locked out']]),
     ))->toThrow(InvalidApiKeyException::class);
 
-    expect(fn() => $gateway->withErrorHandling(
+    expect(fn(): mixed => $gateway->withErrorHandling(
         'laravel-cloud',
         fn(): Response => failoverableResponse(429, ['error' => ['code' => 'rate_limited']], ['Retry-After' => '30']),
     ))->toThrow(RateLimitedException::class);

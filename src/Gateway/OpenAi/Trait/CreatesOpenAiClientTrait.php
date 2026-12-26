@@ -116,27 +116,22 @@ trait CreatesOpenAiClientTrait
         }
 
         $http = $this->createHttpClient($this->openAiHttpTimeout);
-
         if ($this->openAiHttpAttachments !== []) {
             $formData = $this->buildMultipartFormData($body);
             $this->openAiHttpAttachments = [];
 
-            $response = $http->post($url, (string)$formData, [
+            return $http->post($url, (string)$formData, [
                 'headers' => $headers,
             ]);
-        } else {
-            $options = [
-                'headers' => $headers,
-            ];
-
-            if ($this->openAiHttpStream) {
-                $options['stream'] = true;
-            }
-
-            $response = $http->post($url, json_encode($body) ?: '{}', $options);
+        }
+        $options = [
+            'headers' => $headers,
+        ];
+        if ($this->openAiHttpStream) {
+            $options['stream'] = true;
         }
 
-        return $response;
+        return $http->post($url, json_encode($body) ?: '{}', $options);
     }
 
     /**

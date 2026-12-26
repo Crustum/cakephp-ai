@@ -53,7 +53,7 @@ test('shipped config resolves the expected provider class and capabilities', fun
 
     $actual = [];
 
-    foreach (class_implements($provider) ?: [] as $interface) {
+    foreach (class_implements($provider) as $interface) {
         $shortName = substr($interface, strrpos($interface, '\\') + 1);
 
         if ($shortName !== 'Provider' && (str_ends_with($shortName, 'Provider') || str_starts_with($shortName, 'Supports'))) {

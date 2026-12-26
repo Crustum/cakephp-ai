@@ -111,7 +111,7 @@ class McpServerTool implements Approvable, Tool
         } finally {
             McpContainerBindings::releaseRequest($container);
 
-            if ($previousRequest !== null) {
+            if ($previousRequest instanceof McpRequest) {
                 McpContainerBindings::bindRequest($container, $previousRequest);
             }
         }

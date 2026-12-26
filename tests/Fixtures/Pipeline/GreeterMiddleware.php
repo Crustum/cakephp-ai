@@ -25,6 +25,6 @@ class GreeterMiddleware
      */
     public function handle(mixed $passable, Closure $next): mixed
     {
-        return $next((string)$passable . '>' . $this->greeter->greet());
+        return $next($passable . '>' . $this->greeter->greet());
     }
 }

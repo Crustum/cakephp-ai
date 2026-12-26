@@ -225,9 +225,7 @@ class OpenAiProvider extends Provider implements AudioProvider, ClassificationPr
      */
     public function fileGateway(): FileGateway
     {
-        if (!isset($this->fileGateway)) {
-            $this->fileGateway = new OpenAiFileGateway();
-        }
+        $this->fileGateway ??= new OpenAiFileGateway();
 
         return $this->fileGateway;
     }
@@ -239,9 +237,7 @@ class OpenAiProvider extends Provider implements AudioProvider, ClassificationPr
      */
     public function storeGateway(): StoreGateway
     {
-        if (!isset($this->storeGateway)) {
-            $this->storeGateway = new OpenAiStoreGateway();
-        }
+        $this->storeGateway ??= new OpenAiStoreGateway();
 
         return $this->storeGateway;
     }
@@ -363,9 +359,7 @@ class OpenAiProvider extends Provider implements AudioProvider, ClassificationPr
      */
     public function classificationGateway(): ClassificationGateway
     {
-        if (!isset($this->classificationGateway)) {
-            $this->classificationGateway = new OpenAiClassificationGateway();
-        }
+        $this->classificationGateway ??= new OpenAiClassificationGateway();
 
         return $this->classificationGateway;
     }

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use Cake\Collection\CollectionInterface;
 use Cake\Event\EventManager;
 use Cake\Event\EventManagerInterface;
 use Crustum\Ai\Contracts\Gateway\StoreGateway;
@@ -33,6 +34,6 @@ test('listing through a gateway without listing support throws a logic exception
 
     $provider->useStoreGateway(Double::for(StoreGateway::class));
 
-    expect(fn() => $provider->listStoreFiles('store-1'))
+    expect(fn(): CollectionInterface => $provider->listStoreFiles('store-1'))
         ->toThrow(LogicException::class, 'does not support listing store files');
 });

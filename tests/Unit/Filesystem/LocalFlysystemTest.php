@@ -5,6 +5,7 @@ use Crustum\Ai\Filesystem\LocalFlysystem;
 use Crustum\Ai\Tools\Filesystem\FilesystemTool;
 use Crustum\Ai\Tools\Request;
 use Crustum\JsonSchema\Contracts\JsonSchema;
+use League\Flysystem\FilesystemOperator;
 
 function localFlysystemTempRoot(): string
 {
@@ -66,7 +67,7 @@ test('local flysystem fails without a warning when the root cannot be created', 
     });
 
     try {
-        expect(fn() => LocalFlysystem::create($base . DS . 'blocker' . DS . 'root'))
+        expect(fn(): FilesystemOperator => LocalFlysystem::create($base . DS . 'blocker' . DS . 'root'))
             ->toThrow(RuntimeException::class, 'Unable to create filesystem root');
     } finally {
         restore_error_handler();
@@ -80,12 +81,12 @@ test('local flysystem fails without a warning when the root cannot be created', 
 test('filesystem tool resolves its operator once per instance', function (): void {
     $root = localFlysystemTempRoot();
     $tool = new class ($root) extends FilesystemTool {
-        public function description(): Stringable|string
+        public function description(): string
         {
             return 'test tool';
         }
 
-        public function handle(Request $request): Stringable|string
+        public function handle(Request $request): string
         {
             return '';
         }

@@ -382,7 +382,7 @@ test('it rejects a malformed cursor instead of restarting pagination, and treats
 
     insertStoredConversationMessages($conversationId, [ConversationFixtures::MESSAGE_ONE, ConversationFixtures::MESSAGE_TWO]);
 
-    expect(fn() => $store->paginateConversationMessages($conversationId, 2, cursor: 'forged-cursor'))
+    expect(fn(): ConversationMessagePage => $store->paginateConversationMessages($conversationId, 2, cursor: 'forged-cursor'))
         ->toThrow(InvalidArgumentException::class, 'Invalid conversation cursor.')
         ->and(array_map(fn(StoredMessage $message): string => $message->id, $store->paginateConversationMessages($conversationId, 2, cursor: '')->items()))
         ->toBe([ConversationFixtures::MESSAGE_TWO, ConversationFixtures::MESSAGE_ONE]);

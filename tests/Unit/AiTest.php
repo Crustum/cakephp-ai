@@ -60,7 +60,7 @@ test('clearInstances drops registered provider instances', function (): void {
 
     $manager->clearInstances();
 
-    expect(fn() => $manager->provider('custom-x'))
+    expect(fn(): object => $manager->provider('custom-x'))
         ->toThrow(InvalidArgumentException::class, "Provider 'custom-x' is not configured.");
 });
 

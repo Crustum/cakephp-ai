@@ -7,6 +7,7 @@ use Cake\Core\ContainerInterface;
 use Crustum\Ai\Ai;
 use InvalidArgumentException;
 use ReflectionClass;
+use ReflectionMethod;
 use Throwable;
 
 /**
@@ -60,7 +61,7 @@ final class PipeResolver
     {
         $container ??= Ai::hasContainer() ? Ai::container() : null;
 
-        if ($container !== null && $container->has($class)) {
+        if ($container instanceof ContainerInterface && $container->has($class)) {
             try {
                 $resolved = $container->get($class);
 
@@ -72,7 +73,7 @@ final class PipeResolver
             }
         }
 
-        if ($container !== null) {
+        if ($container instanceof ContainerInterface) {
             try {
                 return Ai::make($class);
             } catch (Throwable) {
@@ -87,7 +88,7 @@ final class PipeResolver
         $reflection = new ReflectionClass($class);
         $constructor = $reflection->getConstructor();
 
-        if ($reflection->isInstantiable() && ($constructor === null || $constructor->getNumberOfRequiredParameters() === 0)) {
+        if ($reflection->isInstantiable() && (!$constructor instanceof ReflectionMethod || $constructor->getNumberOfRequiredParameters() === 0)) {
             return $reflection->newInstance();
         }
 

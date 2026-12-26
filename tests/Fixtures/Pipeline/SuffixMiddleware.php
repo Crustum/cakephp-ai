@@ -17,6 +17,6 @@ class SuffixMiddleware
      */
     public function handle(mixed $passable, Closure $next): mixed
     {
-        return $next((string)$passable . '>suffix');
+        return $next($passable . '>suffix');
     }
 }

@@ -61,11 +61,9 @@ abstract class FilesystemTool implements Approvable, Tool
             return $this->filesystem;
         }
 
-        if ($this->resolvedFilesystem === null) {
-            $this->resolvedFilesystem = is_string($this->filesystem) && $this->filesystem !== ''
-                ? LocalFlysystem::create($this->filesystem)
-                : LocalFlysystem::fromConfig();
-        }
+        $this->resolvedFilesystem ??= is_string($this->filesystem) && $this->filesystem !== ''
+            ? LocalFlysystem::create($this->filesystem)
+            : LocalFlysystem::fromConfig();
 
         return $this->resolvedFilesystem;
     }
@@ -91,7 +89,7 @@ abstract class FilesystemTool implements Approvable, Tool
         }
 
         $baseUrl = Configure::read('Ai.filesystem.url', '/storage');
-        $segments = array_map('rawurlencode', explode('/', $normalized));
+        $segments = array_map(rawurlencode(...), explode('/', $normalized));
 
         return rtrim((string)$baseUrl, '/') . '/' . implode('/', $segments);
     }

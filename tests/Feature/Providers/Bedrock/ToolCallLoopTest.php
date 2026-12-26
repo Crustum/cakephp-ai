@@ -271,7 +271,7 @@ describe('tool call loop', function (): void {
             'anthropic.claude-opus-4-7-v1:0',
             null,
             messages: [new UserMessage('Hi')],
-            options: new TextGenerationOptions(agent: $agent, maxSteps: 1),
+            options: new TextGenerationOptions(maxSteps: 1, agent: $agent),
         );
 
         expect((string)$response)->toBe('Done')

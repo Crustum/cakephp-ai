@@ -14,6 +14,7 @@ use Crustum\Ai\Files\ProviderDocument;
 use Crustum\Ai\Responses\AddedDocumentResponse;
 use Crustum\Ai\Responses\Data\StoreFileCounts;
 use Laminas\Diactoros\UploadedFile;
+use LogicException;
 
 /**
  * AI document store.
@@ -80,6 +81,10 @@ class Store
      */
     public function documents(): CollectionInterface
     {
+        if (!method_exists($this->provider, 'listStoreFiles')) {
+            throw new LogicException("Provider [{$this->provider->name()}] does not support listing store files.");
+        }
+
         return $this->provider->listStoreFiles($this->id);
     }
 

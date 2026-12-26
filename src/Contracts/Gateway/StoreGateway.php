@@ -88,5 +88,4 @@ interface StoreGateway
         StoreProvider $provider,
         string $storeId,
     ): bool;
-
 }

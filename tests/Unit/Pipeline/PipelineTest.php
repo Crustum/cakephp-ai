@@ -42,10 +42,10 @@ test('class at method pipes are resolved to the named method', function (): void
 });
 
 test('unknown and unresolvable string pipes throw an invalid argument exception', function (): void {
-    expect(fn() => (new Pipeline())->send('start')->through(['No\Such\Pipe'])->then(fn($passable) => $passable))
+    expect(fn(): mixed => (new Pipeline())->send('start')->through(['No\Such\Pipe'])->then(fn($passable) => $passable))
         ->toThrow(InvalidArgumentException::class);
 
-    expect(fn() => (new Pipeline())->send('start')->through([RequiredScalarMiddleware::class])->then(fn($passable) => $passable))
+    expect(fn(): mixed => (new Pipeline())->send('start')->through([RequiredScalarMiddleware::class])->then(fn($passable) => $passable))
         ->toThrow(InvalidArgumentException::class);
 });
 

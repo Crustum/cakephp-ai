@@ -325,9 +325,7 @@ class OpenRouterProvider extends Provider implements AudioProvider, Classificati
      */
     public function fileGateway(): FileGateway
     {
-        if (!isset($this->fileGateway)) {
-            $this->fileGateway = new OpenRouterFileGateway();
-        }
+        $this->fileGateway ??= new OpenRouterFileGateway();
 
         return $this->fileGateway;
     }
@@ -339,9 +337,7 @@ class OpenRouterProvider extends Provider implements AudioProvider, Classificati
      */
     public function classificationGateway(): ClassificationGateway
     {
-        if (!isset($this->classificationGateway)) {
-            $this->classificationGateway = new OpenRouterClassificationGateway();
-        }
+        $this->classificationGateway ??= new OpenRouterClassificationGateway();
 
         return $this->classificationGateway;
     }

@@ -76,7 +76,7 @@ class AiJobProcessor extends CallbackProcessor
      */
     public static function jobFailureHandled(Throwable $throwable): bool
     {
-        return self::$handledJobExceptions !== null && isset(self::$handledJobExceptions[$throwable]);
+        return self::$handledJobExceptions instanceof WeakMap && isset(self::$handledJobExceptions[$throwable]);
     }
 
     /**

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use Crustum\Ai\Http\Contract\HttpResponseInterface;
 use Crustum\Ai\Http\HttpClientFactory;
 use Crustum\Ai\TestSuite\Capture\HttpCapture;
 use GuzzleHttp\Exception\GuzzleException;
@@ -21,7 +22,7 @@ test('url patterns are anchored to the whole url', function (): void {
 test('unmatched requests fail fast instead of reaching the real handler', function (): void {
     HttpCapture::fake(['POST api.openai.com/*' => HttpCapture::response(['ok' => true])]);
 
-    expect(fn() => HttpClientFactory::create()->post('https://127.0.0.1:9/unmatched', '{}'))
+    expect(fn(): HttpResponseInterface => HttpClientFactory::create()->post('https://127.0.0.1:9/unmatched', '{}'))
         ->toThrow(RuntimeException::class, 'Stray HTTP request');
 });
 
@@ -38,6 +39,6 @@ test('real requests pass through only when explicitly allowed', function (): voi
     HttpCapture::fake(['POST api.openai.com/*' => HttpCapture::response(['ok' => true])]);
     HttpCapture::allowRealRequests();
 
-    expect(fn() => HttpClientFactory::create(1)->post('https://127.0.0.1:9/unmatched', '{}'))
+    expect(fn(): HttpResponseInterface => HttpClientFactory::create(1)->post('https://127.0.0.1:9/unmatched', '{}'))
         ->toThrow(GuzzleException::class);
 });

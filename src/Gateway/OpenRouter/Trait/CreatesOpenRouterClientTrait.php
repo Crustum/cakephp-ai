@@ -139,11 +139,9 @@ trait CreatesOpenRouterClientTrait
                 'Content-Type' => $formData->contentType(),
             ]), $config['headers'] ?? []);
 
-            $response = $http->post($url, (string)$formData, [
+            return $http->post($url, (string)$formData, [
                 'headers' => $headers,
             ]);
-
-            return $response;
         }
 
         $headers = $this->mergeConfiguredHeaders(array_filter([

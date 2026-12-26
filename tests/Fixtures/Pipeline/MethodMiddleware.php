@@ -17,6 +17,6 @@ class MethodMiddleware
      */
     public function wrap(mixed $passable, Closure $next): mixed
     {
-        return $next((string)$passable . '>wrapped');
+        return $next($passable . '>wrapped');
     }
 }
