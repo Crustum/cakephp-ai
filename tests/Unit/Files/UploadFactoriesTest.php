@@ -20,6 +20,19 @@ test('image from upload creates a named base64 image', function (): void {
         ->and($image->content())->toContain('report');
 });
 
+test('image from upload rewinds a partially read stream', function (): void {
+    $upload = TestFile::upload(
+        dirname(__DIR__, 2) . DS . 'Fixtures' . DS . 'report.txt',
+        'pic.png',
+        'image/png',
+    );
+    $upload->getStream()->read(2);
+
+    $image = Image::fromUpload($upload);
+
+    expect($image->content())->toBe((string)file_get_contents(dirname(__DIR__, 2) . DS . 'Fixtures' . DS . 'report.txt'));
+});
+
 test('base64 document from upload creates a base64 document', function (): void {
     $document = Base64Document::fromUpload(TestFile::upload(
         dirname(__DIR__, 2) . DS . 'Fixtures' . DS . 'report.txt',

@@ -38,10 +38,11 @@ use WeakMap;
  * `SyncJobRunner` honors the configured `processor`, so sync, async, and
  * tests share this one lifecycle.
  *
- * `process()` always flushes on-demand provider state in a `finally` around
- * the parent lifecycle, so registrations built during a job never leak into
- * the next message on a long-lived worker — after the job, its callbacks
- * and its failure hook have all run.
+ * `process()` flushes on-demand provider state in a `finally` around the
+ * parent lifecycle when the outermost message completes (nested sync
+ * dispatches do not flush), so registrations built during a job never
+ * leak into the next message on a long-lived worker — after the job,
+ * its callbacks and its failure hook have all run.
  */
 class AiJobProcessor extends CallbackProcessor
 {
@@ -57,6 +58,15 @@ class AiJobProcessor extends CallbackProcessor
      * @var \WeakMap<\Throwable, bool>|null
      */
     private static ?WeakMap $handledJobExceptions = null;
+
+    /**
+     * Nesting depth of `process()` calls in this process.
+     *
+     * Sync dispatches issued from inside a running job re-enter
+     * `process()`; on-demand state must only flush when the outermost
+     * message completes, never at the end of an inner sync job.
+     */
+    private static int $processDepth = 0;
 
     /**
      * Whether this processor already handled the given job exception.
@@ -77,12 +87,16 @@ class AiJobProcessor extends CallbackProcessor
     #[Override]
     public function process(QueueMessage $message, Context $context): string|object
     {
+        self::$processDepth++;
+
         try {
             return parent::process($message, $context);
         } finally {
             $this->rememberHandledJobException($message);
 
-            if (Ai::hasContainer()) {
+            self::$processDepth--;
+
+            if (self::$processDepth === 0 && Ai::hasManager()) {
                 Ai::manager()->flushState();
             }
         }
@@ -99,9 +113,7 @@ class AiJobProcessor extends CallbackProcessor
     {
         try {
             $candidate = $message instanceof CakeJobMessage ? $message->getOriginalMessage() : $message;
-            $jobException = method_exists($candidate, 'getProperty')
-                ? $candidate->getProperty('jobException')
-                : null;
+            $jobException = $candidate->getProperty('jobException');
         } catch (Throwable) {
             return;
         }

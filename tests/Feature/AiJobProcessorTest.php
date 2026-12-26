@@ -6,6 +6,7 @@ use Crustum\Ai\Ai;
 use Crustum\Ai\Job\PendingDispatch;
 use Crustum\Ai\Queue\AiJobProcessor;
 use Crustum\Ai\Test\Fixtures\Jobs\FailingJob;
+use Crustum\Ai\Test\Fixtures\Jobs\NestedOnDemandDispatchJob;
 use Crustum\Ai\Test\Fixtures\Jobs\OnDemandBuildingJob;
 use Crustum\Ai\Test\Fixtures\Jobs\PlainJob;
 use Crustum\Ai\Test\Fixtures\Jobs\ResponseReturningJob;
@@ -255,6 +256,50 @@ test('on-demand providers are flushed even when the job fails', function (): voi
     expect($result->getStatus())->toBe(Processor::REQUEUE)
         ->and(OnDemandBuildingJob::$resolvableDuringJob)->toBeTrue()
         ->and(aiOnDemandProviderFlushed(OnDemandBuildingJob::$builtName))->toBeTrue();
+});
+
+test('on-demand providers survive a nested sync dispatch and flush after the outer job', function (): void {
+    aiSyncQueue();
+    Ai::manager()->flushState();
+    OnDemandBuildingJob::reset();
+    NestedOnDemandDispatchJob::reset();
+
+    $processor = aiTestProcessor();
+    $result = $processor->process(
+        aiProcessorMessage(NestedOnDemandDispatchJob::class, [])->getOriginalMessage(),
+        new NullContext(),
+    );
+
+    expect(NestedOnDemandDispatchJob::$error)->toBeNull()
+        ->and($result)->toBe(Processor::ACK)
+        ->and(NestedOnDemandDispatchJob::$builtName)->not->toBeNull()
+        ->and(NestedOnDemandDispatchJob::$resolvableAfterInner)->toBeTrue()
+        ->and(aiOnDemandProviderFlushed(NestedOnDemandDispatchJob::$builtName))->toBeTrue();
+});
+
+test('on-demand providers flush for a manager override without a container', function (): void {
+    $container = Ai::container();
+    $manager = new \Crustum\Ai\AiManager(new \Crustum\Ai\Registry\ProviderRegistry());
+    $built = $manager->build([
+        'driver' => 'anthropic',
+        'key' => 'tenant-key',
+        'url' => 'https://tenant.example.com/v1',
+    ]);
+
+    Ai::setManager($manager);
+    (new ReflectionProperty(Ai::class, 'container'))->setValue(null, null);
+
+    try {
+        $processor = aiTestProcessor();
+        $processor->process(
+            aiProcessorMessage(FailingJob::class, [])->getOriginalMessage(),
+            new NullContext(),
+        );
+
+        expect(aiOnDemandProviderFlushed($built->name()))->toBeTrue();
+    } finally {
+        Ai::setContainer($container);
+    }
 });
 
 test('on-demand providers are flushed even for an invalid message', function (): void {

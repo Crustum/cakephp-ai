@@ -25,11 +25,18 @@ final class LocalFlysystem
     public static function create(string $root): FilesystemOperator
     {
         if (!is_dir($root)) {
-            // Suppressed: mkdir() warns instead of throwing on failure (e.g. a
-            // concurrent first-use request created the root meanwhile, or a
-            // path segment is a regular file). The is_dir() recheck below
-            // turns a still-missing root into a RuntimeException either way.
-            @mkdir($root, 0755, true);
+            // Swallow mkdir() warnings: mkdir warns instead of throwing on
+            // failure (e.g. a concurrent first-use request created the
+            // root meanwhile, or a path segment is a regular file). The
+            // is_dir() recheck below turns a still-missing root into a
+            // RuntimeException either way.
+            set_error_handler(static fn(): bool => true);
+
+            try {
+                mkdir($root, 0755, true);
+            } finally {
+                restore_error_handler();
+            }
         }
 
         if (!is_dir($root)) {

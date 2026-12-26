@@ -360,7 +360,7 @@ class Vercel
         $allParts = $message['parts'] ?? [];
 
         if (!is_array($allParts)) {
-            return collect([]);
+            $allParts = [];
         }
 
         $parts = array_filter($allParts, fn($p): bool => is_array($p)

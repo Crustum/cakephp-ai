@@ -7,6 +7,7 @@ use Crustum\Ai\Exception\InsufficientCreditsException;
 use Crustum\Ai\Exception\InvalidApiKeyException;
 use Crustum\Ai\Exception\ProviderOverloadedException;
 use Crustum\Ai\Exception\RateLimitedException;
+use Crustum\Ai\Gateway\LaravelCloud\Trait\HandlesLaravelCloudErrorsTrait;
 use Crustum\Ai\Gateway\Trait\HandlesFailoverErrorsTrait;
 use Crustum\Ai\Http\Response;
 
@@ -244,3 +245,43 @@ test('a request is not retried without a short Retry-After on a failoverable sta
     'fractional delay' => [429, ['Retry-After' => '1.5']],
     'client error' => [400, ['Retry-After' => '1']],
 ]);
+
+test('a non-JSON error body falls back to a status-code client exception', function (): void {
+    $response = new Response(400, ['Content-Type' => 'text/html'], '<html>Bad Request</html>');
+
+    expect(fn() => $this->gateway->withErrorHandling('openai', fn(): Response => $response))
+        ->toThrow(ClientException::class, 'HTTP request returned status code 400');
+});
+
+test('laravel cloud 403 and rate_limited 429 without Retry-After carry provider and body on the invalid-key exception', function (): void {
+    $gateway = new class
+    {
+        use HandlesLaravelCloudErrorsTrait, HandlesFailoverErrorsTrait {
+            withErrorHandling as public;
+            HandlesLaravelCloudErrorsTrait::isInvalidApiKey insteadof HandlesFailoverErrorsTrait;
+            HandlesLaravelCloudErrorsTrait::overloadedStatusCodes insteadof HandlesFailoverErrorsTrait;
+        }
+    };
+
+    try {
+        $gateway->withErrorHandling(
+            'laravel-cloud',
+            fn(): Response => failoverableResponse(403, ['error' => ['message' => 'Forbidden key']]),
+        );
+        $this->fail('Expected InvalidApiKeyException to be thrown.');
+    } catch (InvalidApiKeyException $exception) {
+        expect($exception->provider)->toBe('laravel-cloud')
+            ->and($exception->getCode())->toBe(403)
+            ->and($exception->body())->toContain('Forbidden key');
+    }
+
+    expect(fn() => $gateway->withErrorHandling(
+        'laravel-cloud',
+        fn(): Response => failoverableResponse(429, ['error' => ['code' => 'rate_limited', 'message' => 'Locked out']]),
+    ))->toThrow(InvalidApiKeyException::class);
+
+    expect(fn() => $gateway->withErrorHandling(
+        'laravel-cloud',
+        fn(): Response => failoverableResponse(429, ['error' => ['code' => 'rate_limited']], ['Retry-After' => '30']),
+    ))->toThrow(RateLimitedException::class);
+});

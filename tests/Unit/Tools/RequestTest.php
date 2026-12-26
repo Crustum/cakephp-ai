@@ -35,5 +35,6 @@ test('array returns all, single key, and subset data as arrays', function (): vo
     expect($request->array())->toBe(['name' => 'skill', 'tags' => ['a', 'b']])
         ->and($request->array('tags'))->toBe(['a', 'b'])
         ->and($request->array('missing'))->toBe([])
+        ->and($request->array('name'))->toBe(['skill'])
         ->and($request->array(['name', 'missing']))->toBe(['name' => 'skill']);
 });

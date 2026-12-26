@@ -21,6 +21,7 @@ class ApprovalMismatchException extends HttpException
      * @inheritDoc
      */
     protected int $_defaultCode = 409;
+
     /**
      * @param string $message Exception message
      * @param \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Approvals\PendingApproval> $pendingApprovals Pending approvals

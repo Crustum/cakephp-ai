@@ -1350,6 +1350,53 @@ test('resuming a settled turn fetches only the newest assistant row', function (
     expect($hasLimitedFetch)->toBeTrue();
 });
 
+test('resuming with unmatched decisions folds into the newest paused row only', function (): void {
+    $store = new DatabaseConversationStore();
+    $conversationId = $store->storeConversation('user', ConversationFixtures::PARTICIPANT, 'Tool conversation');
+
+    insertAssistantTurn($conversationId, ConversationFixtures::MESSAGE_ONE, '', [
+        assistantStep(
+            [['id' => 'call-1', 'name' => 'delete_file', 'arguments' => ['path' => 'a']]],
+            [],
+            [['type' => 'thinking', 'signature' => 'sig-1'], ['type' => 'tool_use', 'id' => 'call-1']],
+        ),
+    ], ['call-1' => 'Deletes a file'], ['provider' => 'anthropic']);
+
+    insertAssistantTurn($conversationId, ConversationFixtures::MESSAGE_TWO, '', [
+        assistantStep(
+            [['id' => 'call-2', 'name' => 'delete_file', 'arguments' => ['path' => 'b']]],
+            [],
+            [['type' => 'thinking', 'signature' => 'sig-2'], ['type' => 'tool_use', 'id' => 'call-2']],
+        ),
+    ], ['call-2' => 'Deletes a file'], ['provider' => 'anthropic']);
+
+    $prompt = new AgentPrompt(
+        new ToolUsingAgent(),
+        '',
+        [],
+        Double::for(TextProvider::class),
+        'test-model',
+        approvalDecisions: Decisions::from(['call-9' => true]),
+    );
+
+    $response = (new AgentResponse('invocation-id', 'Deleted b.', new TextUsage(), new Meta('anthropic')))
+        ->withSteps(collection([
+            new Step('Deleted b.', [], [], FinishReason::Stop, new TextUsage(), new Meta(), '', [['type' => 'thinking', 'signature' => 'sig-3'], ['type' => 'text', 'text' => 'Deleted b.']]),
+        ]));
+
+    $store->storeAssistantMessage($conversationId, 'user', ConversationFixtures::PARTICIPANT, $prompt, $response);
+
+    /** @var \Crustum\Ai\Model\Table\ConversationMessagesTable $messagesTable */
+    $messagesTable = $this->getTableLocator()->get('Crustum/Ai.ConversationMessages');
+    $older = $messagesTable->get(ConversationFixtures::MESSAGE_ONE);
+    $newer = $messagesTable->get(ConversationFixtures::MESSAGE_TWO);
+
+    expect($newer->status)->toBe(MessageStatus::Completed)
+        ->and(count((array)$newer->steps))->toBe(2)
+        ->and($older->status)->toBe(MessageStatus::Paused)
+        ->and(count((array)$older->steps))->toBe(1);
+});
+
 test('a turn that pauses again keeps the replay blocks of the rows it resumed', function (): void {
     $store = new DatabaseConversationStore();
     $conversationId = $store->storeConversation('user', ConversationFixtures::PARTICIPANT, 'Tool conversation');

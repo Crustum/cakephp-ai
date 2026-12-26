@@ -52,7 +52,7 @@ class Message
         return match (true) {
             $message instanceof self => $message,
             is_array($message) => new self(
-                isset($message['role']) ? $message['role'] : throw new InvalidArgumentException('Array must have a role key.'),
+                $message['role'] ?? throw new InvalidArgumentException('Array must have a role key.'),
                 $message['content'] ?? null,
             ),
             is_object($message) => new self(

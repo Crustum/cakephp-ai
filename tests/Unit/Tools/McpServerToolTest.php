@@ -269,6 +269,25 @@ test('it invokes the underlying tool with container resolved dependencies', func
     expect($tool->handle(new Request(['city' => 'Paris'])))->toBe('hello Paris');
 });
 
+test('it resolves the mcp request by type when the handler parameter has a different name', function (): void {
+    $serverTool = new class extends Tool
+    {
+        public function handle(McpRequest $mcpRequest): string
+        {
+            return 'city=' . $mcpRequest->get('city');
+        }
+
+        public function schema(JsonSchema $schema): array
+        {
+            return [];
+        }
+    };
+
+    $tool = new McpServerTool($serverTool);
+
+    expect($tool->handle(new Request(['city' => 'Paris'])))->toBe('city=Paris');
+});
+
 test('it restores the outer mcp request binding after invocation', function (): void {
     $container = ContainerRegistry::getInstance();
     $outer = new McpRequest(['city' => 'Outer']);
