@@ -12,6 +12,7 @@ use Crustum\Ai\Providers\Provider as AbstractProvider;
 use Crustum\Ai\Streaming\Event\Error;
 use Crustum\Ai\Streaming\Event\StreamEvent;
 use Crustum\Ai\Utility\Uuid;
+use Crustum\Broadcasting\Channel\Channel;
 use Interop\Queue\Processor;
 use Throwable;
 
@@ -39,7 +40,7 @@ class BroadcastAgentJob implements AiJobInterface
      */
     public function failed(Throwable $exception, array $data = []): void
     {
-        /** @var \Crustum\Broadcasting\Channel\Channel|mixed|array<\Crustum\Broadcasting\Channel\Channel> $channels */
+        /** @var \Crustum\Broadcasting\Channel\Channel|array<\Crustum\Broadcasting\Channel\Channel> $channels */
         $channels = static::unpack($data['channels'] ?? null);
         $invocationId = isset($data['invocationId']) && is_string($data['invocationId'])
             ? $data['invocationId']
@@ -60,7 +61,7 @@ class BroadcastAgentJob implements AiJobInterface
      *
      * @param \Crustum\Ai\Contracts\Agent $agent The agent to invoke
      * @param \Crustum\Ai\Approvals\Decisions|string $prompt The prompt text or approval decisions
-     * @param \Crustum\Broadcasting\Channel\Channel|mixed|array<\Crustum\Broadcasting\Channel\Channel> $channels Broadcast channels
+     * @param \Crustum\Broadcasting\Channel\Channel|array<\Crustum\Broadcasting\Channel\Channel> $channels Broadcast channels
      * @param array<mixed> $attachments Optional attachments
      * @param \Crustum\Ai\Enums\Lab|\Crustum\Ai\Providers\Provider|array|string|null $provider The provider to use
      * @param string|null $model The model to use
@@ -70,7 +71,7 @@ class BroadcastAgentJob implements AiJobInterface
     public static function payload(
         Agent $agent,
         Decisions|string $prompt,
-        mixed $channels,
+        Channel|array $channels,
         array $attachments = [],
         Lab|array|string|AbstractProvider|null $provider = null,
         ?string $model = null,
@@ -92,7 +93,7 @@ class BroadcastAgentJob implements AiJobInterface
      *
      * @param \Crustum\Ai\Contracts\Agent $agent The agent to invoke
      * @param \Crustum\Ai\Approvals\Decisions|string $prompt The prompt text or approval decisions
-     * @param \Crustum\Broadcasting\Channel\Channel|mixed|array<\Crustum\Broadcasting\Channel\Channel> $channels Broadcast channels
+     * @param \Crustum\Broadcasting\Channel\Channel|array<\Crustum\Broadcasting\Channel\Channel> $channels Broadcast channels
      * @param array<mixed> $attachments Optional attachments
      * @param \Crustum\Ai\Enums\Lab|\Crustum\Ai\Providers\Provider|array|string|null $provider The provider to use
      * @param string|null $model The model to use
@@ -101,7 +102,7 @@ class BroadcastAgentJob implements AiJobInterface
     public static function dispatch(
         Agent $agent,
         Decisions|string $prompt,
-        mixed $channels,
+        Channel|array $channels,
         array $attachments = [],
         Lab|array|string|AbstractProvider|null $provider = null,
         ?string $model = null,
@@ -134,7 +135,7 @@ class BroadcastAgentJob implements AiJobInterface
         $agent = static::unpack($data['agent'] ?? null);
         /** @var \Crustum\Ai\Approvals\Decisions|string $prompt */
         $prompt = static::unpack($data['prompt'] ?? null) ?? '';
-        /** @var \Crustum\Broadcasting\Channel\Channel|mixed|array<\Crustum\Broadcasting\Channel\Channel> $channels */
+        /** @var \Crustum\Broadcasting\Channel\Channel|array<\Crustum\Broadcasting\Channel\Channel> $channels */
         $channels = static::unpack($data['channels'] ?? null);
         /** @var array<mixed> $attachments */
         $attachments = static::unpack($data['attachments'] ?? null) ?? [];

@@ -42,6 +42,7 @@ use Crustum\Ai\Streaming\Event\StreamEvent;
 use Crustum\Ai\Tools\LoadSkill;
 use Crustum\Ai\Utility\Uuid;
 use Crustum\Ai\Vercel\Vercel;
+use Crustum\Broadcasting\Channel\Channel;
 use Generator;
 use InvalidArgumentException;
 use Laravel\SerializableClosure\SerializableClosure;
@@ -293,7 +294,7 @@ trait PromptableTrait
      * Invoke the agent with a given prompt and broadcast the streamed events.
      *
      * @param \Crustum\Ai\Contracts\AgentInput|\Crustum\Ai\Messages\UserMessage|\Crustum\Ai\Approvals\Decisions|string $prompt The prompt text or approval decisions
-     * @param mixed $channels The broadcast channels
+     * @param \Crustum\Broadcasting\Channel\Channel|array<\Crustum\Broadcasting\Channel\Channel> $channels The broadcast channels
      * @param array<mixed> $attachments Optional attachments
      * @param bool $now Whether to broadcast immediately
      * @param \Crustum\Ai\Enums\Lab|\Crustum\Ai\Providers\Provider|array|string|null $provider The provider to use
@@ -302,7 +303,7 @@ trait PromptableTrait
      */
     public function broadcast(
         AgentInput|UserMessage|Decisions|string $prompt,
-        mixed $channels,
+        Channel|array $channels,
         array $attachments = [],
         bool $now = false,
         Lab|array|string|AbstractProvider|null $provider = null,
@@ -324,7 +325,7 @@ trait PromptableTrait
      * Invoke the agent with a given prompt and broadcast the streamed events immediately.
      *
      * @param \Crustum\Ai\Contracts\AgentInput|\Crustum\Ai\Messages\UserMessage|\Crustum\Ai\Approvals\Decisions|string $prompt The prompt text or approval decisions
-     * @param mixed $channels The broadcast channels
+     * @param \Crustum\Broadcasting\Channel\Channel|array<\Crustum\Broadcasting\Channel\Channel> $channels The broadcast channels
      * @param array<mixed> $attachments Optional attachments
      * @param \Crustum\Ai\Enums\Lab|\Crustum\Ai\Providers\Provider|array|string|null $provider The provider to use
      * @param string|null $model The model to use
@@ -332,7 +333,7 @@ trait PromptableTrait
      */
     public function broadcastNow(
         AgentInput|UserMessage|Decisions|string $prompt,
-        mixed $channels,
+        Channel|array $channels,
         array $attachments = [],
         Lab|array|string|AbstractProvider|null $provider = null,
         ?string $model = null,
@@ -344,7 +345,7 @@ trait PromptableTrait
      * Invoke the agent with a given prompt and broadcast the streamed events on a queue.
      *
      * @param \Crustum\Ai\Contracts\AgentInput|\Crustum\Ai\Messages\UserMessage|\Crustum\Ai\Approvals\Decisions|string $prompt The prompt text or approval decisions
-     * @param mixed $channels The broadcast channels
+     * @param \Crustum\Broadcasting\Channel\Channel|array<\Crustum\Broadcasting\Channel\Channel> $channels The broadcast channels
      * @param array<mixed> $attachments Optional attachments
      * @param \Crustum\Ai\Enums\Lab|\Crustum\Ai\Providers\Provider|array|string|null $provider The provider to use
      * @param string|null $model The model to use
@@ -352,7 +353,7 @@ trait PromptableTrait
      */
     public function broadcastOnQueue(
         AgentInput|UserMessage|Decisions|string $prompt,
-        mixed $channels,
+        Channel|array $channels,
         array $attachments = [],
         Lab|array|string|AbstractProvider|null $provider = null,
         ?string $model = null,
