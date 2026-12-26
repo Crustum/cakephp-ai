@@ -16,7 +16,26 @@ return Architecture::define()
         '/^Crustum\\\\Ai\\\\(AgentUserInteraction|Vercel)(\\\\.*)?$/',
         '/^Crustum\\\\Ai\\\\Streaming\\\\Protocols\\\\(AgentUserInteractionProtocol|VercelDataProtocol)$/',
     ])
-    // Foundation is resolved first (first-match wins), so shared value types that
+    // Public static entrypoints (root FQCN kept for DX; layer is Facades, not Plugin).
+    // `Files` stays with the Files layer — DTOs/traits call `Files::put()` / etc.
+    // `Ai` is intentionally unregistered: every layer calls Ai::manager(); unregistered
+    // classes are treated as external, so refs to it never fail the ruleset.
+    // Registered before Foundation so the Support helpers below win over its glob.
+    ->layerPattern('Facades', [
+        '/^Crustum\\\\Ai\\\\(AiManager|Audio|Classification|Collections|Embeddings|Image|Reranking|Text|Transcription)$/',
+        // Decision helper delegates to the Classification facade, so it sits with it.
+        '/^Crustum\\\\Ai\\\\Classification\\\\CollectionChoice$/',
+        // User-facing helpers delegating to facades (Text, embeddings, reranking).
+        '/^Crustum\\\\Ai\\\\Support\\\\(TextStringable|AiCollection)$/',
+        '/^Crustum\\\\Ai\\\\Model\\\\Behavior\\\\VectorSearchBehavior$/',
+    ])
+    // Registered before Foundation so the pagination contract wins over its glob.
+    ->layerPattern('Storage', [
+        '/^Crustum\\\\Ai\\\\Storage(\\\\.*)?$/',
+        // Pagination contract whose DTOs live in Storage sits with Storage.
+        '/^Crustum\\\\Ai\\\\Contracts\\\\PaginatesConversations$/',
+    ])
+    // Foundation is resolved first among the remaining patterns (first-match wins), so shared value types that
     // physically live in domain folders are pulled down to the leaf here.
     ->layerPattern('Foundation', [
         '/^Crustum\\\\Ai\\\\(Contracts|Enums|Exception|Messages|Responses|Schema|Streaming|Support|Utility|Attributes|Registry)(\\\\.*)?$/',
@@ -35,18 +54,16 @@ return Architecture::define()
         '/^Crustum\\\\Ai\\\\Trait\\\\(ConditionableTrait|InteractsWithApprovalsTrait|JoinsReasoningTrait|StorableTrait)$/',
         // Root step DTO shared by gateway loop and middleware.
         '/^Crustum\\\\Ai\\\\PendingStep$/',
-    ])
-    // Public static entrypoints (root FQCN kept for DX; layer is Facades, not Plugin).
-    // `Files` stays with the Files layer — DTOs/traits call `Files::put()` / etc.
-    // `Ai` is intentionally unregistered: every layer calls Ai::manager(); unregistered
-    // classes are treated as external, so refs to it never fail the ruleset.
-    ->layerPattern('Facades', [
-        '/^Crustum\\\\Ai\\\\(AiManager|Audio|Classification|Collections|Embeddings|Image|Reranking|Text|Transcription)$/',
-        // Decision helper delegates to the Classification facade, so it sits with it.
-        '/^Crustum\\\\Ai\\\\Classification\\\\CollectionChoice$/',
+        // Zero-dependency static trackers/helpers physically in higher folders.
+        '/^Crustum\\\\Ai\\\\Gateway\\\\ParentInvocation$/',
+        '/^Crustum\\\\Ai\\\\Tools\\\\ToolNameResolver$/',
     ])
     // Vector-store entry + entity (same idea as root Files with the Files layer).
-    ->layerPattern('Stores', '/^Crustum\\\\Ai\\\\Stores?$/')
+    ->layerPattern('Stores', [
+        '/^Crustum\\\\Ai\\\\Stores?$/',
+        // Fake returned by the root Stores entrypoint sits with that entrypoint.
+        '/^Crustum\\\\Ai\\\\Gateway\\\\FakeStoreGateway$/',
+    ])
     // Root agent classes live beside facades on disk but belong with Agents.
     ->layerPattern('Agents', [
         '/^Crustum\\\\Ai\\\\Agents\\\\.*$/',
@@ -75,14 +92,18 @@ return Architecture::define()
     // Concrete HTTP client factory/adapter only; contracts, response DTO and
     // streams are Foundation leaves (see patterns above).
     ->layerPattern('Http', '/^Crustum\\\\Ai\\\\Http\\\\.*$/')
-    ->layerPattern('Providers', [
-        '/^Crustum\\\\Ai\\\\Providers\\\\.*$/',
-        // Provider-side conversation remembering trait used by provider classes.
+    ->layerPattern('Providers', '/^Crustum\\\\Ai\\\\Providers\\\\.*$/')
+    ->layerPattern('Files', [
+        '/^Crustum\\\\Ai\\\\(Files|Filesystem)(\\\\.*)?$/',
+        // Fake returned by the root Files entrypoint sits with that entrypoint.
+        '/^Crustum\\\\Ai\\\\Gateway\\\\FakeFileGateway$/',
+    ])
+    ->layerPattern('Middleware', [
+        '/^Crustum\\\\Ai\\\\(Middleware|Pipeline)\\\\.*$/',
+        // Conversation-remembering trait checked by middleware and providers
+        // (Providers already may depend on Middleware).
         '/^Crustum\\\\Ai\\\\Trait\\\\RemembersConversationsTrait$/',
     ])
-    ->layerPattern('Files', '/^Crustum\\\\Ai\\\\(Files|Filesystem)(\\\\.*)?$/')
-    ->layerPattern('Storage', '/^Crustum\\\\Ai\\\\Storage(\\\\.*)?$/')
-    ->layerPattern('Middleware', '/^Crustum\\\\Ai\\\\(Middleware|Pipeline)\\\\.*$/')
     ->layerPattern('Model', [
         '/^Crustum\\\\Ai\\\\Model\\\\.*$/',
         // Persistence type used by the conversation-messages table.
@@ -119,34 +140,15 @@ return Architecture::define()
         'Plugin' => ['+Facades'],
         'TestSuite' => ['+Facades', 'Http'],
     ])
-    // Root Files entry returns FakeFileGateway from fake(); DTOs stay Files-only via ruleset.
-    ->skipClassViolation('Crustum\\Ai\\Files', 'Crustum\\Ai\\Gateway\\FakeFileGateway')
-    // Root Stores entry returns FakeStoreGateway from fake().
-    ->skipClassViolation('Crustum\\Ai\\Stores', 'Crustum\\Ai\\Gateway\\FakeStoreGateway')
     // Contracts / Foundation tools typed against Store entity.
     ->skipClassViolation('Crustum\\Ai\\Contracts\\Providers\\StoreProvider', 'Crustum\\Ai\\Store')
     ->skipClassViolation('Crustum\\Ai\\Contracts\\Gateway\\StoreGateway', 'Crustum\\Ai\\Store')
     ->skipClassViolation('Crustum\\Ai\\Providers\\Tools\\FileSearch', 'Crustum\\Ai\\Store')
-    // Support helper iterates the Reranking facade.
-    ->skipClassViolation('Crustum\\Ai\\Support\\AiCollection', 'Crustum\\Ai\\Reranking')
-    // Vector search behavior generates embeddings for similarity queries.
-    ->skipClassViolation('Crustum\\Ai\\Model\\Behavior\\VectorSearchBehavior', 'Crustum\\Ai\\Embeddings')
-    // Value wrapper delegates to the Text facade.
-    ->skipClassViolation('Crustum\\Ai\\Support\\TextStringable', 'Crustum\\Ai\\Text')
+    // Similarity tool returns the facade-level collection helper.
+    ->skipClassViolation('Crustum\\Ai\\Tools\\SimilaritySearch', 'Crustum\\Ai\\Support\\AiCollection')
     // Contracts reference the orchestration DTO they drive.
     ->skipClassViolation('Crustum\\Ai\\Contracts\\Providers\\TextProvider', 'Crustum\\Ai\\Gateway\\TextGenerationLoop')
     ->skipClassViolation('Crustum\\Ai\\Contracts\\Files\\TranscribableAudio', 'Crustum\\Ai\\PendingResponses\\PendingTranscriptionGeneration')
-    ->skipClassViolation('Crustum\\Ai\\Streaming\\Protocols\\AgentUserInteractionProtocol', 'Crustum\\Ai\\Approvals\\ApprovalMismatchException')
-    ->skipClassViolation('Crustum\\Ai\\Contracts\\PaginatesConversations', 'Crustum\\Ai\\Storage\\ConversationCursor')
-    ->skipClassViolation('Crustum\\Ai\\Contracts\\PaginatesConversations', 'Crustum\\Ai\\Storage\\ConversationMessagePage')
-    // Step DTO resolves tool display names through the tool naming registry.
-    ->skipClassViolation('Crustum\\Ai\\PendingStep', 'Crustum\\Ai\\Tools\\ToolNameResolver')
-    // Collection helper delegates decide() to the facade-backed choice helper.
-    ->skipClassViolation('Crustum\\Ai\\Support\\AiCollection', 'Crustum\\Ai\\Classification\\CollectionChoice')
-    // Conversation middleware reuses the providers' remembering trait.
-    ->skipClassViolation('Crustum\\Ai\\Middleware\\RememberConversation', 'Crustum\\Ai\\Trait\\RemembersConversationsTrait')
     // Title generation runs as its own agent run from inside the conversation middleware.
     ->skipClassViolation('Crustum\\Ai\\Middleware\\RememberConversation', 'Crustum\\Ai\\Agents\\ConversationTitleAgent')
-    // Parent-invocation linkage for the title run travels through the gateway-owned tracker.
-    ->skipClassViolation('Crustum\\Ai\\Middleware\\RememberConversation', 'Crustum\\Ai\\Gateway\\ParentInvocation')
     ;
