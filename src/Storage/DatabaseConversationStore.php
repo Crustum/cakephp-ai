@@ -915,16 +915,6 @@ class DatabaseConversationStore implements ConversationStore, PaginatesConversat
                 $steps[] = $step;
             }
 
-            $pending = [];
-
-            foreach ($this->pendingApprovalsIn($row)->toList() as $approval) {
-                $pending[$approval->id] = $approval->reason;
-            }
-
-            foreach ($resultIds as $resultId) {
-                unset($pending[$resultId]);
-            }
-
             $row->steps = $steps;
             $row->modified = DateTime::now();
 
