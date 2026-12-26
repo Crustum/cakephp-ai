@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use Crustum\Ai\Approvals\Decision;
 use Crustum\Ai\Exception\NoSuchToolException;
 use Crustum\Ai\Gateway\TextGenerationLoop;
 use Crustum\Ai\Gateway\TextGenerationOptions;
@@ -204,6 +205,53 @@ describe('tool call loop', function (): void {
             ->and($response->structured)->toBe([])
             ->and($response->pendingApprovals)->toHaveCount(1)
             ->and($response->pendingApprovals->first()->id)->toBe('t1');
+    });
+
+    test('structured response resumed from approval includes the approved tool result', function (): void {
+        $client = $this->fakeBedrockConverseSequence([
+            [
+                'output' => ['message' => ['content' => [
+                    ['toolUse' => ['toolUseId' => 't1', 'name' => 'ApprovableNumberGenerator', 'input' => []]],
+                ]]],
+                'usage' => ['inputTokens' => 7, 'outputTokens' => 3],
+                'stopReason' => 'tool_use',
+            ],
+            [
+                'output' => ['message' => ['content' => [
+                    ['toolUse' => ['toolUseId' => 's1', 'name' => 'structured_output', 'input' => ['number' => 72019]]],
+                ]]],
+                'usage' => ['inputTokens' => 8, 'outputTokens' => 4],
+                'stopReason' => 'tool_use',
+            ],
+        ]);
+
+        $loop = new TextGenerationLoop($this->gatewayWithClient($client));
+
+        $paused = $loop->generate(
+            $this->bedrockProvider(),
+            'anthropic.claude-opus-4-7-v1:0',
+            null,
+            messages: [new UserMessage('Generate a number')],
+            tools: [new ApprovableNumberGenerator()],
+            schema: ['number' => (new JsonSchemaTypeFactory())->integer()],
+            options: new TextGenerationOptions(maxSteps: 2),
+        );
+
+        $resumed = $loop->generate(
+            $this->bedrockProvider(),
+            'anthropic.claude-opus-4-7-v1:0',
+            null,
+            messages: $paused->messages->toList(),
+            tools: [new ApprovableNumberGenerator()],
+            schema: ['number' => (new JsonSchemaTypeFactory())->integer()],
+            options: new TextGenerationOptions(maxSteps: 2),
+            approval: ['t1' => Decision::approve()],
+        );
+
+        expect($resumed)->toBeInstanceOf(StructuredTextResponse::class)
+            ->and($resumed->structured)->toMatchArray(['number' => 72019])
+            ->and($resumed->toolResults)->toHaveCount(1)
+            ->and($resumed->toolResults->first()->result)->toBe('72019');
     });
 
     test('streaming tool loop emits a single stream end with accumulated usage', function (): void {

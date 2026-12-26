@@ -34,6 +34,7 @@ use Crustum\Ai\Gateway\Trait\HandlesToolApprovalsTrait;
 use Crustum\Ai\Gateway\Trait\InvokesToolsTrait;
 use Crustum\Ai\Gateway\Trait\MeasuresDurationTrait;
 use Crustum\Ai\Messages\AssistantMessage;
+use Crustum\Ai\Messages\Message;
 use Crustum\Ai\Messages\ToolResultMessage;
 use Crustum\Ai\PendingStep;
 use Crustum\Ai\Providers\Tools\CodeExecution;
@@ -1800,7 +1801,7 @@ class TextGenerationLoop
                 $finalStep->meta,
             ))->withMessages($messages)->withToolCallsAndResults(
                 toolCalls: $this->flattenStepToolCalls($steps),
-                toolResults: $this->flattenStepToolResults($steps),
+                toolResults: $this->flattenMessageToolResults($messages),
             )->withSteps($steps)->withReasoning($reasoningText)->withRawResponse($lastResult->raw);
         }
 
@@ -1826,15 +1827,17 @@ class TextGenerationLoop
     }
 
     /**
-     * Flatten tool results from all steps into a single collection.
+     * Flatten tool results from all tool result messages into a single collection.
      *
-     * @param \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\Step> $steps Generated steps
+     * @param \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Messages\Message> $messages Conversation messages
      * @return \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\ToolResult>
      */
-    protected function flattenStepToolResults(CollectionInterface $steps): CollectionInterface
+    protected function flattenMessageToolResults(CollectionInterface $messages): CollectionInterface
     {
-        return $steps->reduce(
-            fn(Collection $carry, Step $step): CollectionInterface => $carry->append($step->toolResults),
+        return $messages->reduce(
+            fn(Collection $carry, Message $message): CollectionInterface => $message instanceof ToolResultMessage
+                ? $carry->append($message->toolResults)
+                : $carry,
             collection([]),
         );
     }
