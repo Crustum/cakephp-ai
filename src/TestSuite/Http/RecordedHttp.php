@@ -5,6 +5,7 @@ namespace Crustum\Ai\TestSuite\Http;
 
 use ArrayAccess;
 use Cake\Utility\Hash;
+use Crustum\Ai\TestSuite\Capture\HttpCapture;
 use Psr\Http\Message\RequestInterface;
 
 /**
@@ -144,10 +145,11 @@ class RecordedHttp implements ArrayAccess
      * OpenAI `function_call_output` items carry no tool name; the name
      * lives on the preceding `function_call` item with the same
      * `call_id`. When that pairing is present in this payload the match
-     * is strict by call id. When the name is not in the payload at all
-     * (e.g. a `previous_response_id` continuation sending only outputs),
-     * a named-tool check fails closed: unverifiable output never matches
-     * a specific tool. The no-argument form matches any tool output.
+     * is strict by call id. When the name is not in this payload (e.g. a
+     * `previous_response_id` continuation sending only outputs), it is
+     * resolved by call id from earlier recorded requests and responses;
+     * when no recorded evidence carries the name, a named-tool check
+     * fails closed. The no-argument form matches any tool output.
      *
      * @param string|null $tool Optional tool name when the provider includes it
      * @return bool
@@ -196,9 +198,60 @@ class RecordedHttp implements ArrayAccess
             if (isset($item['name']) && $item['name'] === $tool) {
                 return true;
             }
+
+            if ($callId !== null && $this->recordedToolNameForCallId($callId) === $tool) {
+                return true;
+            }
         }
 
         return false;
+    }
+
+    /**
+     * Resolve a tool name by call id from earlier recorded requests and responses.
+     *
+     * @param string $callId Tool call identifier
+     * @return string|null
+     */
+    protected function recordedToolNameForCallId(string $callId): ?string
+    {
+        foreach (HttpCapture::recorded() as [$recorded, $response]) {
+            $input = $recorded->json('input');
+
+            if (is_array($input)) {
+                foreach ($input as $item) {
+                    if (
+                        is_array($item)
+                        && ($item['type'] ?? null) === 'function_call'
+                        && isset($item['call_id'], $item['name'])
+                        && (string)$item['call_id'] === $callId
+                        && is_string($item['name'])
+                    ) {
+                        return $item['name'];
+                    }
+                }
+            }
+
+            $output = $response->getJson()['output'] ?? null;
+
+            if (!is_array($output)) {
+                continue;
+            }
+
+            foreach ($output as $item) {
+                if (
+                    is_array($item)
+                    && ($item['type'] ?? null) === 'function_call'
+                    && isset($item['name'])
+                    && ((string)($item['call_id'] ?? '') === $callId || (string)($item['id'] ?? '') === $callId)
+                    && is_string($item['name'])
+                ) {
+                    return $item['name'];
+                }
+            }
+        }
+
+        return null;
     }
 
     /**
