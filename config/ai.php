@@ -36,10 +36,10 @@ return [
          */
         'caching' => [
             'embeddings' => [
-                'cache' => env('AI_EMBEDDINGS_CACHE', false),
+                'cache' => filter_var(env('AI_EMBEDDINGS_CACHE', false), FILTER_VALIDATE_BOOLEAN),
                 'store' => env('AI_EMBEDDINGS_CACHE_STORE') ?: env('CACHE_STORE', 'default'),
                 'seconds' => (int)env('AI_EMBEDDINGS_CACHE_SECONDS', 60 * 60 * 24 * 30),
-                'individually' => env('AI_EMBEDDINGS_CACHE_INDIVIDUALLY', true),
+                'individually' => filter_var(env('AI_EMBEDDINGS_CACHE_INDIVIDUALLY', true), FILTER_VALIDATE_BOOLEAN),
             ],
         ],
 
@@ -80,7 +80,7 @@ return [
                 'className' => 'Crustum\Ai\Providers\OpenAiProvider',
                 'apiKey' => env('OPENAI_API_KEY'),
                 'url' => env('OPENAI_URL', 'https://api.openai.com/v1'),
-                'store' => env('OPENAI_STORE', true),
+                'store' => filter_var(env('OPENAI_STORE', true), FILTER_VALIDATE_BOOLEAN),
                 'models' => [
                     'text' => [
                     'default' => env('OPENAI_TEXT_MODEL', 'gpt-6.2-sol'),
@@ -429,7 +429,7 @@ return [
                 'conversations' => env('AI_CONVERSATIONS_TABLE', 'agent_conversations'),
                 'messages' => env('AI_CONVERSATIONS_MESSAGES_TABLE', 'agent_conversation_messages'),
             ],
-            'generate_title' => env('AI_CONVERSATIONS_GENERATE_TITLE', true),
+            'generate_title' => filter_var(env('AI_CONVERSATIONS_GENERATE_TITLE', true), FILTER_VALIDATE_BOOLEAN),
         ],
     ],
 ];

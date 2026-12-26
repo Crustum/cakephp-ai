@@ -52,6 +52,34 @@ test('azure store env is exposed in shipped config', function (): void {
     expect($config['providers']['azure']['store'] ?? null)->toBeFalse();
 });
 
+test('boolean env keys are coerced from explicit false strings', function (): void {
+    $config = loadAiConfigWithEnv([
+        'AI_EMBEDDINGS_CACHE' => 'false',
+        'AI_EMBEDDINGS_CACHE_INDIVIDUALLY' => 'false',
+        'OPENAI_STORE' => 'false',
+        'AI_CONVERSATIONS_GENERATE_TITLE' => 'false',
+    ]);
+
+    expect($config['caching']['embeddings']['cache'])->toBeFalse()
+        ->and($config['caching']['embeddings']['individually'])->toBeFalse()
+        ->and($config['providers']['openai']['store'])->toBeFalse()
+        ->and($config['conversations']['generate_title'])->toBeFalse();
+});
+
+test('boolean env keys keep their defaults when unset', function (): void {
+    $config = loadAiConfigWithEnv([
+        'AI_EMBEDDINGS_CACHE' => null,
+        'AI_EMBEDDINGS_CACHE_INDIVIDUALLY' => null,
+        'OPENAI_STORE' => null,
+        'AI_CONVERSATIONS_GENERATE_TITLE' => null,
+    ]);
+
+    expect($config['caching']['embeddings']['cache'])->toBeFalse()
+        ->and($config['caching']['embeddings']['individually'])->toBeTrue()
+        ->and($config['providers']['openai']['store'])->toBeTrue()
+        ->and($config['conversations']['generate_title'])->toBeTrue();
+});
+
 test('embeddings cache store falls back to CACHE_STORE', function (): void {
     $config = loadAiConfigWithEnv([
         'AI_EMBEDDINGS_CACHE_STORE' => '',
