@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\TestSuite\Constraint\Failover;
 
-use Crustum\Ai\Event\AgentFailedOver;
 use Crustum\Ai\Event\ProviderFailedOver as ProviderFailedOverEvent;
 use Crustum\Ai\TestSuite\Capture\EventCapture;
 use PHPUnit\Framework\Constraint\Constraint;
@@ -32,19 +31,8 @@ class ProviderFailedOver extends Constraint
     protected function matches(mixed $other): bool
     {
         foreach (EventCapture::events() as $event) {
-            if ($event instanceof AgentFailedOver) {
-                if ($event->provider->name() === $this->from && $this->to === null) {
-                    return true;
-                }
-
-                continue;
-            }
-
             if ($event instanceof ProviderFailedOverEvent) {
-                $from = $event->getData('from');
-                $to = $event->getData('to');
-
-                if ($from === $this->from && ($this->to === null || $to === $this->to)) {
+                if ($event->provider->name() === $this->from && ($this->to === null || $event->model === $this->to)) {
                     return true;
                 }
             }
