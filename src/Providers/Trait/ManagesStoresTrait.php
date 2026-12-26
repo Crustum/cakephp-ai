@@ -19,6 +19,7 @@ use Crustum\Ai\Event\StoreDeleted;
 use Crustum\Ai\Store;
 use Crustum\Ai\Utility\Uuid;
 use DateInterval;
+use LogicException;
 use Throwable;
 
 /**
@@ -194,6 +195,12 @@ trait ManagesStoresTrait
      */
     public function listStoreFiles(string $storeId): CollectionInterface
     {
-        return $this->storeGateway()->listFiles($this, $storeId);
+        $gateway = $this->storeGateway();
+
+        if (!method_exists($gateway, 'listFiles')) {
+            throw new LogicException("Provider [{$this->name()}] does not support listing store files.");
+        }
+
+        return $gateway->listFiles($this, $storeId);
     }
 }
