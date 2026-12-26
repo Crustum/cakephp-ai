@@ -640,7 +640,7 @@ $conversations = TableRegistry::getTableLocator()
         'participant_type' => $user::class,
         'participant_id' => $user->id,
     ])
-    ->orderByDesc('updated_at')
+    ->orderByDesc('modified')
     ->limit(20)
     ->all();
 ```
@@ -680,7 +680,7 @@ $response = (new SalesCoach)
     ->prompt('Review our latest sales results.');
 ```
 
-The participant's morph class and primary key are stored with the conversation. Therefore, models of different types that have the same primary key, such as `User` ID `1` and `Team` ID `1`, have separate conversation histories. The `forUser` method is an alias for `forParticipant`.
+The participant's type (the participant entity's fully qualified class name) and primary key are stored with the conversation. Therefore, models of different types that have the same primary key, such as `User` ID `1` and `Team` ID `1`, have separate conversation histories. The `forUser` method is an alias for `forParticipant`.
 
 You may continue the participant's most recent conversation with the agent using the `continueLastConversation` method. Conversations are scoped to the agent, so only conversations that the agent participated in will be continued:
 
@@ -698,19 +698,15 @@ $response = (new SalesCoach)
     ->prompt('Tell me more about that.');
 ```
 
-The `HasConversations` behavior may be added to any table whose entities participate in conversations. The resulting `conversations` association is a polymorphic relationship scoped to that entity's type and primary key. There is no inverse association from a conversation back to its participant, so resolve the participant through the table locator when needed:
+The `HasConversations` behavior may be added to any table whose entities participate in conversations. The resulting `conversations` association is a polymorphic relationship scoped to that entity's type and primary key.
+
+A conversation also resolves its participant back through the polymorphic relationship:
 
 ```php
-use Cake\ORM\TableRegistry;
-
-$conversation = TableRegistry::getTableLocator()->get('Crustum/Ai.Conversations')->get($conversationId);
-
-$participant = TableRegistry::getTableLocator()
-    ->get($conversation->participant_type)
-    ->get($conversation->participant_id);
+$participant = $conversation->participant;
 ```
 
-If your application uses multiple participant model types, you should consider defining an ORM morph map so that stored participant types are not coupled to your model class names.
+The stored `participant_type` is the participant entity's fully qualified class name, so stored histories stay tied to your model class names: renaming a participant entity class orphans its stored conversations, whose `participant_type` values no longer resolve. There is no morph-map support; keep participant class names stable, or rewrite `participant_type` values when you rename a class.
 
 > [!WARNING]
 > The `continue` and `continueOrStart` methods do not verify that the given participant owns the conversation. Your application should authorize access to the conversation before continuing it.
@@ -1120,7 +1116,7 @@ return $this->response
 You may broadcast streamed events in a few different ways. First, you can simply invoke the `broadcast` or `broadcastNow` method on a streamed event:
 
 ```php
-use Crustum\Broadcasting\Channel;
+use Crustum\Broadcasting\Channel\Channel;
 
 $stream = (new SalesCoach)->stream('Analyze this sales transcript...');
 
