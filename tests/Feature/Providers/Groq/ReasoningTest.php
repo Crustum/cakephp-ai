@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use Cake\Core\Configure;
+use Crustum\Ai\Ai;
 use Crustum\Ai\Contracts\Agent;
 use Crustum\Ai\Contracts\HasProviderOptions;
 use Crustum\Ai\Enums\Lab;
@@ -98,4 +99,36 @@ test('streaming emits reasoning events before the text', function (): void {
         ->and($events[5])->toBeInstanceOf(TextStart::class)
         ->and($events[6])->toBeInstanceOf(TextDelta::class)->delta->toBe('Hello')
         ->and(ReasoningDelta::combine($events))->toBe('Let me think...');
+});
+
+test('streamed reasoning is not replayed into the step response', function (): void {
+    $provider = Ai::manager()->provider('groq');
+    $body = (new \Laminas\Diactoros\StreamFactory())->createStream($this->ssePayload([
+        $this->chatChunk(['role' => 'assistant', 'reasoning' => 'Let me ']),
+        $this->chatChunk(['reasoning' => 'think...']),
+        $this->chatChunk(['content' => 'Hello']),
+        $this->chatChunkFinish('stop', ['prompt_tokens' => 1, 'completion_tokens' => 1]),
+    ]));
+
+    $gateway = new class extends \Crustum\Ai\Gateway\Groq\GroqGateway {
+        public function __construct()
+        {
+            parent::__construct(\Cake\Event\EventManager::instance());
+        }
+
+        public function process(\Crustum\Ai\Contracts\Providers\Provider $provider, object $streamBody): Generator
+        {
+            return $this->processTextStream('inv-1', $provider, 'model', $streamBody);
+        }
+    };
+
+    $events = [];
+    $stream = $gateway->process($provider, $body);
+
+    foreach ($stream as $event) {
+        $events[] = $event;
+    }
+
+    expect(ReasoningDelta::combine($events))->toBe('Let me think...')
+        ->and($stream->getReturn()->replayBlocks)->toBe([]);
 });

@@ -237,8 +237,24 @@ trait HandlesTextStreamingTrait
                 : $this->extractFinishReason(['finish_reason' => $finishReason]),
             usage: $usage ?? new TextUsage(0, 0),
             meta: new Meta($provider->name(), $responseModel),
-            replayBlocks: $currentReasoning === '' ? [] : [['type' => 'reasoning', $reasoningField => $currentReasoning]],
+            replayBlocks: $this->streamReasoningReplayBlocks($reasoningField, $currentReasoning),
         );
+    }
+
+    /**
+     * Replay blocks for streamed reasoning.
+     *
+     * OpenAI-compatible servers accept the reasoning field replayed on
+     * later turns; providers whose API rejects replayed reasoning fields
+     * override this to return an empty list.
+     *
+     * @param string $reasoningField Reasoning delta field name
+     * @param string $reasoning Accumulated reasoning text
+     * @return array<int, array<string, mixed>>
+     */
+    protected function streamReasoningReplayBlocks(string $reasoningField, string $reasoning): array
+    {
+        return $reasoning === '' ? [] : [['type' => 'reasoning', $reasoningField => $reasoning]];
     }
 
     /**
