@@ -119,20 +119,29 @@ trait HandlesFailoverErrorsTrait
     {
         $status = $response->getStatusCode();
 
+        $json = $response->getJson();
+        $providerMessage = is_array($json) ? Hash::get($json, 'error.message') : null;
+        $previous = new ClientException(
+            is_string($providerMessage) && $providerMessage !== ''
+                ? $providerMessage
+                : 'HTTP request returned status code ' . $status,
+            $status,
+        );
+
         if ($this->isInvalidApiKey($response)) {
-            throw InvalidApiKeyException::forProvider($providerName, $status, null, $response->getStringBody());
+            throw InvalidApiKeyException::forProvider($providerName, $status, $previous, $response->getStringBody());
         }
 
         if ($this->isInsufficientCredits($response)) {
-            throw InsufficientCreditsException::forProvider($providerName, $status);
+            throw InsufficientCreditsException::forProvider($providerName, $status, $previous);
         }
 
         if ($status === 429) {
-            throw RateLimitedException::forProvider($providerName, $status);
+            throw RateLimitedException::forProvider($providerName, $status, $previous);
         }
 
         if (in_array($status, $this->overloadedStatusCodes(), true)) {
-            throw ProviderOverloadedException::forProvider($providerName, $status);
+            throw ProviderOverloadedException::forProvider($providerName, $status, $previous);
         }
 
         $patterns = $this->insufficientCreditPatterns();
@@ -145,7 +154,7 @@ trait HandlesFailoverErrorsTrait
 
                 foreach ($patterns as $pattern) {
                     if (str_contains($message, (string)$pattern)) {
-                        throw InsufficientCreditsException::forProvider($providerName, $status);
+                        throw InsufficientCreditsException::forProvider($providerName, $status, $previous);
                     }
                 }
             }

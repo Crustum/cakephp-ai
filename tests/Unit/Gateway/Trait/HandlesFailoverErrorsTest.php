@@ -87,6 +87,24 @@ test('429 takes precedence over insufficient credit pattern matching', function 
     ))->toThrow(RateLimitedException::class);
 });
 
+test('mapped failover exceptions carry the provider response as previous', function (): void {
+    try {
+        $this->gateway->withErrorHandling(
+            'anthropic',
+            fn(): Response => failoverableResponse(429, [
+                'error' => ['message' => 'Slow down, friend.'],
+            ]),
+        );
+        $this->fail('Expected RateLimitedException to be thrown.');
+    } catch (RateLimitedException $exception) {
+        $previous = $exception->getPrevious();
+
+        expect($previous)->toBeInstanceOf(ClientException::class)
+            ->and($previous?->getCode())->toBe(429)
+            ->and($previous?->getMessage())->toBe('Slow down, friend.');
+    }
+});
+
 test('429 with an OpenAI billing error throws InsufficientCreditsException', function (array $error): void {
     expect(fn() => $this->gateway->withErrorHandling(
         'openai',
