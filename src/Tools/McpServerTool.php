@@ -216,6 +216,7 @@ class McpServerTool implements Approvable, Tool
         $text = '';
         $appUri = null;
         $isError = false;
+        $found = false;
 
         foreach (array_reverse($responses) as $response) {
             if ($response->isNotification()) {
@@ -230,17 +231,18 @@ class McpServerTool implements Approvable, Tool
                 continue;
             }
 
-            if ($text === '') {
+            if (!$found) {
+                $found = true;
                 $text = (string)$content;
                 $isError = $response->isError();
             }
 
-            if ($text !== '' && $appUri !== null) {
+            if ($found && $appUri !== null) {
                 break;
             }
         }
 
-        if ($text === '' && $appUri === null) {
+        if (!$found && $appUri === null) {
             return '';
         }
 

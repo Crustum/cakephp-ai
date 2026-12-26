@@ -94,6 +94,52 @@ test('it returns only the final item from an array response', function (): void 
     expect($tool->handle(new Request()))->toBe('Third.');
 });
 
+test('an empty final response is returned verbatim instead of an earlier text', function (): void {
+    $serverTool = new class extends Tool
+    {
+        /**
+         * @return array<int, Response>
+         */
+        public function handle(McpRequest $request): array
+        {
+            return [
+                Response::text('earlier'),
+                Response::text(''),
+            ];
+        }
+
+        public function schema(JsonSchema $schema): array
+        {
+            return [];
+        }
+    };
+
+    expect((new McpServerTool($serverTool))->handle(new Request()))->toBe('');
+});
+
+test('an empty final error response keeps its error state', function (): void {
+    $serverTool = new class extends Tool
+    {
+        /**
+         * @return array<int, Response>
+         */
+        public function handle(McpRequest $request): array
+        {
+            return [
+                Response::text('earlier'),
+                Response::error(''),
+            ];
+        }
+
+        public function schema(JsonSchema $schema): array
+        {
+            return [];
+        }
+    };
+
+    expect((new McpServerTool($serverTool))->handle(new Request()))->toBe('MCP tool error.');
+});
+
 test('lazily yielded responses still resolve the scoped mcp request', function (): void {
     $serverTool = new class extends Tool
     {
