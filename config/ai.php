@@ -60,14 +60,22 @@ return [
                 'baseUrl' => env('OPENROUTER_BASE_URL', 'https://openrouter.ai/api/v1'),
                 'timeout' => (int)env('OPENROUTER_TIMEOUT', 120),
                 'models' => [
-                    'text' => env('OPENROUTER_TEXT_MODEL', 'anthropic/claude-sonnet-5.5'),
+                    'text' => [
+                        'default' => env('OPENROUTER_TEXT_MODEL', 'anthropic/claude-sonnet-5.5'),
+                    ],
                     'embeddings' => [
                         'default' => env('OPENROUTER_EMBEDDINGS_MODEL', 'google/gemini-embedding-001'),
                         'dimensions' => (int)env('OPENROUTER_EMBEDDINGS_DIMENSIONS', 1536),
                     ],
-                    'image' => env('OPENROUTER_IMAGE_MODEL'),
-                    'audio' => env('OPENROUTER_AUDIO_MODEL'),
-                    'transcription' => env('OPENROUTER_TRANSCRIPTION_MODEL'),
+                    'image' => [
+                        'default' => env('OPENROUTER_IMAGE_MODEL'),
+                    ],
+                    'audio' => [
+                        'default' => env('OPENROUTER_AUDIO_MODEL'),
+                    ],
+                    'transcription' => [
+                        'default' => env('OPENROUTER_TRANSCRIPTION_MODEL'),
+                    ],
                 ],
             ],
             'openai' => [
