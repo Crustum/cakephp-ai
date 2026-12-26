@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use Cake\Core\Configure;
+use Cake\Http\Exception\HttpException;
 use Cake\Http\Response as CakeHttpResponse;
 use Crustum\Ai\Ai;
 use Crustum\Ai\Approvals\ApprovalMismatchException;
@@ -236,7 +237,9 @@ test('an approval mismatch renders as a 409 carrying the pending approvals', fun
 
     $response = $exception->render();
 
-    expect($response)->toBeInstanceOf(CakeHttpResponse::class)
+    expect($exception)->toBeInstanceOf(HttpException::class)
+        ->and($exception->getCode())->toBe(409)
+        ->and($response)->toBeInstanceOf(CakeHttpResponse::class)
         ->and($response->getHeaderLine('Content-Type'))->toContain('application/json')
         ->and($response->getStatusCode())->toBe(409)
         ->and(json_decode((string)$response->getBody(), true))->toBe([

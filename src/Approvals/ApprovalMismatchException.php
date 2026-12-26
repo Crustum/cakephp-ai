@@ -4,14 +4,23 @@ declare(strict_types=1);
 namespace Crustum\Ai\Approvals;
 
 use Cake\Collection\CollectionInterface;
+use Cake\Http\Exception\HttpException;
 use Cake\Http\Response;
-use Crustum\Ai\Exception\AiException;
 
 /**
  * Thrown when resume decisions do not match pending tool approvals.
+ *
+ * Extends Cake's HTTP exception with a 409 status so the framework's
+ * error renderer turns it into a Conflict response automatically.
+ * (Cake never invokes a Laravel-style render() hook; the method below
+ * is kept for callers that render the exception manually.)
  */
-class ApprovalMismatchException extends AiException
+class ApprovalMismatchException extends HttpException
 {
+    /**
+     * @inheritDoc
+     */
+    protected int $_defaultCode = 409;
     /**
      * @param string $message Exception message
      * @param \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Approvals\PendingApproval> $pendingApprovals Pending approvals
