@@ -10,6 +10,8 @@ use Crustum\Ai\Responses\StructuredTextResponse;
 use Crustum\Ai\Responses\TextResponse;
 use Crustum\Ai\Streaming\Event\StreamEnd;
 use Crustum\Ai\Streaming\Event\ToolResult as ToolResultEvent;
+use Crustum\Ai\Test\Fixtures\Agents\AssistantAgent;
+use Crustum\Ai\Test\Fixtures\Pipeline\DependentStepMiddleware;
 use Crustum\Ai\Test\Fixtures\Tools\ApprovableNumberGenerator;
 use Crustum\Ai\Test\Fixtures\Tools\FixedNumberGenerator;
 use Crustum\JsonSchema\JsonSchemaTypeFactory;
@@ -252,6 +254,26 @@ describe('tool call loop', function (): void {
             ->and($resumed->structured)->toMatchArray(['number' => 72019])
             ->and($resumed->toolResults)->toHaveCount(1)
             ->and($resumed->toolResults->first()->result)->toBe('72019');
+    });
+
+    test('step middleware class strings are resolved with their dependencies', function (): void {
+        $client = $this->fakeBedrockConverseSequence([
+            bedrockTextResponse('Done'),
+        ]);
+
+        DependentStepMiddleware::$invocations = 0;
+        $agent = (new AssistantAgent())->withMiddleware([DependentStepMiddleware::class]);
+
+        $response = (new TextGenerationLoop($this->gatewayWithClient($client)))->generate(
+            $this->bedrockProvider(),
+            'anthropic.claude-opus-4-7-v1:0',
+            null,
+            messages: [new UserMessage('Hi')],
+            options: new TextGenerationOptions(agent: $agent, maxSteps: 1),
+        );
+
+        expect((string)$response)->toBe('Done')
+            ->and(DependentStepMiddleware::$invocations)->toBeGreaterThan(0);
     });
 
     test('streaming tool loop emits a single stream end with accumulated usage', function (): void {

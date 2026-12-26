@@ -66,6 +66,7 @@ use Crustum\Ai\Streaming\Event\ToolInputError;
 use Crustum\Ai\Streaming\Event\ToolInputStart;
 use Crustum\Ai\Streaming\Event\ToolResult as ToolResultEvent;
 use Crustum\Ai\Support\ObjectSchema;
+use Crustum\Ai\Support\PipeResolver;
 use Crustum\Ai\Tools\AgentTool;
 use Crustum\Ai\Tools\Request;
 use Crustum\Ai\Tools\Response;
@@ -564,9 +565,13 @@ class TextGenerationLoop
         $next = $run;
 
         foreach (array_reverse($middleware) as $pipe) {
-            $next = fn(PendingStep $step): StepResult => $this->toStepResult(
-                $pipe instanceof Closure ? $pipe($step, $next) : (is_string($pipe) ? new $pipe() : $pipe)->handle($step, $next),
-            );
+            $next = function (PendingStep $step) use ($next, $pipe): StepResult {
+                $resolved = PipeResolver::resolve($pipe);
+
+                return $this->toStepResult(
+                    is_callable($resolved) ? $resolved($step, $next) : $resolved->handle($step, $next),
+                );
+            };
         }
 
         return $next($step);
