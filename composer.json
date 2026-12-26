@@ -85,7 +85,7 @@
         ],
         "cs-check": "phpcs -p --standard=phpcs.xml src/ tests/",
         "cs-fix": "phpcbf --standard=phpcs.xml src/ tests/",
-        "test": "pest --compact",
+        "test": "pest --compact --exclude-group integration",
         "test:unit": "pest --compact --testsuite=Unit",
         "test:integration": "pest --compact --testsuite=Integration",
         "test:coverage": "pest --coverage",

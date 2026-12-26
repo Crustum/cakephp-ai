@@ -69,6 +69,9 @@ trait ParsesTextResponsesTrait
     /**
      * Build a single step response from Anthropic content blocks.
      *
+     * Claude can end a message holding tool_use blocks with end_turn, so
+     * the tool calls still need to run.
+     *
      * @param array<int, array<string, mixed>> $content Content blocks
      * @param \Crustum\Ai\Contracts\Providers\Provider $provider Provider instance
      * @param string $model Model name
@@ -108,7 +111,6 @@ trait ParsesTextResponsesTrait
             $finishReason = FinishReason::Stop;
         }
 
-        // Claude can end a message holding tool_use blocks with end_turn, so the tool calls still need to run.
         if ($finishReason === FinishReason::Stop && $realToolCalls !== []) {
             $finishReason = FinishReason::ToolCalls;
         }

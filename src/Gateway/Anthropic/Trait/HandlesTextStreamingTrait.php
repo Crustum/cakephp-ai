@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Gateway\Anthropic\Trait;
 
-use Cake\Utility\Text;
 use Crustum\Ai\Contracts\Providers\Provider;
 use Crustum\Ai\Gateway\Trait\StreamsToolInputTrait;
 use Crustum\Ai\Messages\AssistantMessage;
@@ -22,6 +21,7 @@ use Crustum\Ai\Streaming\Event\TextDelta;
 use Crustum\Ai\Streaming\Event\TextEnd;
 use Crustum\Ai\Streaming\Event\TextStart;
 use Crustum\Ai\Streaming\Event\ToolCall as ToolCallEvent;
+use Crustum\Ai\Utility\Uuid;
 use Generator;
 
 /**
@@ -50,6 +50,10 @@ trait HandlesTextStreamingTrait
 
     /**
      * Process a single Anthropic streaming turn and yield stream events.
+     *
+     * A turn resumed after pause_turn picks up where the paused content
+     * ended, and usage on message_delta is cumulative for the whole
+     * message.
      *
      * @param string $invocationId Invocation identifier
      * @param \Crustum\Ai\Contracts\Providers\Provider $provider Provider instance
@@ -84,7 +88,6 @@ trait HandlesTextStreamingTrait
         $afterTool = false;
         $lastTextDelta = '';
 
-        // A turn resumed after pause_turn picks up where the paused content ended...
         foreach ($pausedContent as $block) {
             $blockType = $block['type'] ?? '';
 
@@ -398,7 +401,6 @@ trait HandlesTextStreamingTrait
                 $stopReason = $data['delta']['stop_reason'] ?? $stopReason;
                 $container = $data['delta']['container']['id'] ?? $container;
 
-                // TextUsage on message_delta is cumulative for the whole message...
                 $usage = $this->extractUsage(['usage' => array_merge($messageUsage, $data['usage'] ?? [])]);
             }
         }
@@ -452,6 +454,6 @@ trait HandlesTextStreamingTrait
      */
     protected function generateEventId(): string
     {
-        return strtolower(Text::uuid());
+        return strtolower(Uuid::v7());
     }
 }

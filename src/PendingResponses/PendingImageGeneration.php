@@ -64,7 +64,7 @@ class PendingImageGeneration
      */
     public function __construct(public string $prompt)
     {
-        if (empty(trim($prompt))) {
+        if (trim($prompt) === '') {
             throw new InvalidArgumentException('A prompt is required to generate an image.');
         }
     }
@@ -186,7 +186,7 @@ class PendingImageGeneration
             } catch (FailoverableException $e) {
                 $lastException = $e;
 
-                EventManager::instance()->dispatch(new ProviderFailedOver($provider->name(), $model, $e, $provider));
+                EventManager::instance()->dispatch(new ProviderFailedOver($provider, $model, $e));
 
                 continue;
             }

@@ -5,6 +5,7 @@ namespace Crustum\Ai\Registry;
 
 use Cake\Core\App;
 use Cake\Core\Configure;
+use Crustum\Ai\Contracts\Providers\Provider as ProviderContract;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -53,6 +54,15 @@ class ProviderRegistry
 
         if (!class_exists($className)) {
             throw new RuntimeException(sprintf("Provider class '%s' not found.", $className));
+        }
+
+        if (!is_subclass_of($className, ProviderContract::class)) {
+            throw new InvalidArgumentException(sprintf(
+                "Provider '%s' class '%s' must implement the provider contract '%s'.",
+                $name,
+                $className,
+                ProviderContract::class,
+            ));
         }
 
         $config['name'] ??= $name;

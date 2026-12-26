@@ -15,6 +15,11 @@ use Crustum\Ai\Responses\TranscriptionResponse;
 class TranscriptionGenerated extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.transcriptionGenerated';
+
+    /**
      * Constructor.
      *
      * @param string $invocationId Invocation identifier

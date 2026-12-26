@@ -204,7 +204,7 @@ class OpenAiGateway implements Gateway, StepTextGateway
     {
         return match (true) {
             $image instanceof Image && $image instanceof StorableFile => $image->content(),
-            $image instanceof UploadedFile => $image->getStream()->getContents(),
+            $image instanceof UploadedFile => $this->uploadStreamContents($image),
             default => throw new InvalidArgumentException(
                 'Unsupported image attachment type [' . get_debug_type($image) . ']',
             ),
@@ -293,27 +293,30 @@ class OpenAiGateway implements Gateway, StepTextGateway
             $model = str_replace('-diarize', '', $model);
         }
 
-        $client = $this->client($provider, $timeout)
-            ->attach('file', $audio->content(), $this->audioFilename($audio), array_filter(['Content-Type' => $audio->mimeType()]));
-
-        if ($usesLanguages) {
-            $languages = $language ?? $providerOptions['languages'] ?? $providerOptions['language'] ?? [];
-            $languages = is_array($languages) ? array_values($languages) : [$languages];
-
-            unset($providerOptions['language'], $providerOptions['languages']);
-
-            foreach ($languages as $value) {
-                $client = $client->attach('languages[]', (string)$value);
-            }
-        }
-
         $response = $this->withErrorHandling(
             $provider->name(),
-            fn(): HttpResponseInterface => $client->post('audio/transcriptions', array_merge($providerOptions, array_filter([
-                'model' => $model,
-                'language' => $usesLanguages ? null : $language,
-                'response_format' => $diarize ? 'diarized_json' : 'json',
-            ]))),
+            function () use ($provider, $timeout, $audio, $usesLanguages, $language, $providerOptions, $model, $diarize): HttpResponseInterface {
+                $options = $providerOptions;
+                $client = $this->client($provider, $timeout)
+                    ->attach('file', $audio->content(), $this->audioFilename($audio), array_filter(['Content-Type' => $audio->mimeType()]));
+
+                if ($usesLanguages) {
+                    $languages = $language ?? $options['languages'] ?? $options['language'] ?? [];
+                    $languages = is_array($languages) ? array_values($languages) : [$languages];
+
+                    unset($options['language'], $options['languages']);
+
+                    foreach ($languages as $value) {
+                        $client = $client->attach('languages[]', (string)$value);
+                    }
+                }
+
+                return $client->post('audio/transcriptions', array_merge($options, array_filter([
+                    'model' => $model,
+                    'language' => $usesLanguages ? null : $language,
+                    'response_format' => $diarize ? 'diarized_json' : 'json',
+                ])));
+            },
         );
 
         $data = $response->getJson() ?? [];

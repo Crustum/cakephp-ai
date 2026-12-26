@@ -9,7 +9,7 @@ use Crustum\Ai\Files\Trait\CanBeUploadedToProviderTrait;
 use Crustum\Ai\PendingResponses\PendingTranscriptionGeneration;
 use InvalidArgumentException;
 use JsonSerializable;
-use Laminas\Diactoros\UploadedFile;
+use Psr\Http\Message\UploadedFileInterface;
 
 /**
  * Base64-encoded audio file.
@@ -31,7 +31,7 @@ class Base64Audio extends Audio implements JsonSerializable, StorableFile, Trans
      */
     public function __construct(public string $base64, ?string $mimeType = null)
     {
-        if (empty($base64)) {
+        if (trim($base64) === '') {
             throw new InvalidArgumentException('Base64 audio content cannot be empty.');
         }
 
@@ -41,15 +41,16 @@ class Base64Audio extends Audio implements JsonSerializable, StorableFile, Trans
     /**
      * Create a new instance from an uploaded file.
      *
-     * @param \Laminas\Diactoros\UploadedFile $file Uploaded file
+     * @param \Psr\Http\Message\UploadedFileInterface $file Uploaded file
      * @param string|null $mimeType MIME type override
      */
-    public static function fromUpload(UploadedFile $file, ?string $mimeType = null): static
+    public static function fromUpload(UploadedFileInterface $file, ?string $mimeType = null): static
     {
-        $content = $file->getStream()->getContents();
+        $stream = $file->getStream();
+        $stream->rewind();
 
         return new static(
-            base64_encode($content),
+            base64_encode($stream->getContents()),
             $mimeType ?? $file->getClientMediaType(),
         );
     }

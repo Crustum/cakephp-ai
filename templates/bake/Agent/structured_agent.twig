@@ -8,7 +8,7 @@ use Crustum\Ai\Contracts\Conversational;
 use Crustum\Ai\Contracts\HasStructuredOutput;
 use Crustum\Ai\Contracts\HasTools;
 use Crustum\Ai\Trait\PromptableTrait;
-use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Crustum\JsonSchema\Contracts\JsonSchema;
 use Stringable;
 
 /**
@@ -51,8 +51,8 @@ class {{ class }} implements Agent, Conversational, HasStructuredOutput, HasTool
     /**
      * Get the agent's structured output schema definition.
      *
-     * @param \Illuminate\Contracts\JsonSchema\JsonSchema $schema Schema builder
-     * @return array<string, \Illuminate\JsonSchema\Types\Type>
+     * @param \Crustum\JsonSchema\Contracts\JsonSchema $schema Schema builder
+     * @return array<string, \Crustum\JsonSchema\Types\Type>
      */
     public function schema(JsonSchema $schema): array
     {

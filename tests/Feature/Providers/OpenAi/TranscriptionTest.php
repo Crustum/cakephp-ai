@@ -193,6 +193,31 @@ test('transcription rate limit response throws rate limited exception', function
         ->generate(provider: 'openai', model: 'gpt-4o-transcribe');
 })->throws(RateLimitedException::class);
 
+test('transcription retry after rate limit resends the audio file', function (): void {
+    aiHttpFake([
+        'api.openai.com/*' => aiHttpSequence([
+            aiHttpResponse([
+                'error' => [
+                    'type' => 'rate_limit_error',
+                    'message' => 'Rate limit exceeded',
+                ],
+            ], 429, ['Retry-After' => '0']),
+            fakeOpenAiTranscriptionResponse(),
+        ]),
+    ]);
+
+    $response = Transcription::fromBase64(base64_encode('fake-audio'), 'audio/mp3')
+        ->generate(provider: 'openai', model: 'gpt-4o-transcribe');
+
+    $recorded = aiHttpRecorded();
+
+    expect($response->text)->toBe('Hello, world!')
+        ->and($recorded)->toHaveCount(2)
+        ->and(str_contains($recorded[1][0]->body(), 'name="file"'))->toBeTrue()
+        ->and(str_contains($recorded[1][0]->body(), 'fake-audio'))->toBeTrue()
+        ->and(str_contains($recorded[1][0]->header('Content-Type')[0] ?? '', 'multipart/form-data'))->toBeTrue();
+});
+
 test('transcription overloaded response throws provider overloaded exception', function (): void {
     aiHttpFake([
         'api.openai.com/*' => aiHttpResponse([

@@ -182,6 +182,9 @@ class UntrustedUrl
     /**
      * Determine if the given IP address is private, reserved, or otherwise internal.
      *
+     * The global range check accepts NAT64 addresses, so the IPv4 address
+     * they carry is checked instead.
+     *
      * @param string $address IP address
      * @return bool
      */
@@ -191,7 +194,6 @@ class UntrustedUrl
             return true;
         }
 
-        // The global range check accepts NAT64 addresses, so the IPv4 address they carry is checked instead.
         if (IpUtils::checkIp($address, '64:ff9b::/96')) {
             $embedded = inet_ntop(substr((string)inet_pton($address), 12));
 

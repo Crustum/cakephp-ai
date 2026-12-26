@@ -7,6 +7,7 @@ use Cake\Event\EventManagerInterface;
 use Crustum\Ai\Contracts\Files\StorableFile;
 use Crustum\Ai\Contracts\Gateway\FileGateway;
 use Crustum\Ai\Contracts\Providers\FileProvider;
+use Crustum\Ai\Contracts\Providers\Provider;
 use Crustum\Ai\Enums\Lab;
 use Crustum\Ai\Gateway\Anthropic\Trait\CreatesAnthropicClientTrait;
 use Crustum\Ai\Gateway\Trait\EncodesResourceIdsTrait;
@@ -102,13 +103,26 @@ class AnthropicFileGateway implements FileGateway
     }
 
     /**
+     * The Files API beta, regardless of the text beta configuration.
+     *
+     * @param \Crustum\Ai\Contracts\Providers\Provider $provider Provider instance
+     * @return string
+     */
+    protected function anthropicBeta(Provider $provider): string
+    {
+        return 'files-api-2025-04-14';
+    }
+
+    /**
      * The status codes that indicate a provider is overloaded.
+     *
+     * 529 is Anthropic's own overloaded status, plus the shared transient
+     * gateway and Cloudflare codes.
      *
      * @return list<int>
      */
     protected function overloadedStatusCodes(): array
     {
-        // 529 is Anthropic's own "overloaded" status, plus the shared transient gateway and Cloudflare codes.
         return [529, 502, 503, 504, 520, 522, 524];
     }
 }

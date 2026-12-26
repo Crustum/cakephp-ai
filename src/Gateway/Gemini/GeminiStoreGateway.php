@@ -32,6 +32,16 @@ class GeminiStoreGateway implements StoreGateway
     use HandlesGeminiErrorsTrait;
 
     /**
+     * Store operations run without a timeout, like the upstream endpoint client.
+     *
+     * @return int
+     */
+    protected function defaultTimeout(): int
+    {
+        return 0;
+    }
+
+    /**
      * Constructor.
      *
      * @param \Cake\Event\EventManagerInterface $events Event manager instance
@@ -239,7 +249,7 @@ class GeminiStoreGateway implements StoreGateway
 
                 $pageToken = $data['nextPageToken'] ?? null;
             } while (Value::filled($pageToken));
-        })());
+        })())->buffered();
     }
 
     /**
@@ -289,6 +299,9 @@ class GeminiStoreGateway implements StoreGateway
     /**
      * Remove a file from a vector store.
      *
+     * Gemini only accepts force as a query parameter, and refuses to
+     * delete a document that still has chunks without it.
+     *
      * @param \Crustum\Ai\Contracts\Providers\StoreProvider $provider Store provider
      * @param string $storeId Store identifier
      * @param string $documentId Document identifier
@@ -299,7 +312,6 @@ class GeminiStoreGateway implements StoreGateway
         $storeId = $this->normalizeStoreId($storeId);
         $documentId = $this->normalizeDocumentId($storeId, $documentId);
 
-        // Gemini only accepts force as a query parameter, and refuses to delete a document that still has chunks without it.
         $this->withErrorHandling(
             $provider->name(),
             fn(): HttpResponseInterface => $this->client($provider)->delete("{$documentId}?force=true"),

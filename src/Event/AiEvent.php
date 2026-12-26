@@ -15,6 +15,19 @@ use ReflectionClass;
 abstract class AiEvent extends Event
 {
     /**
+     * Event name. Concrete events declare their literal name here;
+     * subclasses without a declaration fall back to a derived name.
+     */
+    protected const NAME = null;
+
+    /**
+     * Memoised fallback names for subclasses without a declared name.
+     *
+     * @var array<string, string>
+     */
+    private static array $eventNameCache = [];
+
+    /**
      * Constructor.
      *
      * @param array<string, mixed> $data Event payload
@@ -32,8 +45,12 @@ abstract class AiEvent extends Event
      */
     public static function eventName(): string
     {
-        $shortName = (new ReflectionClass(static::class))->getShortName();
+        if (is_string(static::NAME) && static::NAME !== '') {
+            return static::NAME;
+        }
 
-        return 'Ai.' . lcfirst($shortName);
+        $class = static::class;
+
+        return self::$eventNameCache[$class] ??= 'Ai.' . lcfirst((new ReflectionClass($class))->getShortName());
     }
 }

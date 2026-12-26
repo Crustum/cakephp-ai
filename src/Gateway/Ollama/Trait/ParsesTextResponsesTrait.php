@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Gateway\Ollama\Trait;
 
-use Cake\Utility\Text;
 use Crustum\Ai\Contracts\Providers\Provider;
 use Crustum\Ai\Exception\AiException;
 use Crustum\Ai\Gateway\StepResponse;
@@ -12,6 +11,7 @@ use Crustum\Ai\Responses\Data\FinishReason;
 use Crustum\Ai\Responses\Data\Meta;
 use Crustum\Ai\Responses\Data\TextUsage;
 use Crustum\Ai\Responses\Data\ToolCall;
+use Crustum\Ai\Utility\Uuid;
 use Crustum\Ai\Utility\Value;
 
 /**
@@ -107,7 +107,7 @@ trait ParsesTextResponsesTrait
      */
     protected function mapToolCall(array $toolCall): ToolCall
     {
-        $id = $toolCall['id'] ?? Text::uuid();
+        $id = $toolCall['id'] ?? Uuid::v7();
 
         return new ToolCall(
             id: $id,

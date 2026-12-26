@@ -89,8 +89,7 @@ class InvokeAgentJob implements AiJobInterface
      */
     public function run(array $data): mixed
     {
-        /** @var \Crustum\Ai\Contracts\Agent $agent */
-        $agent = static::unpack($data['agent'] ?? null);
+        $agent = static::unpackPayload($data, 'agent', Agent::class);
         /** @var \Crustum\Ai\Approvals\Decisions|string $prompt */
         $prompt = static::unpack($data['prompt'] ?? null) ?? '';
         /** @var array<mixed> $attachments */

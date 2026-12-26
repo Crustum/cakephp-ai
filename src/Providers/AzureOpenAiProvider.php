@@ -155,9 +155,7 @@ class AzureOpenAiProvider extends Provider implements EmbeddingProvider, FilePro
      */
     public function fileGateway(): FileGateway
     {
-        if (!isset($this->fileGateway)) {
-            $this->fileGateway = new AzureOpenAiFileGateway();
-        }
+        $this->fileGateway ??= new AzureOpenAiFileGateway();
 
         return $this->fileGateway;
     }
@@ -169,9 +167,7 @@ class AzureOpenAiProvider extends Provider implements EmbeddingProvider, FilePro
      */
     public function storeGateway(): StoreGateway
     {
-        if (!isset($this->storeGateway)) {
-            $this->storeGateway = new AzureOpenAiStoreGateway();
-        }
+        $this->storeGateway ??= new AzureOpenAiStoreGateway();
 
         return $this->storeGateway;
     }

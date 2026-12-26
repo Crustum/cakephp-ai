@@ -5,7 +5,6 @@ namespace Crustum\Ai\Vercel;
 
 use Cake\Collection\Collection;
 use Cake\Http\ServerRequest;
-use Cake\Utility\Text;
 use Crustum\Ai\Approvals\PendingApproval;
 use Crustum\Ai\Contracts\Files\StorableFile;
 use Crustum\Ai\Files\Base64Audio;
@@ -24,6 +23,7 @@ use Crustum\Ai\Messages\UserMessage;
 use Crustum\Ai\Model\Entity\ConversationMessage;
 use Crustum\Ai\Responses\Data\ToolCall;
 use Crustum\Ai\Responses\Data\ToolResult;
+use Crustum\Ai\Utility\Uuid;
 use Crustum\Ai\Utility\Value;
 use InvalidArgumentException;
 use Throwable;
@@ -92,7 +92,7 @@ class Vercel
                 }
             }
 
-            $id = $message instanceof ConversationMessage ? ($message->id ?? Text::uuid()) : Text::uuid();
+            $id = $message instanceof ConversationMessage ? ($message->id ?? Uuid::v7()) : Uuid::v7();
 
             $result[] = [
                 'id' => $id,
@@ -103,6 +103,10 @@ class Vercel
             if ($message instanceof ConversationMessage) {
                 foreach ($message->tool_results ?? [] as $toolResult) {
                     static::applyUiToolOutput($result, $partRefs, $toolResult['id'] ?? '', $toolResult['result'] ?? null, $toolResult['denied'] ?? false);
+
+                    if (isset($toolResult['data']) && !($toolResult['denied'] ?? false) && isset($partRefs[$toolResult['id'] ?? ''])) {
+                        $result[$partRefs[$toolResult['id']][0]]['parts'][] = static::toolDataPart($toolResult['id'], $toolResult['data']);
+                    }
                 }
             }
         }
@@ -137,7 +141,7 @@ class Vercel
 
         $content = $message->content ?? '';
 
-        if (!empty($content)) {
+        if (Value::filled($content)) {
             $parts[] = ['type' => 'text', 'text' => $content];
         }
 
@@ -159,7 +163,16 @@ class Vercel
                 'state' => $isPending ? 'approval-requested' : 'input-available',
                 'input' => $toolCall['arguments'] ?? [],
                 ...($isPending
-                    ? ['approval' => ['id' => $toolId, 'reason' => $toolCall['approval_reason']]]
+                    ? ['approval' => [
+                        'id' => $toolId,
+                        ...array_filter([
+                            'requestReason' => $toolCall['approval_reason'] ?? null,
+                            'descriptor' => array_filter([
+                                'inputSchema' => $toolCall['approval_input_schema'] ?? null,
+                                'data' => $toolCall['approval_data'] ?? null,
+                            ]),
+                        ]),
+                    ]]
                     : []),
             ];
         }
@@ -187,6 +200,18 @@ class Vercel
         if (!$denied) {
             $result[$message]['parts'][$part]['output'] = $output;
         }
+    }
+
+    /**
+     * Get the data part that carries what a tool returned for the client, keyed by its tool call id.
+     *
+     * @param string $toolCallId Tool call identifier
+     * @param mixed $data Data returned for the client
+     * @return array{type: string, id: string, data: mixed}
+     */
+    public static function toolDataPart(string $toolCallId, mixed $data): array
+    {
+        return ['type' => 'data-tool-output', 'id' => $toolCallId, 'data' => $data];
     }
 
     /**
@@ -240,24 +265,49 @@ class Vercel
     public static function fromUiMessage(array $message): Message
     {
         $parts = $message['parts'] ?? [];
-        $textParts = array_filter($parts, fn(array $p): bool => ($p['type'] ?? '') === 'text');
+        if (!is_array($parts)) {
+            $parts = [];
+        }
+        $textParts = array_filter($parts, fn(mixed $p): bool => is_array($p) && ($p['type'] ?? '') === 'text');
         $text = implode(PHP_EOL . PHP_EOL, array_column($textParts, 'text'));
 
         return match ($message['role'] ?? null) {
-            'user' => new UserMessage($text, (new Collection(array_filter($parts, fn(array $p): bool => ($p['type'] ?? '') === 'file')))
-                ->map(fn(array $part): ?File => static::fileFrom($part))
-                ->filter()
-                ->values()),
+            'user' => new UserMessage($text, static::fileAttachmentsFrom($parts)),
             'assistant' => new AssistantMessage(
                 $text,
                 collection(array_map(fn(array $part): ToolCall => new ToolCall(
                     id: $part['toolCallId'],
                     name: substr($part['type'], strlen('tool-')),
                     arguments: is_array($part['input'] ?? null) ? $part['input'] : [],
-                ), array_filter($parts, fn(array $p): bool => str_starts_with($p['type'] ?? '', 'tool-')))),
+                ), array_filter($parts, fn(mixed $p): bool => is_array($p) && is_string($p['type'] ?? null) && str_starts_with($p['type'], 'tool-') && is_string($p['toolCallId'] ?? null)))),
             ),
             default => throw new InvalidArgumentException('Invalid message role.'),
         };
+    }
+
+    /**
+     * Create file attachments from the file parts of a UI message.
+     *
+     * @param array<int, mixed> $parts UI message parts
+     * @return \Cake\Collection\Collection<int, \Crustum\Ai\Files\File>
+     */
+    protected static function fileAttachmentsFrom(array $parts): Collection
+    {
+        /** @var array<int, \Crustum\Ai\Files\File> $files */
+        $files = [];
+
+        foreach ($parts as $part) {
+            if (!is_array($part) || ($part['type'] ?? '') !== 'file') {
+                continue;
+            }
+
+            $file = static::fileFrom($part);
+            if ($file instanceof File) {
+                $files[] = $file;
+            }
+        }
+
+        return collection($files);
     }
 
     /**
@@ -270,8 +320,14 @@ class Vercel
     {
         $result = [];
 
-        foreach ($message['parts'] ?? [] as $part) {
-            if (!is_array($part) || !str_starts_with($part['type'] ?? '', 'tool-')) {
+        $parts = $message['parts'] ?? [];
+
+        if (!is_array($parts)) {
+            return $result;
+        }
+
+        foreach ($parts as $part) {
+            if (!is_array($part) || !is_string($part['type'] ?? null) || !str_starts_with($part['type'], 'tool-')) {
                 continue;
             }
 
@@ -301,9 +357,16 @@ class Vercel
      */
     protected static function toolResultsFrom(array $message): Collection
     {
-        $parts = array_filter($message['parts'] ?? [], fn($p): bool => is_array($p)
-            && str_starts_with($p['type'] ?? '', 'tool-')
-            && isset($p['toolCallId']));
+        $allParts = $message['parts'] ?? [];
+
+        if (!is_array($allParts)) {
+            $allParts = [];
+        }
+
+        $parts = array_filter($allParts, fn($p): bool => is_array($p)
+            && is_string($p['type'] ?? null)
+            && str_starts_with($p['type'], 'tool-')
+            && is_string($p['toolCallId'] ?? null));
 
         return collect(array_filter($parts, fn(array $part): bool => in_array($part['state'] ?? null, ['output-available', 'output-error', 'output-denied'], true)))
             ->map(fn(array $part): ToolResult => new ToolResult(

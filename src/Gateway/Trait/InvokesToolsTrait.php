@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Gateway\Trait;
 
-use Cake\Utility\Text;
 use Crustum\Ai\Contracts\Tool;
 use Crustum\Ai\Exception\ToolExecutionException;
 use Crustum\Ai\Exception\ValidationException;
@@ -11,7 +10,9 @@ use Crustum\Ai\Gateway\ParentInvocation;
 use Crustum\Ai\Gateway\RunContext;
 use Crustum\Ai\Providers\Tools\ToolSearch;
 use Crustum\Ai\Tools\Request;
+use Crustum\Ai\Tools\Response;
 use Crustum\Ai\Tools\ToolNameResolver;
+use Crustum\Ai\Utility\Uuid;
 use Throwable;
 
 /**
@@ -24,19 +25,23 @@ trait InvokesToolsTrait
     use MeasuresDurationTrait;
 
     /**
-     * Execute the given tool with the given arguments.
+     * Invoke the given tool with the given arguments.
      *
-     * @param \Crustum\Ai\Contracts\Tool $tool Tool to execute
+     * Validation failures are returned to the model so it can correct the
+     * arguments and retry. Only the handler itself may fail the tool call,
+     * so a listener that throws is never reported as a tool failure.
+     *
+     * @param \Crustum\Ai\Contracts\Tool $tool Tool to invoke
      * @param array<string, mixed> $arguments Tool arguments
      * @param string|null $toolCallId Stable provider tool-call ID
      * @param \Crustum\Ai\Gateway\RunContext|null $context Run context
-     * @return string Tool result
+     * @return \Crustum\Ai\Tools\Response Tool result text with any client data
      */
-    protected function executeTool(Tool $tool, array $arguments, ?string $toolCallId = null, ?RunContext $context = null): string
+    protected function invokeTool(Tool $tool, array $arguments, ?string $toolCallId = null, ?RunContext $context = null): Response
     {
-        $toolInvocationId = strtolower(Text::uuid());
+        $toolInvocationId = strtolower(Uuid::v7());
 
-        return ParentInvocation::within($context?->invocationId, $toolInvocationId, function () use ($tool, $arguments, $toolCallId, $toolInvocationId, $context): string {
+        return ParentInvocation::within($context?->invocationId, $toolInvocationId, function () use ($tool, $arguments, $toolCallId, $toolInvocationId, $context): Response {
             $context?->invokingTool($tool, $arguments, $toolInvocationId);
 
             $startedAt = hrtime(true);
@@ -44,10 +49,8 @@ trait InvokesToolsTrait
             try {
                 $result = $tool->handle(new Request($arguments, $toolCallId, $toolInvocationId));
             } catch (ValidationException $exception) {
-                // Validation failures are returned to the model so it can correct the arguments and retry.
                 $result = implode(' ', $exception->messages()) ?: $exception->getMessage();
             } catch (Throwable $throwable) {
-                // Only the handler itself may fail the tool call, so a listener that throws is never reported as a tool failure.
                 $context?->toolFailed($tool, $arguments, $throwable, $toolInvocationId, $this->elapsedMilliseconds($startedAt));
 
                 throw new ToolExecutionException($throwable);
@@ -55,7 +58,7 @@ trait InvokesToolsTrait
 
             $context?->toolInvoked($tool, $arguments, $result, $toolInvocationId, $this->elapsedMilliseconds($startedAt));
 
-            return (string)$result;
+            return new Response((string)$result, $result instanceof Response ? $result->data : null);
         });
     }
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
  * Global helper functions for AI plugin
  */
 
+use Crustum\Ai\Ai;
 use Crustum\Ai\AnonymousAgent;
 use Crustum\Ai\Contracts\Agent;
 use Crustum\Ai\Gateway\Fake\SchemaDataGenerator;
@@ -45,7 +46,7 @@ if (!function_exists('pipeline')) {
      */
     function pipeline(): Pipeline
     {
-        return new Pipeline();
+        return new Pipeline(Ai::hasContainer() ? Ai::container() : null);
     }
 }
 

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use Cake\Core\Configure;
 use Crustum\Ai\Enums\Lab;
+use Crustum\Ai\Filesystem\FilesystemRegistry;
 use Crustum\Ai\Image;
 use Crustum\Ai\Job\GenerateImageJob;
 use Crustum\Ai\Prompts\ImagePrompt;
@@ -12,6 +13,7 @@ use Crustum\Ai\Responses\Data\ImageUsage;
 use Crustum\Ai\Responses\Data\Meta;
 use Crustum\Ai\Responses\ImageList;
 use Crustum\Ai\Responses\ImageResponse;
+use Crustum\Ai\Test\Support\Storage\TmpCleanup;
 use JMac\Testing\Double;
 use JMac\Testing\Matching\Argument;
 use League\Flysystem\FilesystemOperator;
@@ -21,6 +23,14 @@ test('image rejects empty prompt', function (): void {
 
     Image::of('')->generate();
 })->throws(InvalidArgumentException::class, 'A prompt is required to generate an image.');
+
+test('image accepts the string zero as a prompt', function (): void {
+    Image::fake([base64_encode('raw-bytes')]);
+
+    $response = Image::of('0')->generate();
+
+    expect($response)->not->toBeNull();
+});
 
 test('image rejects whitespace-only prompt', function (): void {
     Image::fake();
@@ -197,6 +207,36 @@ test('storing an image publicly passes public visibility to the disk', function 
     expect($private)->toStartWith('private/')
         ->and($public)->toStartWith('public/')
         ->and($named)->toBe('sunset.png');
+});
+
+test('storing to an unconfigured named disk throws instead of writing locally', function (): void {
+    Image::fake([base64_encode('raw-bytes')]);
+
+    $response = Image::of('A sunset')->generate();
+
+    $response->storeAs('sub', 'pic.png', 'missing-disk-xyz');
+})->throws(InvalidArgumentException::class, 'Filesystem [missing-disk-xyz] is not configured.');
+
+test('storing to a named array-root disk writes through flysystem', function (): void {
+    Image::fake([base64_encode('raw-bytes')]);
+
+    $response = Image::of('A sunset')->generate();
+    $root = TMP . 'ai_test_storable_named_disk';
+
+    Configure::write('Ai.filesystem.named.arraydisk', ['root' => $root]);
+
+    try {
+        $result = $response->storeAs('sub', 'pic.png', 'arraydisk');
+
+        expect($result)->toBe('sub/pic.png')
+            ->and(file_get_contents($root . '/sub/pic.png'))->toBe('raw-bytes');
+    } finally {
+        Configure::delete('Ai.filesystem.named.arraydisk');
+        FilesystemRegistry::forget('arraydisk');
+        if (is_dir($root)) {
+            TmpCleanup::removeDirectory($root);
+        }
+    }
 });
 
 test('queued images can be faked', function (): void {

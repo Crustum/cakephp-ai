@@ -50,6 +50,11 @@ class ElevenLabsGateway implements AudioGateway, TranscriptionGateway
     protected array $elevenLabsHttpAttachments = [];
 
     /**
+     * Whether the pending request is sent as multipart even without attachments.
+     */
+    protected bool $elevenLabsHttpMultipart = false;
+
+    /**
      * Query parameters for the pending HTTP request.
      *
      * @var array<string, mixed>
@@ -126,20 +131,24 @@ class ElevenLabsGateway implements AudioGateway, TranscriptionGateway
     ): TranscriptionResponse {
         [$query, $body] = $this->splitQueryOptions($providerOptions, ['enable_logging']);
 
-        $client = $this->client($provider, $timeout)->withQueryParameters($query);
-
-        if (!$audio instanceof RemoteAudio) {
-            $client = $client->attach('file', $audio->content(), 'file', array_filter(['Content-Type' => $audio->mimeType()]));
-        }
-
         $response = $this->withErrorHandling(
             $provider->name(),
-            fn(): HttpResponseInterface => $client->post('speech-to-text', array_merge($body, array_filter([
-                'model_id' => $model,
-                'source_url' => $audio instanceof RemoteAudio ? $audio->url : null,
-                'language_code' => $language,
-                'diarize' => $diarize ? 'true' : 'false',
-            ]))),
+            function () use ($provider, $timeout, $query, $body, $audio, $model, $language, $diarize): HttpResponseInterface {
+                $client = $this->client($provider, $timeout)
+                    ->withQueryParameters($query)
+                    ->asMultipart();
+
+                if (!$audio instanceof RemoteAudio) {
+                    $client = $client->attach('file', $audio->content(), 'file', array_filter(['Content-Type' => $audio->mimeType()]));
+                }
+
+                return $client->post('speech-to-text', array_merge($body, array_filter([
+                    'model_id' => $model,
+                    'source_url' => $audio instanceof RemoteAudio ? $audio->url : null,
+                    'language_code' => $language,
+                    'diarize' => $diarize ? 'true' : 'false',
+                ])));
+            },
         );
 
         $data = $response->getJson() ?? [];
@@ -176,6 +185,7 @@ class ElevenLabsGateway implements AudioGateway, TranscriptionGateway
         $this->elevenLabsHttpProvider = $provider;
         $this->elevenLabsHttpTimeout = $timeout;
         $this->elevenLabsHttpAttachments = [];
+        $this->elevenLabsHttpMultipart = false;
         $this->elevenLabsHttpQuery = [];
 
         return $this;
@@ -189,6 +199,16 @@ class ElevenLabsGateway implements AudioGateway, TranscriptionGateway
     protected function withQueryParameters(array $query): static
     {
         $this->elevenLabsHttpQuery = $query;
+
+        return $this;
+    }
+
+    /**
+     * Send the pending request as multipart, even without attachments.
+     */
+    protected function asMultipart(): static
+    {
+        $this->elevenLabsHttpMultipart = true;
 
         return $this;
     }
@@ -257,13 +277,25 @@ class ElevenLabsGateway implements AudioGateway, TranscriptionGateway
 
         $http = HttpClientFactory::create($this->elevenLabsHttpTimeout);
 
-        if ($this->elevenLabsHttpAttachments !== []) {
-            $formData = $this->buildMultipartFormData($body);
+        if ($this->elevenLabsHttpAttachments !== [] || $this->elevenLabsHttpMultipart) {
+            if ($this->elevenLabsHttpAttachments !== []) {
+                $formData = $this->buildMultipartFormData($body);
+                $this->elevenLabsHttpAttachments = [];
+                $this->elevenLabsHttpMultipart = false;
+                $payload = (string)$formData;
+                $contentType = $formData->contentType();
+            } else {
+                $boundary = (new FormData())->boundary();
+                $payload = $this->buildMultipartFields($body, $boundary);
+                $this->elevenLabsHttpMultipart = false;
+                $contentType = 'multipart/form-data; boundary=' . $boundary;
+            }
+
             $headers = array_merge($this->authHeaders($provider), [
-                'Content-Type' => $formData->contentType(),
+                'Content-Type' => $contentType,
             ]);
 
-            return $http->post($url, (string)$formData, [
+            return $http->post($url, $payload, [
                 'headers' => $headers,
             ]);
         }
@@ -306,6 +338,26 @@ class ElevenLabsGateway implements AudioGateway, TranscriptionGateway
     protected function baseUrl(Provider $provider): string
     {
         return rtrim((string)($provider->additionalConfiguration()['url'] ?? 'https://api.elevenlabs.io/v1'), '/');
+    }
+
+    /**
+     * Build a multipart body from fields only (Cake FormData falls back to urlencoded without file parts).
+     *
+     * @param array<string, mixed> $fields Form fields
+     * @param string $boundary Multipart boundary
+     * @return string
+     */
+    protected function buildMultipartFields(array $fields, string $boundary): string
+    {
+        $body = '';
+
+        foreach ($fields as $name => $value) {
+            $body .= '--' . $boundary . "\r\n";
+            $body .= 'Content-Disposition: form-data; name="' . $name . '"' . "\r\n\r\n";
+            $body .= (is_scalar($value) ? (string)$value : (json_encode($value) ?: '')) . "\r\n";
+        }
+
+        return $body . '--' . $boundary . "--\r\n";
     }
 
     /**

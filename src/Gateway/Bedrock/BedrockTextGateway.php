@@ -5,7 +5,7 @@ namespace Crustum\Ai\Gateway\Bedrock;
 
 use Cake\Collection\Collection;
 use Cake\Event\EventManagerInterface;
-use Cake\Utility\Text;
+use Closure;
 use Crustum\Ai\Attributes\CacheInstructions;
 use Crustum\Ai\Attributes\CacheMessages;
 use Crustum\Ai\Attributes\CacheToolDefinitions;
@@ -15,6 +15,7 @@ use Crustum\Ai\Contracts\Providers\EmbeddingProvider;
 use Crustum\Ai\Contracts\Providers\TextProvider;
 use Crustum\Ai\Contracts\Tool;
 use Crustum\Ai\Enums\Lab;
+use Crustum\Ai\Exception\StoppedException;
 use Crustum\Ai\Gateway\Bedrock\Trait\CreatesBedrockClientTrait;
 use Crustum\Ai\Gateway\Bedrock\Trait\MapsAttachmentsTrait;
 use Crustum\Ai\Gateway\Cohere\Trait\ParsesEmbeddingsTrait;
@@ -48,6 +49,7 @@ use Crustum\Ai\Streaming\Event\ToolCall as ToolCallEvent;
 use Crustum\Ai\Support\ObjectSchema;
 use Crustum\Ai\Tools\ToolNameResolver;
 use Crustum\Ai\Trait\JoinsReasoningTrait;
+use Crustum\Ai\Utility\Uuid;
 use Crustum\Ai\Utility\Value;
 use Crustum\JsonSchema\JsonSchemaTypeFactory;
 use Generator;
@@ -177,7 +179,7 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
             throw BedrockException::toAiException($throwable, $provider->name(), $model);
         }
 
-        return yield from $this->processTextStream($invocationId, $provider, $model, $response['stream'], Value::filled($schema));
+        return yield from $this->processTextStream($invocationId, $provider, $model, $response['stream'], Value::filled($schema), $stepContext->stopCheck);
     }
 
     /**
@@ -329,6 +331,8 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
      * @param string $model Model name
      * @param mixed $stream Converse stream events
      * @param bool $structured Whether structured output is active
+     * @param (\Closure(): bool)|null $stopCheck Stop predicate polled between stream events
+     * @throws \Crustum\Ai\Exception\StoppedException When the stop predicate trips mid-stream
      * @return \Generator<int, \Crustum\Ai\Streaming\Event\StreamEvent, mixed, \Crustum\Ai\Gateway\StepResponse|null>
      */
     protected function processTextStream(
@@ -337,13 +341,14 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
         string $model,
         mixed $stream,
         bool $structured,
+        ?Closure $stopCheck = null,
     ): Generator {
-        $messageId = Text::uuid();
+        $messageId = Uuid::v7();
         $timestamp = time();
         $totalUsage = new TextUsage();
 
         yield (new StreamStart(
-            Text::uuid(),
+            Uuid::v7(),
             $provider->name(),
             $model,
             $timestamp,
@@ -371,10 +376,10 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
                 return null;
             }
 
-            $textId = Text::uuid();
+            $textId = Uuid::v7();
 
             return (new TextStart(
-                Text::uuid(),
+                Uuid::v7(),
                 $textId,
                 $timestamp,
             ))->withInvocationId($invocationId);
@@ -385,16 +390,20 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
                 return null;
             }
 
-            $reasoningId = Text::uuid();
+            $reasoningId = Uuid::v7();
 
             return (new ReasoningStart(
-                Text::uuid(),
+                Uuid::v7(),
                 $reasoningId,
                 $timestamp,
             ))->withInvocationId($invocationId);
         };
 
         foreach ($stream as $event) {
+            if ($stopCheck instanceof Closure && $stopCheck()) {
+                throw new StoppedException('The stream was stopped.');
+            }
+
             if (isset($event['contentBlockStart'])) {
                 $currentBlockIndex = $event['contentBlockStart']['contentBlockIndex'] ?? 0;
                 $start = $event['contentBlockStart']['start'] ?? [];
@@ -431,7 +440,7 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
                         $currentText .= $delta['text'];
 
                         yield (new TextDelta(
-                            Text::uuid(),
+                            Uuid::v7(),
                             $textId,
                             $delta['text'],
                             $timestamp,
@@ -450,7 +459,7 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
                     $currentReasoningText .= $delta['reasoningContent']['text'];
 
                     yield (new ReasoningDelta(
-                        Text::uuid(),
+                        Uuid::v7(),
                         $reasoningId,
                         $delta['reasoningContent']['text'],
                         $timestamp,
@@ -511,7 +520,7 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
                     }
 
                     yield (new ReasoningEnd(
-                        Text::uuid(),
+                        Uuid::v7(),
                         $reasoningId,
                         $timestamp,
                     ))->withInvocationId($invocationId);
@@ -525,7 +534,7 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
 
                     if ($textId !== '') {
                         yield (new TextEnd(
-                            Text::uuid(),
+                            Uuid::v7(),
                             $textId,
                             $timestamp,
                         ))->withInvocationId($invocationId);
@@ -551,7 +560,7 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
                         ];
 
                         $toolCallEvent = (new ToolCallEvent(
-                            Text::uuid(),
+                            Uuid::v7(),
                             $toolCall,
                             $timestamp,
                         ))->withInvocationId($invocationId);
@@ -588,7 +597,7 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
 
         if ($structuredOutput !== null) {
             yield (new TextDelta(
-                Text::uuid(),
+                Uuid::v7(),
                 $messageId,
                 $structuredOutput,
                 $timestamp,
@@ -692,6 +701,9 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
     /**
      * Generate embeddings using a Cohere Bedrock model in a single batched call.
      *
+     * Cohere's Bedrock response body carries no usage, so the input token
+     * count is read from the x-amzn-bedrock-input-token-count header.
+     *
      * @param \Crustum\Ai\Contracts\Providers\EmbeddingProvider $provider Embedding provider
      * @param string $model Model name
      * @param mixed $client Bedrock runtime client
@@ -726,8 +738,6 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
             throw BedrockException::toAiException($throwable, $provider->name(), $model);
         }
 
-        // Cohere's Bedrock response body carries no usage, but the input token
-        // count is reported in the `x-amzn-bedrock-input-token-count` header.
         $inputTokens = (int)($response->get('@metadata')['headers']['x-amzn-bedrock-input-token-count'] ?? 0);
 
         return new EmbeddingsResponse(
@@ -1241,6 +1251,6 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
      */
     protected function generateEventId(): string
     {
-        return Text::uuid();
+        return Uuid::v7();
     }
 }

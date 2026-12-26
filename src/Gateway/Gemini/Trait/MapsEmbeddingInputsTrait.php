@@ -22,6 +22,9 @@ trait MapsEmbeddingInputsTrait
     /**
      * Map an embeddings input to a Gemini content part.
      *
+     * The embeddings endpoint predates the Interactions API and still
+     * takes content parts.
+     *
      * @param mixed $input Input to embed
      * @return array<string, mixed>
      */
@@ -33,7 +36,6 @@ trait MapsEmbeddingInputsTrait
 
         $block = $this->mapAttachment($input);
 
-        // The embeddings endpoint predates the Interactions API and still takes content parts.
         return isset($block['uri'])
             ? ['fileData' => array_filter([
                 'mimeType' => $block['mime_type'] ?? null,

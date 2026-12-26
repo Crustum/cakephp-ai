@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+use Cake\Database\Schema\TableSchema;
+
 /**
  * Test database schema for Ai plugin tests.
  */
@@ -124,6 +126,7 @@ return [
             ],
             'steps' => [
                 'type' => 'text',
+                'length' => TableSchema::LENGTH_LONG,
                 'null' => false,
             ],
             'usage_data' => [
@@ -138,7 +141,6 @@ return [
                 'type' => 'string',
                 'length' => 25,
                 'null' => false,
-                'default' => 'completed',
             ],
             'created' => [
                 'type' => 'datetime',
@@ -178,6 +180,7 @@ return [
                 'columns' => [
                     'participant_type',
                     'participant_id',
+                    'agent',
                 ],
             ],
         ],
@@ -271,6 +274,7 @@ return [
             ],
             'steps' => [
                 'type' => 'text',
+                'length' => TableSchema::LENGTH_LONG,
                 'null' => false,
             ],
             'usage_data' => [
@@ -285,7 +289,6 @@ return [
                 'type' => 'string',
                 'length' => 25,
                 'null' => false,
-                'default' => 'completed',
             ],
             'created' => [
                 'type' => 'datetime',
@@ -325,6 +328,7 @@ return [
                 'columns' => [
                     'participant_type',
                     'participant_id',
+                    'agent',
                 ],
             ],
         ],

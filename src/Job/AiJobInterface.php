@@ -14,7 +14,7 @@ use Cake\Queue\Job\JobInterface;
  * produced response or throws. The full lifecycle (completion callbacks,
  * failure hook, ACK mapping) is owned by `Crustum\Ai\Queue\AiJobProcessor`.
  *
- * Optional convention (checked via `method_exists`, Laravel-style): a job may
+ * Optional convention (checked via `method_exists`): a job may
  * define `failed(\Throwable $exception, array $data = []): void` to translate
  * a worker-side failure into domain effects (e.g. broadcast a failure event
  * built from the message payload). The processor invokes it; it is never

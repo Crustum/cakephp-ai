@@ -6,7 +6,7 @@ namespace Crustum\Ai\Utility;
 /**
  * Minimal time-sortable UUID v7 generator.
  *
- * Mirrors CakePHP 6 `Text::uuid()` behavior so ids sort chronologically.
+ * CakePHP 5.4 `Text::uuid()` generates v4; ids here must sort chronologically (uuid v7 layout).
  */
 final class Uuid
 {

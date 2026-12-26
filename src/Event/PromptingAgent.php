@@ -13,6 +13,11 @@ use Crustum\Ai\Prompts\AgentPrompt;
 class PromptingAgent extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.promptingAgent';
+
+    /**
      * Constructor.
      *
      * @param string $invocationId Invocation identifier

@@ -30,7 +30,7 @@ class RemoteImage extends Image implements JsonSerializable, StorableFile
         public string $url,
         ?string $mimeType = null,
     ) {
-        if (empty(trim($url))) {
+        if (trim($url) === '') {
             throw new InvalidArgumentException('Remote image URL cannot be empty.');
         }
 

@@ -5,6 +5,7 @@ namespace Crustum\Ai\Responses;
 
 use Cake\Collection\Collection;
 use Cake\Collection\CollectionInterface;
+use Crustum\Ai\Responses\Data\CitationCollection;
 use Crustum\Ai\Responses\Data\Meta;
 use Crustum\Ai\Streaming\Event\Citation;
 use Crustum\Ai\Streaming\Event\ReasoningDelta;
@@ -60,7 +61,7 @@ class StreamedAgentResponse extends AgentResponse
         $this->events = $events;
 
         $this->reasoning = ReasoningDelta::combine($events);
-        $this->meta->citations = Citation::combine($events)->toList();
+        $this->meta->citations = new CitationCollection(Citation::combine($events)->toList());
 
         $pendingApprovals = $events
             ->filter(fn($e): bool => $e instanceof ToolApprovalRequest)

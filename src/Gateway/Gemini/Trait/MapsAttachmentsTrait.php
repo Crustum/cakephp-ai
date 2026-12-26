@@ -23,6 +23,7 @@ use Crustum\Ai\Files\StoredAudio;
 use Crustum\Ai\Files\StoredDocument;
 use Crustum\Ai\Files\StoredImage;
 use Crustum\Ai\Files\StoredVideo;
+use Crustum\Ai\Gateway\Trait\ReadsUploadStreamsTrait;
 use InvalidArgumentException;
 use Laminas\Diactoros\UploadedFile;
 
@@ -31,6 +32,8 @@ use Laminas\Diactoros\UploadedFile;
  */
 trait MapsAttachmentsTrait
 {
+    use ReadsUploadStreamsTrait;
+
     /**
      * Map the given attachments to Gemini content blocks.
      *
@@ -152,7 +155,7 @@ trait MapsAttachmentsTrait
             $attachment instanceof UploadedFile => [
                 'type' => $this->contentTypeFor($attachment->getClientMediaType()),
                 'mime_type' => $attachment->getClientMediaType(),
-                'data' => base64_encode($attachment->getStream()->getContents()),
+                'data' => base64_encode($this->uploadStreamContents($attachment)),
             ],
             default => throw new InvalidArgumentException('Unsupported attachment type [' . get_debug_type($attachment) . ']'),
         };

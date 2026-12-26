@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Responses\Data;
 
+use Cake\Collection\CollectionInterface;
 use JsonSerializable;
 
 /**
@@ -13,23 +14,27 @@ use JsonSerializable;
 class Meta implements JsonSerializable
 {
     /**
-     * @var array<int, \Crustum\Ai\Responses\Data\Citation> Citations indexed for array access.
+     * @var \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\Citation> Citations.
      */
-    public array $citations;
+    public CollectionInterface $citations;
 
     /**
      * Constructor
      *
      * @param string|null $provider The provider name.
      * @param string|null $model The model name.
-     * @param array<int, \Crustum\Ai\Responses\Data\Citation>|null $citations Citations.
+     * @param \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\Citation>|array<int, \Crustum\Ai\Responses\Data\Citation>|null $citations Citations.
      */
     public function __construct(
         public ?string $provider = null,
         public ?string $model = null,
-        ?array $citations = null,
+        CollectionInterface|array|null $citations = null,
     ) {
-        $this->citations = $citations ?? [];
+        $this->citations = match (true) {
+            $citations instanceof CitationCollection => $citations,
+            $citations instanceof CollectionInterface => new CitationCollection($citations->toList()),
+            default => new CitationCollection($citations ?? []),
+        };
     }
 
     /**
@@ -42,10 +47,9 @@ class Meta implements JsonSerializable
         return [
             'provider' => $this->provider,
             'model' => $this->model,
-            'citations' => array_map(
-                static fn(Citation $citation): array => $citation->toArray(),
-                $this->citations,
-            ),
+            'citations' => $this->citations
+                ->map(static fn(Citation $citation): array => $citation->toArray())
+                ->toList(),
         ];
     }
 

@@ -17,12 +17,13 @@ trait HandlesGeminiErrorsTrait
     /**
      * Determine if Gemini rejected the request for a missing or invalid API key.
      *
+     * The Interactions API wraps its error body in a list.
+     *
      * @param \Crustum\Ai\Http\Contract\HttpResponseInterface $response HTTP response
      * @return bool
      */
     protected function isInvalidApiKey(HttpResponseInterface $response): bool
     {
-        // The Interactions API wraps its error body in a list.
         $json = $response->getJson() ?? [];
 
         $error = Hash::get($json, '0.error') ?? Hash::get($json, 'error');

@@ -296,3 +296,12 @@ test('reuses reranking gateway instance', function (): void {
 
     expect($gateway1)->toBe($gateway2);
 });
+
+test('shipped bedrock config exposes credential and assume role env keys', function (): void {
+    $config = require dirname(__DIR__, 3) . DS . 'config' . DS . 'ai.php';
+    $bedrock = $config['Ai']['providers']['bedrock'];
+
+    expect($bedrock)->toHaveKeys(['key', 'session_token', 'use_default_credential_provider', 'assume_role'])
+        ->and($bedrock['assume_role'])->toHaveKeys(['arn', 'session_name', 'duration_seconds', 'external_id'])
+        ->and($bedrock['use_default_credential_provider'])->toBeTrue();
+});

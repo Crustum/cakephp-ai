@@ -47,6 +47,15 @@ use PHPUnit\Framework\Attributes\Before;
 trait AiFlowTrait
 {
     /**
+     * `CrustumQueue.sync` value captured on setup, restored on teardown.
+     *
+     * @var mixed
+     */
+    private mixed $aiFlowCrustumQueueSync = null;
+
+    private bool $aiFlowCrustumQueueSyncSaved = false;
+
+    /**
      * Reset event/stream capture before each test.
      *
      * Priority is lower than Cake TestCase::setUp (0) so listeners bind after
@@ -60,21 +69,33 @@ trait AiFlowTrait
     #[Before(-1)]
     public function setupAiFlowCapture(): void
     {
+        $this->aiFlowCrustumQueueSync = Configure::read('CrustumQueue.sync');
+        $this->aiFlowCrustumQueueSyncSaved = true;
+
         FlowCapture::begin();
     }
 
     /**
      * Reset all flow captures after each test.
      *
-     * Also resets CrustumQueue sync mode to off and clears captured queue jobs so
-     * queued-generation tests never leak dispatch state into the next test.
+     * Restores the `CrustumQueue.sync` value captured on setup (deleting
+     * the key when it was unset) and clears captured queue jobs so
+     * queued-generation tests never leak dispatch state into the next
+     * test. A host suite that enabled sync in its bootstrap therefore
+     * keeps it across tests instead of having the first Feature test
+     * silently turn it off for the rest of the process.
      *
      * @return void
      */
     #[After(1)]
     public function cleanupAiFlowCapture(): void
     {
-        Configure::write('CrustumQueue.sync', false);
+        if ($this->aiFlowCrustumQueueSyncSaved && $this->aiFlowCrustumQueueSync === null) {
+            Configure::delete('CrustumQueue.sync');
+        } else {
+            Configure::write('CrustumQueue.sync', $this->aiFlowCrustumQueueSyncSaved ? $this->aiFlowCrustumQueueSync : false);
+        }
+
         TestQueueClient::clearQueuedJobs();
 
         FlowCapture::reset();

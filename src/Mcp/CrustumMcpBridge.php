@@ -9,6 +9,7 @@ use Crustum\Ai\Tools\McpServerTool;
 use Crustum\Ai\Tools\McpTool;
 use Crustum\Mcp\Client\Primitives\Tool as McpClientTool;
 use Crustum\Mcp\Server\Tool as McpServerToolContract;
+use InvalidArgumentException;
 
 /**
  * Crustum MCP bridge.
@@ -51,6 +52,12 @@ final class CrustumMcpBridge implements McpBridge
             return new McpTool($tool);
         }
 
-        return new McpServerTool($tool);
+        if ($tool instanceof McpServerToolContract) {
+            return new McpServerTool($tool);
+        }
+
+        throw new InvalidArgumentException(
+            'Cannot wrap tool [' . get_debug_type($tool) . '] as a crustum MCP tool.',
+        );
     }
 }

@@ -53,7 +53,10 @@ class AiPlugin extends BasePlugin
     protected bool $middlewareEnabled = false;
 
     /**
-     * Register plugin services in the container
+     * Register plugin services in the container.
+     *
+     * The conversation title agent is registered transiently because agents
+     * carry per-use runtime state and apps may bind their own over this default.
      *
      * @param \Cake\Core\ContainerInterface $container Container instance
      * @return void
@@ -67,8 +70,6 @@ class AiPlugin extends BasePlugin
         $container->addShared(AiManager::class)
             ->addArgument(ProviderRegistry::class);
 
-        // Transient: agents carry per-use runtime state, and apps may bind
-        // their own title agent over this default.
         $container->add(ConversationTitleAgent::class);
     }
 

@@ -128,6 +128,7 @@ trait CreatesMistralClientTrait
 
         if ($this->mistralHttpAttachments !== []) {
             $formData = $this->buildMultipartFormData($body);
+            $this->mistralHttpAttachments = [];
             $headers = array_merge($this->authHeaders($provider), [
                 'Content-Type' => $formData->contentType(),
             ]);

@@ -119,9 +119,18 @@ class SimilaritySearch implements Approvable, Tool
         $results = $this->search($request);
 
         if (!$results instanceof AiCollection) {
-            $results = new AiCollection(
-                $results instanceof CollectionInterface ? $results->toList() : $results,
-            );
+            if ($results instanceof CollectionInterface) {
+                $items = $results->toList();
+            } elseif (is_array($results)) {
+                $items = $results;
+            } elseif (is_object($results) && method_exists($results, 'get')) {
+                $fetched = $results->get();
+                $items = $fetched instanceof CollectionInterface ? $fetched->toList() : $fetched;
+            } else {
+                $items = $results;
+            }
+
+            $results = new AiCollection($items);
         }
 
         if ($results->isEmpty()) {

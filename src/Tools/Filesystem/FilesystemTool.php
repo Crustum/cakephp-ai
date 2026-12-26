@@ -12,6 +12,8 @@ use Crustum\Ai\Tools\Request;
 use Crustum\Ai\Trait\InteractsWithApprovalsTrait;
 use League\Flysystem\FilesystemException;
 use League\Flysystem\FilesystemOperator;
+use League\Flysystem\Visibility;
+use RuntimeException;
 
 /**
  * Base class for filesystem tools backed by league/flysystem.
@@ -19,6 +21,11 @@ use League\Flysystem\FilesystemOperator;
 abstract class FilesystemTool implements Approvable, Tool
 {
     use InteractsWithApprovalsTrait;
+
+    /**
+     * Operator resolved from a configured root path, cached per instance.
+     */
+    protected ?FilesystemOperator $resolvedFilesystem = null;
 
     /**
      * @param \League\Flysystem\FilesystemOperator|string|null $filesystem Flysystem operator or absolute root path.
@@ -54,30 +61,37 @@ abstract class FilesystemTool implements Approvable, Tool
             return $this->filesystem;
         }
 
-        if (is_string($this->filesystem) && $this->filesystem !== '') {
-            return LocalFlysystem::create($this->filesystem);
-        }
+        $this->resolvedFilesystem ??= is_string($this->filesystem) && $this->filesystem !== ''
+            ? LocalFlysystem::create($this->filesystem)
+            : LocalFlysystem::fromConfig();
 
-        return LocalFlysystem::fromConfig();
+        return $this->resolvedFilesystem;
     }
 
     /**
      * Build a public URL for a path (Flysystem has no URL API).
      *
      * @param string $path Relative file path.
-     * @param int|null $expiresInMinutes Optional expiry hint appended as a query param.
+     * @param int|null $expiresInMinutes Requested temporary URL lifetime; temporary URLs are unsupported and throw.
      * @return string
+     * @throws \RuntimeException When a temporary URL is requested or the file visibility is private.
      */
     protected function publicUrl(string $path, ?int $expiresInMinutes = null): string
     {
-        $baseUrl = Configure::read('Ai.filesystem.url', '/storage');
-        $url = rtrim((string)$baseUrl, '/') . '/' . ltrim(str_replace('\\', '/', $path), '/');
-
         if ($expiresInMinutes !== null && $expiresInMinutes > 0) {
-            $url .= '?expires=' . now()->addMinutes($expiresInMinutes)->getTimestamp();
+            throw new RuntimeException('Temporary URLs are not supported by the configured filesystem.');
         }
 
-        return $url;
+        $normalized = ltrim(str_replace('\\', '/', $path), '/');
+
+        if ($this->filesystem()->visibility($normalized) === Visibility::PRIVATE) {
+            throw new RuntimeException('Files with private visibility cannot be given a public URL.');
+        }
+
+        $baseUrl = Configure::read('Ai.filesystem.url', '/storage');
+        $segments = array_map(rawurlencode(...), explode('/', $normalized));
+
+        return rtrim((string)$baseUrl, '/') . '/' . implode('/', $segments);
     }
 
     /**

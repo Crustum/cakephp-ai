@@ -12,6 +12,7 @@ use Crustum\Ai\Files\LocalImage;
 use Crustum\Ai\Files\RemoteDocument;
 use Crustum\Ai\Files\RemoteImage;
 use Crustum\Ai\Files\StoredImage;
+use Crustum\Ai\Gateway\Trait\ReadsUploadStreamsTrait;
 use Crustum\Ai\Gateway\Trait\ResolvesDocumentFilenamesTrait;
 use InvalidArgumentException;
 use Laminas\Diactoros\UploadedFile;
@@ -21,6 +22,7 @@ use Laminas\Diactoros\UploadedFile;
  */
 trait MapsAttachmentsTrait
 {
+    use ReadsUploadStreamsTrait;
     use ResolvesDocumentFilenamesTrait;
 
     /**
@@ -60,7 +62,7 @@ trait MapsAttachmentsTrait
                 'type' => 'image_url',
                 'image_url' => [
                     'url' => 'data:' . $attachment->getClientMediaType() . ';base64,' . base64_encode(
-                        $attachment->getStream()->getContents(),
+                        $this->uploadStreamContents($attachment),
                     ),
                 ],
             ],
@@ -77,7 +79,7 @@ trait MapsAttachmentsTrait
             $attachment instanceof UploadedFile => [
                 'type' => 'document_url',
                 'document_url' => 'data:' . $attachment->getClientMediaType() . ';base64,' . base64_encode(
-                    $attachment->getStream()->getContents(),
+                    $this->uploadStreamContents($attachment),
                 ),
                 'document_name' => $attachment->getClientFilename(),
             ],

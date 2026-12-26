@@ -41,6 +41,9 @@ class Message
     /**
      * Attempt to create a new message instance from the given value.
      *
+     * Always builds a base {@see self} instance, even when called on a
+     * subclass.
+     *
      * @param mixed $message The message data (Message instance, array, or object)
      * @throws \InvalidArgumentException When unable to create message from given value
      */
@@ -48,7 +51,10 @@ class Message
     {
         return match (true) {
             $message instanceof self => $message,
-            is_array($message) => new self($message['role'], $message['content']),
+            is_array($message) => new self(
+                $message['role'] ?? throw new InvalidArgumentException('Array must have a role key.'),
+                $message['content'] ?? null,
+            ),
             is_object($message) => new self(
                 property_exists($message, 'role') ? $message->role : throw new InvalidArgumentException('Object must have a role property.'),
                 property_exists($message, 'content') ? $message->content : null,

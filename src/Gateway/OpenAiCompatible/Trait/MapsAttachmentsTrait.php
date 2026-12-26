@@ -11,6 +11,7 @@ use Crustum\Ai\Files\File;
 use Crustum\Ai\Files\LocalImage;
 use Crustum\Ai\Files\RemoteImage;
 use Crustum\Ai\Files\StoredImage;
+use Crustum\Ai\Gateway\Trait\ReadsUploadStreamsTrait;
 use Crustum\Ai\Utility\Reflection;
 use finfo;
 use InvalidArgumentException;
@@ -21,6 +22,8 @@ use Laminas\Diactoros\UploadedFile;
  */
 trait MapsAttachmentsTrait
 {
+    use ReadsUploadStreamsTrait;
+
     /**
      * Map the given attachments to Chat Completions content parts.
      *
@@ -65,7 +68,7 @@ trait MapsAttachmentsTrait
                     'type' => 'image_url',
                     'image_url' => [
                         'url' => 'data:' . $attachment->getClientMediaType() . ';base64,' . base64_encode(
-                            $attachment->getStream()->getContents(),
+                            $this->uploadStreamContents($attachment),
                         ),
                     ],
                 ],
@@ -74,7 +77,7 @@ trait MapsAttachmentsTrait
                     $attachment->mimeType(),
                 ),
                 $attachment instanceof UploadedFile && $this->isAudio($attachment) && $this->supportsAudioAttachments() => $this->mapAudio(
-                    $attachment->getStream()->getContents(),
+                    $this->uploadStreamContents($attachment),
                     $attachment->getClientMediaType(),
                 ),
                 default => throw new InvalidArgumentException(

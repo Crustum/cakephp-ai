@@ -2,10 +2,12 @@
 declare(strict_types=1);
 
 use Cake\Http\Client\Exception\ClientException;
+use Crustum\Ai\Exception\FailoverableException;
 use Crustum\Ai\Exception\InsufficientCreditsException;
 use Crustum\Ai\Exception\InvalidApiKeyException;
 use Crustum\Ai\Exception\ProviderOverloadedException;
 use Crustum\Ai\Exception\RateLimitedException;
+use Crustum\Ai\Gateway\LaravelCloud\Trait\HandlesLaravelCloudErrorsTrait;
 use Crustum\Ai\Gateway\Trait\HandlesFailoverErrorsTrait;
 use Crustum\Ai\Http\Response;
 
@@ -42,6 +44,26 @@ test('401 hints at a missing or invalid API key', function (): void {
         'openai',
         fn(): Response => failoverableResponse(401, ['error' => ['message' => 'Incorrect API key provided.']]),
     ))->toThrow(InvalidApiKeyException::class, 'Missing or invalid API key for AI provider [openai].');
+
+    try {
+        $this->gateway->withErrorHandling(
+            'openai',
+            fn(): Response => failoverableResponse(401, ['error' => ['message' => 'Incorrect API key provided.']]),
+        );
+        $this->fail('Expected InvalidApiKeyException to be thrown.');
+    } catch (InvalidApiKeyException $exception) {
+        expect($exception)->not->toBeInstanceOf(FailoverableException::class)
+            ->and($exception->provider)->toBe('openai')
+            ->and($exception->getCode())->toBe(401)
+            ->and($exception->body())->toContain('Incorrect API key provided.');
+    }
+});
+
+test('non-failover error responses surface the provider error message', function (): void {
+    expect(fn() => $this->gateway->withErrorHandling(
+        'openai',
+        fn(): Response => failoverableResponse(400, ['error' => ['message' => 'Invalid file format']]),
+    ))->toThrow(ClientException::class, 'Invalid file format');
 });
 
 test('overriding overloadedStatusCodes replaces the default 503', function (): void {
@@ -63,6 +85,24 @@ test('429 takes precedence over insufficient credit pattern matching', function 
             'error' => ['message' => 'Your credit balance is too low.'],
         ]),
     ))->toThrow(RateLimitedException::class);
+});
+
+test('mapped failover exceptions carry the provider response as previous', function (): void {
+    try {
+        $this->gateway->withErrorHandling(
+            'anthropic',
+            fn(): Response => failoverableResponse(429, [
+                'error' => ['message' => 'Slow down, friend.'],
+            ]),
+        );
+        $this->fail('Expected RateLimitedException to be thrown.');
+    } catch (RateLimitedException $exception) {
+        $previous = $exception->getPrevious();
+
+        expect($previous)->toBeInstanceOf(ClientException::class)
+            ->and($previous?->getCode())->toBe(429)
+            ->and($previous?->getMessage())->toBe('Slow down, friend.');
+    }
 });
 
 test('429 with an OpenAI billing error throws InsufficientCreditsException', function (array $error): void {
@@ -223,3 +263,43 @@ test('a request is not retried without a short Retry-After on a failoverable sta
     'fractional delay' => [429, ['Retry-After' => '1.5']],
     'client error' => [400, ['Retry-After' => '1']],
 ]);
+
+test('a non-JSON error body falls back to a status-code client exception', function (): void {
+    $response = new Response(400, ['Content-Type' => 'text/html'], '<html>Bad Request</html>');
+
+    expect(fn() => $this->gateway->withErrorHandling('openai', fn(): Response => $response))
+        ->toThrow(ClientException::class, 'HTTP request returned status code 400');
+});
+
+test('laravel cloud 403 and rate_limited 429 without Retry-After carry provider and body on the invalid-key exception', function (): void {
+    $gateway = new class
+    {
+        use HandlesLaravelCloudErrorsTrait, HandlesFailoverErrorsTrait {
+            withErrorHandling as public;
+            HandlesLaravelCloudErrorsTrait::isInvalidApiKey insteadof HandlesFailoverErrorsTrait;
+            HandlesLaravelCloudErrorsTrait::overloadedStatusCodes insteadof HandlesFailoverErrorsTrait;
+        }
+    };
+
+    try {
+        $gateway->withErrorHandling(
+            'laravel-cloud',
+            fn(): Response => failoverableResponse(403, ['error' => ['message' => 'Forbidden key']]),
+        );
+        $this->fail('Expected InvalidApiKeyException to be thrown.');
+    } catch (InvalidApiKeyException $exception) {
+        expect($exception->provider)->toBe('laravel-cloud')
+            ->and($exception->getCode())->toBe(403)
+            ->and($exception->body())->toContain('Forbidden key');
+    }
+
+    expect(fn(): mixed => $gateway->withErrorHandling(
+        'laravel-cloud',
+        fn(): Response => failoverableResponse(429, ['error' => ['code' => 'rate_limited', 'message' => 'Locked out']]),
+    ))->toThrow(InvalidApiKeyException::class);
+
+    expect(fn(): mixed => $gateway->withErrorHandling(
+        'laravel-cloud',
+        fn(): Response => failoverableResponse(429, ['error' => ['code' => 'rate_limited']], ['Retry-After' => '30']),
+    ))->toThrow(RateLimitedException::class);
+});

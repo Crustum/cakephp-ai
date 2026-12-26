@@ -222,14 +222,28 @@ trait HandlesToolApprovalsTrait
             /** @var \Crustum\Ai\Approvals\Approval|null $approval */
             $approval = $approvals[$toolCall->id] ?? null;
 
-            $items[] = new PendingApproval(
-                $toolCall->id,
-                $toolCall->name,
-                $toolCall->arguments,
-                $approval instanceof Approval ? $approval->reason : null,
-            );
+            $items[] = $this->pendingApproval($toolCall, $approval instanceof Approval ? $approval : null);
         }
 
         return new Collection($items);
+    }
+
+    /**
+     * Build the pending approval handed to the caller.
+     *
+     * @param \Crustum\Ai\Responses\Data\ToolCall $toolCall Tool call
+     * @param \Crustum\Ai\Approvals\Approval|null $approval Approval requirement, if any
+     * @return \Crustum\Ai\Approvals\PendingApproval
+     */
+    protected function pendingApproval(ToolCall $toolCall, ?Approval $approval): PendingApproval
+    {
+        return new PendingApproval(
+            $toolCall->id,
+            $toolCall->name,
+            $toolCall->arguments,
+            $approval?->reason,
+            $approval?->inputSchema,
+            $approval?->data,
+        );
     }
 }

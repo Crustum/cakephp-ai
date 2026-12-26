@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use Cake\Core\Configure;
 use Migrations\BaseMigration;
+use Migrations\Db\Adapter\MysqlAdapter;
 
 /**
  * Create agent conversation tables.
@@ -42,7 +43,7 @@ class CreateAgentConversations extends BaseMigration
             ->addColumn('role', 'string', ['limit' => 25, 'null' => false])
             ->addColumn('content', 'text', ['null' => false])
             ->addColumn('attachments', 'text', ['null' => false])
-            ->addColumn('steps', 'text', ['null' => false])
+            ->addColumn('steps', 'text', ['null' => false, 'limit' => MysqlAdapter::TEXT_LONG])
             ->addColumn('usage_data', 'text', ['null' => false])
             ->addColumn('meta', 'text', ['null' => false])
             ->addColumn('status', 'string', ['limit' => 25, 'null' => false])

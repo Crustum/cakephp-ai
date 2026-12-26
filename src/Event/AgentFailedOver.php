@@ -11,11 +11,14 @@ use Crustum\Ai\Exception\FailoverableException;
  * Agent Failed Over Event
  *
  * Dispatched when an agent fails over to the next configured provider.
- *
- * @extends \Crustum\Ai\Event\AiEvent<\Crustum\Ai\Contracts\Agent>
  */
-class AgentFailedOver extends AiEvent
+class AgentFailedOver extends ProviderFailedOver
 {
+    /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.agentFailedOver';
+
     /**
      * Constructor
      *
@@ -32,11 +35,17 @@ class AgentFailedOver extends AiEvent
         public string $model,
         public FailoverableException $exception,
     ) {
-        parent::__construct([
+        parent::__construct($provider, $model, $exception);
+
+        $this->_subject = $agent;
+        $this->_data = [
             'invocationId' => $invocationId,
+            'agent' => $agent,
             'provider' => $provider,
             'model' => $model,
             'exception' => $exception,
-        ], $agent);
+            'from' => $provider->name(),
+            'to' => $model,
+        ];
     }
 }

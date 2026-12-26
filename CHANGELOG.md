@@ -5,6 +5,79 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.0]
+
+### Added
+
+- Client-side tools with input pauses: a tool implements `Crustum\Ai\Contracts\RequiresInput` to pause a run for values only the caller may supply. The pause carries the tool's input schema (model-supplied values for caller-only keys are stripped before the call is stored), resumed submissions arrive as `Decision::submit([...])` and are validated against that schema, and a refused submission throws `Crustum\Ai\Approvals\InvalidToolInputException` carrying every pause again while the pauses stay open.
+- Client data on tools and approvals: tools return client-side data alongside the model-visible text through `Crustum\Ai\Tools\Response` (`ToolResult::$data`, streamed tool-result events, stored steps, and `data-tool-output` UI parts), and approvals carry a client-render payload via `Approval::required($reason, data: [...])`, surfaced as approval descriptors (`requestReason` in Vercel UI messages, `approvalDescriptor` in the data protocol, `data` on AG-UI interrupts). Client data never reaches the model.
+- Tool `Request` data accessors `filled()` (with empty-string semantics, now used by `LoadSkill` instead of a string comparison) and `array()` for single-key/subset access.
+- Bedrock env surface in the shipped config: bearer token key, session token, env-backed `use_default_credential_provider` (bool-parsed), `AWS_BEDROCK_REGION` with `AWS_REGION` alias, and assume-role arn/session/duration/external-id keys — the provider already consumed all of these, only the config layer dropped them.
+- `Image::fromUpload()` mirroring `Document`/`Video` (PSR-7 stream rewind, client media type and filename preserved); `Base64Audio::fromUpload()` now accepts `UploadedFileInterface` instead of the concrete Laminas type and rewinds the stream, so partially read uploads still yield full content.
+- Baking an agent asks about structured output when `--structured` is not given (default no, with the non-interactive EOF fallback through `askChoice`).
+
+### Changed
+
+- The shipped conversations migration now uses `text` with the `TEXT_LONG` limit for the `steps` column (LONGTEXT on MySQL, plain text on other adapters), updated in place in the existing migration and the test schema — no new migration, and already-migrated installs are not altered.
+- Env names are read under their documented forms again: Voyage reads `VOYAGEAI_API_KEY` first with `VOYAGE_AI_API_KEY` as fallback (a migrated `.env` no longer silently yields a null key), the embeddings cache store gains the `CACHE_STORE` fallback, and Azure regains its dropped store env with bool parsing. The never-read `OPENROUTER_TIMEOUT`/`OPENAI_TIMEOUT` config keys are removed.
+- Boolean env keys are coerced from explicit `false` strings (embeddings cache store and individually, OpenAI store, conversations `generate_title`).
+- Dead config keys removed: the whole broadcasting group, `queue.enabled`, and the storage group, including their `.env.example` lines.
+- Shipped model defaults aligned with the provider fallbacks they shadowed: Anthropic cheapest `claude-haiku-5-5`, Mistral cheapest `mistral-small-2603`, and Ollama/OpenAI-compatible embedding dimensions use the `0` native-dimensions sentinel (env overrides unchanged).
+- Invocation, stream-event, tool-call and fallback message ids are now generated as uuid v7 (`Uuid::v7()`) instead of v4; random storage names and fake-schema examples keep v4.
+- Store listing is an optional gateway capability again: the gateway contract carries it as a `@method` docblock note and the provider contract has no listing method, so custom gateways that cannot list files keep working; calling `Store::documents()` on such a gateway fails with a clear `LogicException` instead of an undefined-method error.
+- The TestSuite captures all 47 concrete AI events by default (was 35, which made `assertAiEventNotDispatched` pass tautologically for the 12 missing failure/classification events).
+- The default `composer test` script now excludes the integration group.
+- Architecture/QA housekeeping: remaining src buckets are layered in `structarmed.php` with exclusions cut from 18 to 7 by remapping classes to their dependency layers; the phpstan baseline is wired (the global iterable ignore replaced by path-scoped entries); event names are `NAME` constants on concrete events instead of reflection per construction; dead pending computation removed from `storeApprovalResults`.
+
+### Fixed
+
+- Skills saved with a UTF-8 byte order mark load: `Skill::fromDirectory()` tolerates a BOM before the frontmatter fence.
+- `AiJobProcessor` flushes on-demand provider state in a `finally` after each job message (covering success, failure, callbacks and invalid messages on long-lived workers), and at the outermost job only for nested sync dispatches, so an outer job no longer loses providers it built before dispatching an inner job; managers bound without a container (`Ai::setManager()`) are flushed too.
+- `PendingDispatch` catch callbacks now fire when dispatch itself fails (logged at error, each callback guarded so the destructor never throws, and sync-mode job failures still fire exactly once) instead of the job silently vanishing at warning level.
+- The structured agent bake template uses the `Crustum\JsonSchema` contract types instead of copied Illuminate imports, and the bake test loads the generated class and runs `schema()` so an incompatible declaration fails the test; the confirm prompt accepts uppercase `Y`.
+- Failover event DTOs carry their promoted `provider`/`model`/`exception` properties again, `AgentFailedOver` extends `ProviderFailedOver`, and every pending-response dispatch site passes the provider object; event names (`Ai.providerFailedOver`, `Ai.agentFailedOver`) are unchanged.
+- `GetFileUrl` no longer fabricates temporary URLs: temporary-URL requests return the explanatory unable-message instead of an unsigned `?expires=` hint, private-visibility files are refused, and path segments are URL-encoded.
+- Each generated image gets its own storage name (cached per instance instead of a process-wide static), so multiple images stored in one request no longer overwrite the same file.
+- The OpenAI transcription multipart client (file and languages attachments) is built inside the retry closure, so a `Retry-After` retry resends the audio instead of posting JSON without the file.
+- Structured `toolResults` include approval-resume results flattened from the resumed message list, not only the current run's steps.
+- Malformed UI message parts are skipped in all three Vercel conversion paths (`fromUiMessage`, `toolResultsFrom`, `approvalResponsesFrom`) with `is_array`/`is_string` guards instead of raising `TypeError`; the assistant branch also requires `toolCallId`.
+- Approval mismatch is a Cake HTTP 409 exception: `ApprovalMismatchException` extends Cake `HttpException` with default code 409 so the error renderer emits Conflict (its `render()` JSON is kept for manual callers), fixing the non-streaming 500.
+- Provider tool closure options are stored as `SerializableClosure` so provider tools survive queue serialization instead of failing with "Serialization of Closure is not allowed".
+- OpenRouter default model fallbacks are resolved through a string-guarded helper, so an array config section without a `default` key no longer returns an array from a string-typed method; shipped OpenRouter config uses the nested default shape, flat strings still accepted.
+- The paused-row fallback fetch takes the newest assistant row with `LIMIT 1` instead of materializing the whole conversation history on every resume that matches no paused row.
+- Filesystem roots are created `0755` instead of world-writable `0777` and tolerate concurrent first-use creation (the dead `mkdir` try/catch is now `@mkdir` with an `is_dir` recheck); `FilesystemTool` resolves its operator once per instance.
+- Named disks resolve through the Flysystem registry and unconfigured names fail fast instead of being silently ignored; the registry local fallback is restricted to the `local` name.
+- The string `'0'` is accepted as a value instead of being treated as empty (`empty(trim(...))` replaced by blank-equivalent checks across the pending-response constructors, the Vercel gate, and the `Files` guards).
+- `StoredMessage::fromArray()` accepts both `created` and `created_at` timestamp keys, so timestamps survive a round trip aligned.
+- Stored tool calls now record the arguments the tool actually ran with (result `arguments` overwrite the stored call), including edited approval arguments.
+- Streaming bodies are wrapped in `TeeStream` only when `HttpClient.afterSendStream` listeners exist; without listeners the original body passes through unbuffered and seekable.
+- `GeneratorStream` rewind stays a no-op at position 0 (the response emitter rewinds once before reading) but throws once bytes were consumed instead of silently discarding the read prefix.
+- String pipes resolve through the container: `Pipeline` accepts an injected container (falling back to the Ai-bound one) and class-string pipes, including `Class@method`, resolve via the shared `PipeResolver` (container binding, `Ai::make` autowiring, plain instantiation) with `InvalidArgumentException` on failure; the step loop uses the same resolver.
+- The base provider gateway property is nullable and unpromoted (still settable via the legacy three-argument constructor), and gateway traits throw a `LogicException` naming the missing gateway instead of surfacing an uninitialized-typed-property `Error`.
+- `InvalidApiKeyException` is no longer failoverable: auth failures surface immediately, carry the provider name and raw response body, and the generic error mapping surfaces the provider `error.message` instead of a bare status code.
+- Provider failure messages are masked on the wire: streamed responses emit only the generic terminal error, and the default SSE path logs the real failure server-side before masking.
+- MCP server tools are invoked through the container invoker (extra `handle()` parameters resolved from the container, bound MCP request passed explicitly, outer `mcp.request` binding restored afterwards); unsupported crustum bridge values now throw a named `InvalidArgumentException` instead of a raw `TypeError`, and the final server response is returned verbatim including empty text and error flags.
+- Nested MCP server-tool dispatch inherits the outer request identity.
+- ElevenLabs transcription is sent as multipart form fields (`source_url`) even without a file, instead of falling into the JSON branch; pending attachments are cleared (with the multipart flag) right after the form is built, so a failed send cannot leak file parts into the next post on the same gateway.
+- `providerOptions` are merged into the Mistral audio request (previously declared and ignored).
+- Unknown Gemini metadata filter types throw `InvalidArgumentException` naming the type instead of emitting a malformed empty filter fragment.
+- Conversation cache breakpoints are stamped only on cacheable block types (text/image/document/tool_use/tool_result/search_result), scanning backwards for the newest block without an existing breakpoint, instead of stamping the last block of any type.
+- Upload streams are rewound before reading in attachment mapping at all sites (via a shared trait), so an already-read upload stream yields its full content again.
+- Bedrock text streams poll the step `stopCheck` predicate between events and throw `StoppedException` when stopped, like the SSE gateways.
+- Groq no longer replays streamed reasoning blocks (Groq rejects replayed reasoning fields); the replay hook is overridable in the shared streaming trait.
+- Anthropic files and Gemini file/store gateways use their endpoint-specific clients again: the Anthropic files beta (`files-api-2025-04-14`) and no-timeout defaults for Gemini file/store, instead of the shared defaults.
+- Store file listings are buffered (`Collection::buffered()`) so a listing can be re-iterated without refetching, and `documents()` fails clearly when the gateway cannot list files.
+- Invalid tool input carries HTTP 422: `ValidationException` extends Cake `HttpException` with a 422 default code, `InvalidToolInputException` renders the pauses payload (`{message, errors, approvals}`) for manual callers, and resumes render as pauses.
+- Job payloads are guarded on unpack: a missing or corrupt primary payload (including broadcast channels) fails with a named-key `InvalidArgumentException` instead of an `Error` on null.
+- `similarTo` requires exactly one non-empty vector source (an empty array counts as not provided) instead of producing an empty SQL literal or opaque embedding errors; `SimilaritySearch` also restores the `get()` fallback for builder-like closure results.
+- Tool request validation fails fast with a clear `InvalidArgumentException` for parameterized rules (`max:5`, `in:red,blue`), unknown rule names, and bare Cake rules that require parameters (`inList`, `maxLength`, `minLength`) — directing callers to a configured Cake Validator instance instead of crashing at validate time with a raw vendor `Error`.
+- Whitespace-only stringables are treated as blank by `Value::blank()`.
+- `Citation` subclasses no longer need to implement `toArray()`: the base class provides a default returning `title`, and `UrlCitation` still overrides it.
+- Participant resolution on conversations is memoized per type/id (changing the key re-resolves, id `0` accepted) and `ConversationsTable::loadParticipants()` batch-loads participants with one query per type.
+- Broadcast channels are typed `Channel|array` across the agent contract, the promptable trait, and the broadcast job, so invalid values fail at the boundary instead of deep inside streaming.
+- Image and citation properties are backed by Cake collections: `ImageList` extends Cake `Collection` (null `first()`/`last()` on empty, ArrayAccess reads kept), and citations use a `CitationCollection` alongside `CollectionInterface`-typed properties.
+- TestSuite hardening: `CrustumQueue.sync` is captured on setup and restored on teardown instead of being forced off after the first Feature test; fake tool output matches by call id when the name is known (OpenAI `function_call_output` items carry no name); named tool-output assertions fail closed without name evidence while names resolve by call id from earlier recorded requests and responses; recorded/queued prompts survive `fakeAgent()` re-fake; unmatched fake HTTP requests fail fast with a stray-request exception (opt-in `HttpCapture::allowRealRequests()` restores passthrough) and URL patterns are anchored to the whole URL; path-only fake patterns register unstripped so the documented suffix matching works at both registration and assertion.
+
 ## [2.4.0]
 
 ### Added

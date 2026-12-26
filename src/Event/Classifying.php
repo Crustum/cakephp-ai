@@ -14,6 +14,11 @@ use Crustum\Ai\Providers\Provider;
 class Classifying extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.classifying';
+
+    /**
      * Constructor.
      *
      * @param string $invocationId Invocation identifier

@@ -15,6 +15,11 @@ use Throwable;
 class ClassificationFailed extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.classificationFailed';
+
+    /**
      * Constructor.
      *
      * @param string $invocationId Invocation identifier
