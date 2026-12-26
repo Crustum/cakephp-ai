@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use Crustum\Ai\Approvals\Decision;
 use Crustum\Ai\Exception\NoSuchToolException;
+use Crustum\Ai\Exception\StoppedException;
 use Crustum\Ai\Gateway\TextGenerationLoop;
 use Crustum\Ai\Gateway\TextGenerationOptions;
 use Crustum\Ai\Messages\UserMessage;
@@ -316,5 +317,46 @@ describe('tool call loop', function (): void {
             ->and($streamEnds[0]->usage->outputTokens)->toBe(4)
             ->and($toolResults)->toHaveCount(1)
             ->and($events[count($events) - 1])->toBeInstanceOf(StreamEnd::class);
+    });
+
+    test('streaming stops mid-stream when the stop check trips', function (): void {
+        $client = $this->fakeBedrockStreamSequence([
+            [
+                $this->contentBlockStart(0),
+                $this->contentBlockDelta(0, ['text' => 'One ']),
+                $this->contentBlockDelta(0, ['text' => 'Two ']),
+                $this->contentBlockDelta(0, ['text' => 'Three']),
+                $this->contentBlockStop(0),
+                $this->messageStop('end_turn'),
+                ['metadata' => ['usage' => ['inputTokens' => 5, 'outputTokens' => 2]]],
+            ],
+        ]);
+
+        $gateway = $this->gatewayWithClient($client);
+        $polls = 0;
+        $events = [];
+
+        $stopCheck = function () use (&$polls): bool {
+            $polls++;
+
+            return $polls > 3;
+        };
+
+        expect(function () use ($gateway, $stopCheck, &$events): void {
+            foreach ((new TextGenerationLoop($gateway))->stream(
+                'inv-1',
+                $this->bedrockProvider(),
+                'anthropic.claude-opus-4-7-v1:0',
+                null,
+                stopCheck: $stopCheck,
+            ) as $event) {
+                $events[] = $event;
+            }
+        })->toThrow(StoppedException::class, 'The stream was stopped.');
+
+        $textDeltas = array_values(array_filter($events, fn($event): bool => $event instanceof \Crustum\Ai\Streaming\Event\TextDelta));
+
+        expect(count($textDeltas))->toBeLessThan(3)
+            ->and(array_filter($events, fn($event): bool => $event instanceof StreamEnd))->toBe([]);
     });
 });

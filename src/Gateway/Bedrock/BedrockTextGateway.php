@@ -6,6 +6,7 @@ namespace Crustum\Ai\Gateway\Bedrock;
 use Cake\Collection\Collection;
 use Cake\Event\EventManagerInterface;
 use Cake\Utility\Text;
+use Closure;
 use Crustum\Ai\Attributes\CacheInstructions;
 use Crustum\Ai\Attributes\CacheMessages;
 use Crustum\Ai\Attributes\CacheToolDefinitions;
@@ -15,6 +16,7 @@ use Crustum\Ai\Contracts\Providers\EmbeddingProvider;
 use Crustum\Ai\Contracts\Providers\TextProvider;
 use Crustum\Ai\Contracts\Tool;
 use Crustum\Ai\Enums\Lab;
+use Crustum\Ai\Exception\StoppedException;
 use Crustum\Ai\Gateway\Bedrock\Trait\CreatesBedrockClientTrait;
 use Crustum\Ai\Gateway\Bedrock\Trait\MapsAttachmentsTrait;
 use Crustum\Ai\Gateway\Cohere\Trait\ParsesEmbeddingsTrait;
@@ -177,7 +179,7 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
             throw BedrockException::toAiException($throwable, $provider->name(), $model);
         }
 
-        return yield from $this->processTextStream($invocationId, $provider, $model, $response['stream'], Value::filled($schema));
+        return yield from $this->processTextStream($invocationId, $provider, $model, $response['stream'], Value::filled($schema), $stepContext->stopCheck);
     }
 
     /**
@@ -329,6 +331,8 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
      * @param string $model Model name
      * @param mixed $stream Converse stream events
      * @param bool $structured Whether structured output is active
+     * @param (\Closure(): bool)|null $stopCheck Stop predicate polled between stream events
+     * @throws \Crustum\Ai\Exception\StoppedException When the stop predicate trips mid-stream
      * @return \Generator<int, \Crustum\Ai\Streaming\Event\StreamEvent, mixed, \Crustum\Ai\Gateway\StepResponse|null>
      */
     protected function processTextStream(
@@ -337,6 +341,7 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
         string $model,
         mixed $stream,
         bool $structured,
+        ?Closure $stopCheck = null,
     ): Generator {
         $messageId = Text::uuid();
         $timestamp = time();
@@ -395,6 +400,10 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
         };
 
         foreach ($stream as $event) {
+            if ($stopCheck instanceof Closure && $stopCheck()) {
+                throw new StoppedException('The stream was stopped.');
+            }
+
             if (isset($event['contentBlockStart'])) {
                 $currentBlockIndex = $event['contentBlockStart']['contentBlockIndex'] ?? 0;
                 $start = $event['contentBlockStart']['start'] ?? [];
