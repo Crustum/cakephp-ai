@@ -17,7 +17,7 @@ trait ReadsUploadStreamsTrait
      * every call, so a stream that was already (partially) read yields
      * only the remainder. Rewind seekable streams first, matching the
      * read-from-the-start semantics of Symfony's `File::getContent()`
-     * that upstream relies on.
+     * on every call.
      *
      * @param \Psr\Http\Message\UploadedFileInterface $uploadedFile Uploaded file
      * @return string

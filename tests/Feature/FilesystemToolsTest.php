@@ -399,6 +399,48 @@ test('agent deletes a file end to end', function (): void {
     Storage::filesystem()->assertDirectoryEmpty('photos');
 });
 
+test('path traversal cannot read, write, copy or delete outside the root', function (): void {
+    $root = (string)Configure::read('Ai.filesystem.root');
+    $outsideSecret = dirname($root) . DS . 'secret-outside.txt';
+    $outsideEvil = dirname($root) . DS . 'evil.txt';
+    file_put_contents($outsideSecret, 'outside-secret');
+    Storage::filesystem()->put('note.txt', 'inside');
+
+    try {
+        expect((new ReadFile($this->fs))->handle(new Request(['path' => '../secret-outside.txt'])))
+            ->toBe('File [../secret-outside.txt] does not exist.')
+            ->and((new WriteFile($this->fs))->handle(new Request(['path' => '../evil.txt', 'contents' => 'evil'])))
+            ->toBe('Unable to write [../evil.txt].')
+            ->and(file_exists($outsideEvil))->toBeFalse()
+            ->and((new CopyFile($this->fs))->handle(new Request(['from' => 'note.txt', 'to' => '../evil.txt'])))
+            ->toStartWith('Unable to copy [note.txt] to [../evil.txt]:')
+            ->and(file_exists($outsideEvil))->toBeFalse()
+            ->and((new DeleteFile($this->fs))->handle(new Request(['path' => '../secret-outside.txt'])))
+            ->toBe('File [../secret-outside.txt] does not exist.')
+            ->and(file_get_contents($outsideSecret))->toBe('outside-secret');
+    } finally {
+        @unlink($outsideSecret);
+        @unlink($outsideEvil);
+    }
+});
+
+test('listing outside the root resolves to an empty listing', function (): void {
+    Storage::filesystem()->put('note.txt', 'inside');
+
+    $listing = json_decode((new ListFiles($this->fs))->handle(new Request(['path' => '../'])), true);
+
+    expect($listing['files'])->toBe([])
+        ->and($listing['directories'])->toBe([]);
+});
+
+test('internal dot-dot segments and leading slashes that stay inside the root still resolve', function (): void {
+    Storage::filesystem()->put('note.txt', 'inside');
+    Storage::filesystem()->put('docs/a.txt', 'A');
+
+    expect((new ReadFile($this->fs))->handle(new Request(['path' => 'docs/../note.txt'])))->toBe('inside')
+        ->and((new ReadFile($this->fs))->handle(new Request(['path' => '/note.txt'])))->toBe('inside');
+});
+
 /**
  * Build a fake OpenAI tool call response for filesystem tools.
  *

@@ -12,8 +12,8 @@ use Cake\Http\Response;
  *
  * Extends Cake's HTTP exception with a 409 status so the framework's
  * error renderer turns it into a Conflict response automatically.
- * (Cake never invokes a Laravel-style render() hook; the method below
- * is kept for callers that render the exception manually.)
+ * (Cake never invokes an exception render() hook automatically; the
+ * method below is kept for callers that render it manually.)
  */
 class ApprovalMismatchException extends HttpException
 {

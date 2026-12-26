@@ -36,14 +36,14 @@ function loadAiConfigWithEnv(array $env): array
     }
 }
 
-test('voyage key reads the upstream env name', function (): void {
+test('voyage key reads the VOYAGEAI env name', function (): void {
     $config = loadAiConfigWithEnv([
-        'VOYAGEAI_API_KEY' => 'upstream-key',
+        'VOYAGEAI_API_KEY' => 'voyageai-key',
         'VOYAGE_AI_API_KEY' => '',
     ]);
 
-    // Blank Cake-name value must not shadow the upstream name.
-    expect($config['providers']['voyageai']['key'])->toBe('upstream-key');
+    // Blank Cake-name value must not shadow the VOYAGEAI name.
+    expect($config['providers']['voyageai']['key'])->toBe('voyageai-key');
 });
 
 test('azure store env is exposed in shipped config', function (): void {

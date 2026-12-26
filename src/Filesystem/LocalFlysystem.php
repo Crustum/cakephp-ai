@@ -19,17 +19,16 @@ final class LocalFlysystem
     /**
      * Create a local Flysystem operator rooted at the given path.
      *
+     * Root creation tolerates concurrent first-use creation: mkdir
+     * warnings are swallowed and the existence recheck below decides —
+     * a still-missing root raises a RuntimeException either way.
+     *
      * @param string $root Absolute filesystem root.
      * @return \League\Flysystem\FilesystemOperator
      */
     public static function create(string $root): FilesystemOperator
     {
         if (!is_dir($root)) {
-            // Swallow mkdir() warnings: mkdir warns instead of throwing on
-            // failure (e.g. a concurrent first-use request created the
-            // root meanwhile, or a path segment is a regular file). The
-            // is_dir() recheck below turns a still-missing root into a
-            // RuntimeException either way.
             set_error_handler(static fn(): bool => true);
 
             try {

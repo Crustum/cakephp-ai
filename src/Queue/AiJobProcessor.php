@@ -26,7 +26,7 @@ use WeakMap;
  *   protocol signal. Any return other than an explicit `REJECT` (or an
  *   explicit requeue `Result`) is success — the message is ACKed and a
  *   `success` event fires. Only a `Throwable` fails the message (requeue +
- *   `exception` event). Upstream jobs return response objects; requiring an
+ *   `exception` event). Jobs return response objects; requiring an
  *   `ACK` string would misclassify every success as a failure.
  *
  * The processor references no job-layer types. Completion callbacks travel
