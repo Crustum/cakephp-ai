@@ -37,6 +37,15 @@ test('throws exception when class not found', function (): void {
         ->toThrow(RuntimeException::class, "Provider class 'NonExistent\Provider\Class' not found.");
 });
 
+test('throws exception when class does not implement the provider contract', function (): void {
+    Configure::write('Ai.providers.test', [
+        'className' => \stdClass::class,
+    ]);
+
+    expect(fn() => $this->registry->load('test'))
+        ->toThrow(InvalidArgumentException::class, "must implement the provider contract");
+});
+
 test('has returns false for unloaded provider', function (): void {
     expect($this->registry->has('openrouter'))->toBeFalse();
 });
