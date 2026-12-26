@@ -141,7 +141,6 @@ return [
                 'type' => 'string',
                 'length' => 25,
                 'null' => false,
-                'default' => 'completed',
             ],
             'created' => [
                 'type' => 'datetime',
@@ -181,6 +180,7 @@ return [
                 'columns' => [
                     'participant_type',
                     'participant_id',
+                    'agent',
                 ],
             ],
         ],
@@ -289,7 +289,6 @@ return [
                 'type' => 'string',
                 'length' => 25,
                 'null' => false,
-                'default' => 'completed',
             ],
             'created' => [
                 'type' => 'datetime',
@@ -329,6 +328,7 @@ return [
                 'columns' => [
                     'participant_type',
                     'participant_id',
+                    'agent',
                 ],
             ],
         ],

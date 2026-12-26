@@ -15,6 +15,11 @@ use Crustum\Ai\Responses\ImageResponse;
 class ImageGenerated extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.imageGenerated';
+
+    /**
      * Constructor.
      *
      * @param string $invocationId Invocation identifier

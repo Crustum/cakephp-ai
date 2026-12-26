@@ -16,6 +16,11 @@ use Throwable;
 class CreatingStoreFailed extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.creatingStoreFailed';
+
+    /**
      * Constructor.
      *
      * @param string $invocationId Invocation identifier

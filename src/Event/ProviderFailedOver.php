@@ -16,6 +16,11 @@ use Crustum\Ai\Exception\FailoverableException;
 class ProviderFailedOver extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.providerFailedOver';
+
+    /**
      * Constructor.
      *
      * @param \Crustum\Ai\Contracts\Providers\Provider $provider Provider that failed

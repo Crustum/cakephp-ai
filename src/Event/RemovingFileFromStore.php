@@ -13,6 +13,11 @@ use Crustum\Ai\Providers\Provider;
 class RemovingFileFromStore extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.removingFileFromStore';
+
+    /**
      * Constructor.
      *
      * @param string $invocationId Invocation identifier

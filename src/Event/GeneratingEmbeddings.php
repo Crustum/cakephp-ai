@@ -14,6 +14,11 @@ use Crustum\Ai\Providers\Provider;
 class GeneratingEmbeddings extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.generatingEmbeddings';
+
+    /**
      * Constructor.
      *
      * @param string $invocationId Invocation identifier

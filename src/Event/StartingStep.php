@@ -15,6 +15,11 @@ use Crustum\Ai\Gateway\TextGenerationOptions;
 class StartingStep extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.startingStep';
+
+    /**
      * Constructor.
      *
      * @param string $invocationId Run invocation identifier

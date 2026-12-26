@@ -14,6 +14,11 @@ use Crustum\Ai\Providers\Provider;
 class GeneratingTranscription extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.generatingTranscription';
+
+    /**
      * Constructor.
      *
      * @param string $invocationId Invocation identifier

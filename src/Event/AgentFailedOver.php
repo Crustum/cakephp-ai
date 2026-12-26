@@ -15,6 +15,11 @@ use Crustum\Ai\Exception\FailoverableException;
 class AgentFailedOver extends ProviderFailedOver
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.agentFailedOver';
+
+    /**
      * Constructor
      *
      * @param string $invocationId The run invocation identifier
