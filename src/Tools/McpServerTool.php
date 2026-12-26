@@ -101,6 +101,10 @@ class McpServerTool implements Approvable, Tool
             $previousRequest = $previous instanceof McpRequest ? $previous : null;
         }
 
+        if ($mcpRequest->getIdentity() === null && $previousRequest?->getIdentity() !== null) {
+            $mcpRequest->setIdentity($previousRequest->getIdentity());
+        }
+
         McpContainerBindings::bindRequest($container, $mcpRequest);
 
         try {

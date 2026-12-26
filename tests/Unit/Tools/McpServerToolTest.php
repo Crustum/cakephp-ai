@@ -334,6 +334,33 @@ test('it resolves the mcp request by type when the handler parameter has a diffe
     expect($tool->handle(new Request(['city' => 'Paris'])))->toBe('city=Paris');
 });
 
+test('nested dispatch inherits the outer mcp request identity', function (): void {
+    $container = ContainerRegistry::getInstance();
+    $outer = new McpRequest(['city' => 'Outer']);
+    $outer->setIdentity('outer-caller-id');
+    McpContainerBindings::bindRequest($container, $outer);
+
+    try {
+        $serverTool = new class extends Tool
+        {
+            public function handle(McpRequest $request): string
+            {
+                return (string)$request->getIdentity();
+            }
+
+            public function schema(JsonSchema $schema): array
+            {
+                return [];
+            }
+        };
+
+        expect((new McpServerTool($serverTool))->handle(new Request(['city' => 'Paris'])))->toBe('outer-caller-id')
+            ->and($container->get(McpRequest::class))->toBe($outer);
+    } finally {
+        McpContainerBindings::releaseRequest($container);
+    }
+});
+
 test('it restores the outer mcp request binding after invocation', function (): void {
     $container = ContainerRegistry::getInstance();
     $outer = new McpRequest(['city' => 'Outer']);
