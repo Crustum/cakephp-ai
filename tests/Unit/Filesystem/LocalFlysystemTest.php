@@ -34,14 +34,47 @@ test('local flysystem creates roots with restrictive permissions', function (): 
     }
 
     $root = localFlysystemTempRoot();
+    $previousUmask = umask(0022);
 
     try {
         LocalFlysystem::create($root);
 
         expect(fileperms($root) & 0777)->toBe(0755);
     } finally {
-        rmdir($root);
+        umask($previousUmask);
+
+        if (is_dir($root)) {
+            rmdir($root);
+        }
     }
+});
+
+test('local flysystem fails without a warning when the root cannot be created', function (): void {
+    $base = localFlysystemTempRoot();
+    mkdir($base);
+    file_put_contents($base . DS . 'blocker', 'not a directory');
+
+    $warnings = [];
+    set_error_handler(function (int $severity, string $message) use (&$warnings): bool {
+        if ((error_reporting() & $severity) === 0) {
+            return true;
+        }
+
+        $warnings[] = $message;
+
+        return true;
+    });
+
+    try {
+        expect(fn() => LocalFlysystem::create($base . DS . 'blocker' . DS . 'root'))
+            ->toThrow(RuntimeException::class, 'Unable to create filesystem root');
+    } finally {
+        restore_error_handler();
+        unlink($base . DS . 'blocker');
+        rmdir($base);
+    }
+
+    expect($warnings)->toBeEmpty();
 });
 
 test('filesystem tool resolves its operator once per instance', function (): void {

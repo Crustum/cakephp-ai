@@ -8,7 +8,6 @@ use League\Flysystem\Filesystem;
 use League\Flysystem\FilesystemOperator;
 use League\Flysystem\Local\LocalFilesystemAdapter;
 use RuntimeException;
-use Throwable;
 
 /**
  * Creates local league/flysystem operators from a root path.
@@ -26,11 +25,11 @@ final class LocalFlysystem
     public static function create(string $root): FilesystemOperator
     {
         if (!is_dir($root)) {
-            try {
-                mkdir($root, 0755, true);
-            } catch (Throwable) {
-                // A concurrent first-use request may have created the root meanwhile.
-            }
+            // Suppressed: mkdir() warns instead of throwing on failure (e.g. a
+            // concurrent first-use request created the root meanwhile, or a
+            // path segment is a regular file). The is_dir() recheck below
+            // turns a still-missing root into a RuntimeException either way.
+            @mkdir($root, 0755, true);
         }
 
         if (!is_dir($root)) {
