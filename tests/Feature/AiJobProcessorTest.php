@@ -2,9 +2,11 @@
 declare(strict_types=1);
 
 use Cake\Queue\Job\Message;
+use Crustum\Ai\Ai;
 use Crustum\Ai\Job\PendingDispatch;
 use Crustum\Ai\Queue\AiJobProcessor;
 use Crustum\Ai\Test\Fixtures\Jobs\FailingJob;
+use Crustum\Ai\Test\Fixtures\Jobs\OnDemandBuildingJob;
 use Crustum\Ai\Test\Fixtures\Jobs\PlainJob;
 use Crustum\Ai\Test\Fixtures\Jobs\ResponseReturningJob;
 use Crustum\Ai\Test\Fixtures\Jobs\SucceedingJob;
@@ -31,6 +33,21 @@ function aiProcessorMessage(string $jobClass, array $data): Message
 function aiTestProcessor(): AiJobProcessor
 {
     return new AiJobProcessor(new NullLogger());
+}
+
+function aiOnDemandProviderFlushed(?string $name): bool
+{
+    if ($name === null) {
+        return false;
+    }
+
+    try {
+        Ai::manager()->provider($name);
+    } catch (InvalidArgumentException) {
+        return true;
+    }
+
+    return false;
 }
 
 beforeEach(function (): void {
@@ -176,4 +193,53 @@ test('non-ai jobs run through the same generic lifecycle with exactly one seen e
     );
 
     expect($result)->toBe(Processor::ACK)->and($seen)->toBe(1);
+});
+
+test('on-demand providers built during a job are flushed after the message', function (): void {
+    Ai::manager()->flushState();
+    OnDemandBuildingJob::reset();
+
+    $processor = aiTestProcessor();
+    $result = $processor->process(
+        aiProcessorMessage(OnDemandBuildingJob::class, [])->getOriginalMessage(),
+        new NullContext(),
+    );
+
+    expect($result)->toBe(Processor::ACK)
+        ->and(OnDemandBuildingJob::$builtName)->not->toBeNull()
+        ->and(OnDemandBuildingJob::$resolvableDuringJob)->toBeTrue()
+        ->and(aiOnDemandProviderFlushed(OnDemandBuildingJob::$builtName))->toBeTrue();
+});
+
+test('on-demand providers are flushed even when the job fails', function (): void {
+    Ai::manager()->flushState();
+    OnDemandBuildingJob::reset();
+
+    $processor = aiTestProcessor();
+    $result = $processor->process(
+        aiProcessorMessage(OnDemandBuildingJob::class, ['fail' => true])->getOriginalMessage(),
+        new NullContext(),
+    );
+
+    expect($result->getStatus())->toBe(Processor::REQUEUE)
+        ->and(OnDemandBuildingJob::$resolvableDuringJob)->toBeTrue()
+        ->and(aiOnDemandProviderFlushed(OnDemandBuildingJob::$builtName))->toBeTrue();
+});
+
+test('on-demand providers are flushed even for an invalid message', function (): void {
+    Ai::manager()->flushState();
+    $built = Ai::manager()->build([
+        'driver' => 'anthropic',
+        'key' => 'tenant-key',
+        'url' => 'https://tenant.example.com/v1',
+    ]);
+
+    $processor = aiTestProcessor();
+    $result = $processor->process(
+        new NullMessage(json_encode(['nope' => true], JSON_THROW_ON_ERROR)),
+        new NullContext(),
+    );
+
+    expect($result)->toBe(Processor::REJECT)
+        ->and(aiOnDemandProviderFlushed($built->name()))->toBeTrue();
 });

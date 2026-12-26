@@ -3,7 +3,11 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Queue;
 
+use Crustum\Ai\Ai;
 use Crustum\Queue\Processor\CallbackProcessor;
+use Interop\Queue\Context;
+use Interop\Queue\Message as QueueMessage;
+use Override;
 
 /**
  * Extends Crustum/Callback queue processor.
@@ -30,7 +34,28 @@ use Crustum\Queue\Processor\CallbackProcessor;
  *
  * `SyncJobRunner` honors the configured `processor`, so sync, async, and
  * tests share this one lifecycle.
+ *
+ * `process()` always flushes on-demand provider state in a `finally` around
+ * the parent lifecycle, so registrations built during a job never leak into
+ * the next message on a long-lived worker — after the job, its callbacks
+ * and its failure hook have all run.
  */
 class AiJobProcessor extends CallbackProcessor
 {
+    /**
+     * @param \Interop\Queue\Message $message Message
+     * @param \Interop\Queue\Context $context Context
+     * @return object|string
+     */
+    #[Override]
+    public function process(QueueMessage $message, Context $context): string|object
+    {
+        try {
+            return parent::process($message, $context);
+        } finally {
+            if (Ai::hasContainer()) {
+                Ai::manager()->flushState();
+            }
+        }
+    }
 }
