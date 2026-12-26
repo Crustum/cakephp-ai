@@ -29,6 +29,7 @@
     - [Tools](#tools)
         - [Runtime Tool Overrides](#runtime-tool-overrides)
         - [Repairing Tool Calls](#repairing-tool-calls)
+        - [Handling Tool Failures](#handling-tool-failures)
         - [Similarity Search](#similarity-search)
         - [Validating Tool Arguments](#validating-tool-arguments)
     - [Deferred Tool Loading](#deferred-tool-loading)
@@ -68,6 +69,7 @@
     - [Using Stored Files in Conversations](#using-stored-files-in-conversations)
 - [Vector Stores](#vector-stores)
     - [Adding Files to Stores](#adding-files-to-stores)
+    - [Listing Store Documents](#listing-store-documents)
 - [Usage](#usage)
 - [Failover](#failover)
 - [Testing](#testing)
@@ -86,6 +88,8 @@
 ## Introduction
 
 The [CakePHP AI Plugin](https://github.com/crustum/ai) provides a unified, expressive API for interacting with AI providers such as OpenAI, Anthropic, Gemini, and more. With the AI plugin, you can build intelligent agents with tools and structured output, generate images, synthesize and transcribe audio, create vector embeddings, and much more — all using a consistent, CakePHP-friendly interface.
+
+To connect your agents to Slack, Telegram, GitHub, or web chat, use the `crustum/ai-dialog` plugin.
 
 <a name="installation"></a>
 ## Installation
@@ -141,6 +145,7 @@ DEEPSEEK_API_KEY=
 ELEVENLABS_API_KEY=
 GEMINI_API_KEY=
 GROQ_API_KEY=
+LARAVEL_CLOUD_MODEL_GATEWAY_API_KEY=
 MISTRAL_API_KEY=
 OLLAMA_API_KEY=
 OPENAI_API_KEY=
@@ -346,6 +351,18 @@ $response = (new SalesCoach)->prompt('Analyze this sales transcript...', provide
 ]);
 ```
 
+When an agent should always use an on-demand provider, you may return the provider from the agent's `provider` method. Since the provider is rebuilt when the agent is used, this approach also works well for queued agents:
+
+```php
+use Crustum\Ai\Ai;
+use Crustum\Ai\Providers\Provider;
+
+public function provider(): Provider
+{
+    return Ai::manager()->build($this->user->aiConfiguration());
+}
+```
+
 > [!NOTE]
 > Pass on-demand providers within an array, as shown above. If you give an on-demand provider a `name`, it must not match a built-in provider or a provider defined in `config/ai.php`. Long-lived queue workers should call `Ai::manager()->flushState()` between jobs so tenant configurations do not leak across jobs.
 
@@ -356,13 +373,13 @@ The AI plugin supports a variety of providers across its features. The following
 
 | Feature | Providers |
 |---|---|
-| Text | OpenAI, OpenAI Compatible, Anthropic, Gemini, Azure, Bedrock, Groq, xAI, DeepSeek, Mistral, Ollama, OpenRouter, Cohere |
+| Text | OpenAI, OpenAI Compatible, Anthropic, Gemini, Azure, Bedrock, Groq, xAI, DeepSeek, Mistral, Ollama, OpenRouter, Cohere, Laravel Cloud |
 | Images | OpenAI, Gemini, xAI, Azure, Bedrock, OpenRouter |
 | TTS | OpenAI, ElevenLabs, Gemini, Mistral, OpenRouter |
 | STT | OpenAI, OpenAI Compatible, ElevenLabs, Groq, Mistral, Gemini, OpenRouter |
-| Embeddings | OpenAI, OpenAI-Compatible, Gemini, Azure, Bedrock, Cohere, Mistral, Jina, VoyageAI, Ollama, OpenRouter |
+| Embeddings | OpenAI, OpenAI-Compatible, Gemini, Azure, Bedrock, Cohere, Mistral, Jina, VoyageAI, Ollama, OpenRouter, Laravel Cloud |
 | Reranking | Cohere, Jina, VoyageAI, Bedrock, OpenRouter |
-| Classification | OpenAI, OpenAI Compatible, TypeSafe, OpenRouter |
+| Classification | OpenAI, OpenAI Compatible, Gemini, TypeSafe, OpenRouter, Laravel Cloud |
 | Files | OpenAI, Anthropic, Gemini, Azure, OpenRouter |
 
 The `Crustum\Ai\Enums\Lab` enum may be used to reference providers throughout your code instead of using plain strings:
@@ -518,7 +535,17 @@ foreach ($response->steps as $step) {
 }
 ```
 
-> **Note:** The `raw` property is `null` when streaming a response, when using the Bedrock provider (which performs its API calls via the AWS SDK instead of an HTTP client), and on faked responses unless one is provided explicitly via `withRawResponse`.
+Image, transcription, embeddings, reranking, classification, and file responses expose the same `raw` property. For example, you may read the cost that OpenRouter reports for a request:
+
+```php
+use Crustum\Ai\Embeddings;
+
+$response = Embeddings::for(['Hello world'])->generate('openrouter');
+
+$response->raw?->getJson()['usage']['cost'] ?? null;
+```
+
+> **Note:** The `raw` property is `null` when streaming a response, when using the Bedrock provider (which performs its API calls via the AWS SDK instead of an HTTP client), on embeddings that were entirely served from the [cache](#caching-embeddings), on serialized responses, and on faked responses unless one is provided explicitly via `withRawResponse`.
 
 <a name="conversation-context"></a>
 ### Conversation Context
@@ -668,6 +695,16 @@ $response->conversationId;
 $response->userMessageId;
 $response->assistantMessageId;
 ```
+
+By default, the plugin generates a title for each new conversation by making an additional AI request. If you would like to disable AI-generated conversation titles, you may set the `conversations.generate_title` configuration option to `false` in your application's `config/ai.php` configuration file:
+
+```php
+'conversations' => [
+    'generate_title' => false,
+],
+```
+
+When AI-generated conversation titles are disabled, a truncated version of the initial prompt will be used as the conversation's title instead.
 
 <a name="conversation-participants"></a>
 #### Conversation Participants
@@ -1049,7 +1086,9 @@ return (new SalesCoach)
 <a name="frontend-integration"></a>
 #### Frontend Integration
 
-Chat interfaces built with libraries such as Vercel's `useChat` or CopilotKit already render messages, tool calls, and approval prompts, so your application only needs to handle the requests they send. Each request contains the conversation history, the newest user message, and any tool approval responses.
+To add a chat interface to your application's pages, or to connect agents to Slack, Telegram, or GitHub, use the `crustum/ai-dialog` plugin.
+
+If you're building your own interface with a library such as Vercel's `useChat` or CopilotKit, your application only needs to handle the requests it sends. Each request contains the conversation history, the newest user message, and any tool approval responses.
 
 The `Vercel::chat` and `AgentUserInteraction::chat` methods convert such a request into an object that may be passed directly to an agent's `stream` method:
 
@@ -1134,7 +1173,20 @@ Or, you can invoke an agent's `broadcastOnQueue` method to queue the agent opera
 );
 ```
 
-Each event is broadcast under its type, such as `stream_start`, `text_delta`, `tool_call`, `tool_result`, and `stream_end`. Errors returned by the provider are always broadcast as `error`, and the provider's own error code is available in the payload's `type` key. When a queued broadcast fails, a `stream_failed` event is broadcast so your frontend can stop waiting for the response.
+Each event is broadcast under its type, such as `stream_start`, `text_delta`, `tool_call`, `tool_result`, and `stream_end`. Errors returned by the provider are always broadcast as `error`, and the provider's own error code is available in the payload's `type` key. When a queued broadcast fails, a `stream_failed` event is broadcast so your frontend can stop waiting for the response. Since these are custom broadcast names, you should prefix them with a `.` when listening with Echo:
+
+```js
+Echo.channel('channel-name')
+    .listen('.text_delta', (event) => {
+        // event.delta...
+    })
+    .listen('.error', (event) => {
+        // event.type, event.message...
+    })
+    .listen('.stream_failed', (event) => {
+        // ...
+    });
+```
 
 <a name="skipping-oversized-events"></a>
 #### Skipping Oversized Events
@@ -1342,6 +1394,17 @@ class SupportAgent implements Agent, HasTools
 ```
 
 When the plugin derives the maximum number of steps automatically, this attribute adds one step for the repaired call. Explicit `MaxSteps` limits are unchanged.
+
+<a name="handling-tool-failures"></a>
+#### Handling Tool Failures
+
+When a tool throws an exception, the agent's run continues. The exception is reported to your application's exception handler, a `ToolFailed` [event](#events) is dispatched, and the model receives the failure as the tool's result, allowing it to explain what went wrong or try another approach. For example, if a tool throws an exception with the message "Order 1234 can no longer be refunded.", the model receives:
+
+```text
+The tool call failed: Order 1234 can no longer be refunded.
+```
+
+The failed result is available through the response's `toolResults`, and streamed responses emit it as a failed `tool_result` event. [Sub-agents](#sub-agents) used as tools are handled the same way when they throw.
 
 <a name="similarity-search"></a>
 #### Similarity Search
@@ -1597,6 +1660,19 @@ resources/skills/
     refund-policy/
         SKILL.md
         references/EDGE-CASES.md
+```
+
+The `SKILL.md` file begins with YAML frontmatter containing the skill's `name` and a `description` of when the skill should be used, followed by the skill's instructions:
+
+```markdown
+---
+name: refund-policy
+description: Use when a customer asks for a refund or disputes a charge.
+---
+
+# Refund Policy
+
+Customers may request a full refund within 30 days of purchase...
 ```
 
 If the `name` is omitted, the directory name is used. Skills without a `description` are ignored.
@@ -2258,8 +2334,28 @@ Cached prefixes are retained for five minutes by default. Anthropic may retain t
 
 Alternatively, Anthropic's automatic caching may be enabled via a top-level `cache_control` [provider option](#provider-options). This places a single breakpoint after the last block of the request, so the breakpoint advances as the conversation grows and each turn reads the previous turns from the cache. Both mechanisms may be combined.
 
+The `CacheMessages` attribute is the attribute equivalent of automatic caching. It places a breakpoint after the last message, so the breakpoint advances as the conversation grows, and it accepts an optional `'1h'` TTL. It is supported by the `anthropic`, `bedrock`, and `openrouter` providers:
+
+```php
+use Crustum\Ai\Attributes\CacheMessages;
+use Crustum\Ai\Attributes\CacheToolDefinitions;
+use Crustum\Ai\Contracts\Agent;
+use Crustum\Ai\Promptable;
+
+#[CacheToolDefinitions]
+#[CacheMessages]
+class SalesCoach implements Agent
+{
+    use Promptable;
+
+    // ...
+}
+```
+
+If you also pass a top-level `cache_control` provider option, it takes precedence over the `CacheMessages` attribute.
+
 > [!WARNING]
-> Because providers build prompts in the order tools, instructions, and messages, caching instructions for an hour also requires caching tool definitions for an hour. Mixing the two throws an `InvalidArgumentException`.
+> Providers build prompts in the order tools, instructions, and messages, so a one-hour breakpoint may not follow a shorter-lived one. For example, `#[CacheToolDefinitions('1h')]` with `#[CacheInstructions('5m')]` is allowed, but `#[CacheInstructions('1h')]` with `#[CacheToolDefinitions('5m')]` throws an `InvalidArgumentException`. Likewise, a one-hour `CacheMessages` attribute or top-level `cache_control` option throws if your instructions or tool definitions are cached for less than an hour.
 
 <a name="human-tool-approval"></a>
 ## Human Tool Approval
@@ -2376,7 +2472,7 @@ $response = (new FileAssistant)
     ]));
 ```
 
-> [!IMPORTANT]
+> [!WARNING]
 > Paused turns are matched by their conversation and pending tool calls, not by the participant that paused them. Therefore, your application should authorize access to the conversation before resuming it, as demonstrated in the [complete approval flow](#complete-approval-flow), or verify access using the conversation store's `conversationBelongsTo` method.
 
 The boolean values `true` and `false` may be used as shorthand for approval and rejection. Every pending tool call must receive a decision. Unknown, missing, or previously resolved tool call IDs will cause an `ApprovalMismatchException` to be thrown. You may provide a default for calls without an explicit decision using the `approveRemaining` or `rejectRemaining` methods:
@@ -2823,7 +2919,7 @@ $documents = TableRegistry::getTableLocator()->get('Documents')
 If you would like to give an agent the ability to perform similarity searches as a tool, check out the [Similarity Search](#similarity-search) tool documentation.
 
 > [!NOTE]
-> Vector queries are currently supported on PostgreSQL connections using the `pgvector` extension and MariaDB 11.7 or later.
+> Vector queries are currently supported on PostgreSQL connections using the `pgvector` extension, or on MariaDB 11.7 or later using its native vector support.
 
 <a name="caching-embeddings"></a>
 ### Caching Embeddings
@@ -3027,7 +3123,7 @@ $result->meta->provider;
 <a name="classifying-images"></a>
 ### Classifying Images
 
-When using the OpenAI, OpenAI-compatible, TypeSafe, or OpenRouter providers, images may be classified alongside the given content by passing them as the second argument to the `of` method. Images may be created using the same [file classes used for attachments](#attachments):
+When using the OpenAI, OpenAI-compatible, Gemini, TypeSafe, OpenRouter, or Laravel Cloud providers, images may be classified alongside the given content by passing them as the second argument to the `of` method. Images may be created using the same [file classes used for attachments](#attachments):
 
 ```php
 use Crustum\Ai\Classification;
@@ -3355,6 +3451,42 @@ Removing a file from a vector store does not remove it from the provider's [file
 $store->remove('file_abc123', deleteFile: true);
 ```
 
+<a name="listing-store-documents"></a>
+### Listing Store Documents
+
+**Supported providers:** OpenAI, Azure, Gemini
+
+To list the documents in a store, use the `documents` method. This method returns a lazy Cake collection, so each page of documents is only requested from the provider as you iterate over the collection:
+
+```php
+use Crustum\Ai\Stores;
+
+$store = Stores::get('store_id');
+
+foreach ($store->documents() as $document) {
+    $document->id;
+    $document->fileId;
+    $document->status;
+    $document->metadata;
+}
+```
+
+The `status` property is a `Crustum\Ai\Enums\StoreDocumentStatus` enum value of `Completed`, `Pending`, or `Failed`, or `null` if the provider does not report a status. You may use the `completed()` method to determine if the provider has finished processing a document. Any metadata that was attached when the file was added is returned as an array.
+
+A document's ID is not always the same as the ID of the file it was created from, so you should pass the document itself, or its `id`, to the `remove` method. Gemini does not return the ID of the original file, so the `fileId` property will be `null` for Gemini stores.
+
+Since removing documents changes the pages returned by the provider, you should gather the documents you wish to remove using the `collect()` method before removing them:
+
+```php
+use Crustum\Ai\Enums\StoreDocumentStatus;
+use Crustum\Ai\Responses\Data\StoreDocument;
+
+$store->documents()
+    ->filter(fn (StoreDocument $document) => $document->status === StoreDocumentStatus::Failed)
+    ->collect()
+    ->each(fn (StoreDocument $document) => $store->remove($document));
+```
+
 <a name="usage"></a>
 ## Usage
 
@@ -3452,7 +3584,6 @@ To fake an agent's responses during tests, call the `fake` method on the agent c
 
 ```php
 use App\Ai\Agents\SalesCoach;
-use Crustum\Ai\Prompts\AgentPrompt;
 
 // Automatically generate a fixed response for every prompt...
 SalesCoach::fake();
@@ -3464,8 +3595,8 @@ SalesCoach::fake([
 ]);
 
 // Dynamically handle prompt responses based on the incoming prompt...
-SalesCoach::fake(function (AgentPrompt $prompt) {
-    return 'Response for: '.$prompt->prompt;
+SalesCoach::fake(function (string $prompt) {
+    return 'Response for: '.$prompt;
 });
 ```
 
@@ -4011,6 +4142,21 @@ $store->add(Document::fromString('Hello, World!', 'text/plain')->as('hello.txt')
 
 $store->assertAdded(fn (StorableFile $file) => $file->name() === 'hello.txt');
 $store->assertAdded(fn (StorableFile $file) => $file->content() === 'Hello, World!');
+```
+
+When store operations are faked, files added to a store are returned by the store's `documents` method, and removed files are not. You may also seed a fake store with documents using the `withDocuments` method, which accepts file IDs or `StoreDocument` instances:
+
+```php
+use Crustum\Ai\Enums\StoreDocumentStatus;
+use Crustum\Ai\Responses\Data\StoreDocument;
+use Crustum\Ai\Stores;
+
+Stores::fake()->withDocuments('store_id', [
+    'file_id',
+    new StoreDocument('document_id', status: StoreDocumentStatus::Pending),
+]);
+
+$documents = Stores::get('store_id')->documents();
 ```
 
 <a name="events"></a>
