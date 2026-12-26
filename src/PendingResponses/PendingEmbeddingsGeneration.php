@@ -90,7 +90,7 @@ class PendingEmbeddingsGeneration
 
         foreach ($inputs as $index => $input) {
             if (is_string($input)) {
-                if (empty(trim($input))) {
+                if (trim($input) === '') {
                     throw new InvalidArgumentException(sprintf('The input at index %d must be a non-blank string.', $index));
                 }
 

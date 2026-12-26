@@ -41,6 +41,13 @@ test('stored video can use a registered flysystem operator', function (): void {
     }
 });
 
+test('file constructors accept the string zero as path, url and base64 payload', function (): void {
+    expect(new \Crustum\Ai\Files\LocalImage('0')->path)->toBe('0')
+        ->and(new \Crustum\Ai\Files\Base64Audio('0')->base64)->toBe('0')
+        ->and(new \Crustum\Ai\Files\RemoteImage('0')->url)->toBe('0')
+        ->and(new \Crustum\Ai\Files\StoredVideo('0', 'local')->path)->toBe('0');
+});
+
 test('filesystem registry throws for an unconfigured default name', function (): void {
     $previous = Configure::read('Ai.filesystem.default');
     Configure::write('Ai.filesystem.default', 'missing-default-xyz');

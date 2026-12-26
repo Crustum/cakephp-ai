@@ -64,7 +64,7 @@ class PendingImageGeneration
      */
     public function __construct(public string $prompt)
     {
-        if (empty(trim($prompt))) {
+        if (trim($prompt) === '') {
             throw new InvalidArgumentException('A prompt is required to generate an image.');
         }
     }

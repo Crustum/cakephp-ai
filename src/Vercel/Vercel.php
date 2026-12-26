@@ -141,7 +141,7 @@ class Vercel
 
         $content = $message->content ?? '';
 
-        if (!empty($content)) {
+        if (Value::filled($content)) {
             $parts[] = ['type' => 'text', 'text' => $content];
         }
 

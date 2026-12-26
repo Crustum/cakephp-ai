@@ -56,7 +56,7 @@ class PendingAudioGeneration
     public function __construct(
         protected string $text,
     ) {
-        if (empty(trim($text))) {
+        if (trim($text) === '') {
             throw new InvalidArgumentException('Text content is required to generate audio.');
         }
     }

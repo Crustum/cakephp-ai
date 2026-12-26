@@ -31,7 +31,7 @@ class Base64Audio extends Audio implements JsonSerializable, StorableFile, Trans
      */
     public function __construct(public string $base64, ?string $mimeType = null)
     {
-        if (empty($base64)) {
+        if (trim($base64) === '') {
             throw new InvalidArgumentException('Base64 audio content cannot be empty.');
         }
 

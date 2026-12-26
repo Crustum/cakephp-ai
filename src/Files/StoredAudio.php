@@ -30,7 +30,7 @@ class StoredAudio extends Audio implements JsonSerializable, StorableFile, Trans
      */
     public function __construct(public string $path, public ?string $filesystem = null)
     {
-        if (empty(trim($path))) {
+        if (trim($path) === '') {
             throw new InvalidArgumentException('Audio file path cannot be empty.');
         }
     }

@@ -429,6 +429,15 @@ describe('hydrating useChat from stored messages', function (): void {
             ->and($ui[0]['id'])->toBeString()->not->toBe('');
     });
 
+    test('a message containing only zero keeps its text part', function (): void {
+        $ui = Vercel::toUiMessages([
+            new UserMessage('0'),
+        ]);
+
+        expect($ui)->toHaveCount(1)
+            ->and($ui[0]['parts'])->toBe([['type' => 'text', 'text' => '0']]);
+    });
+
     test('conversation message models keep their stored id', function (): void {
         $ui = Vercel::toUiMessages([
             new ConversationMessage(['id' => 'msg-1', 'role' => 'user', 'content' => 'Hello']),

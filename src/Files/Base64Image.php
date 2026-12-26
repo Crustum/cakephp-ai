@@ -29,7 +29,7 @@ class Base64Image extends Image implements JsonSerializable, StorableFile
         public string $base64,
         ?string $mimeType = null,
     ) {
-        if (empty($base64)) {
+        if (trim($base64) === '') {
             throw new InvalidArgumentException('Base64 image content cannot be empty.');
         }
 

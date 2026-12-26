@@ -29,7 +29,7 @@ class LocalDocument extends Document implements JsonSerializable, StorableFile
      */
     public function __construct(public string $path, ?string $mimeType = null, protected ?UploadedFile $upload = null)
     {
-        if (empty(trim($path))) {
+        if (trim($path) === '') {
             throw new InvalidArgumentException('Document file path cannot be empty.');
         }
 

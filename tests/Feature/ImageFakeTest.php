@@ -22,6 +22,14 @@ test('image rejects empty prompt', function (): void {
     Image::of('')->generate();
 })->throws(InvalidArgumentException::class, 'A prompt is required to generate an image.');
 
+test('image accepts the string zero as a prompt', function (): void {
+    Image::fake([base64_encode('raw-bytes')]);
+
+    $response = Image::of('0')->generate();
+
+    expect($response)->not->toBeNull();
+});
+
 test('image rejects whitespace-only prompt', function (): void {
     Image::fake();
 
