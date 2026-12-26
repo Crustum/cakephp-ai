@@ -7,6 +7,8 @@ use Cake\Core\Configure;
 use League\Flysystem\Filesystem;
 use League\Flysystem\FilesystemOperator;
 use League\Flysystem\Local\LocalFilesystemAdapter;
+use RuntimeException;
+use Throwable;
 
 /**
  * Creates local league/flysystem operators from a root path.
@@ -24,7 +26,15 @@ final class LocalFlysystem
     public static function create(string $root): FilesystemOperator
     {
         if (!is_dir($root)) {
-            mkdir($root, 0777, true);
+            try {
+                mkdir($root, 0755, true);
+            } catch (Throwable) {
+                // A concurrent first-use request may have created the root meanwhile.
+            }
+        }
+
+        if (!is_dir($root)) {
+            throw new RuntimeException(sprintf('Unable to create filesystem root [%s].', $root));
         }
 
         return new Filesystem(new LocalFilesystemAdapter($root));

@@ -7,6 +7,13 @@ use Closure;
 
 /**
  * Middleware pipeline for agent prompts.
+ *
+ * Pipes may be closures, invokables, or middleware objects exposing
+ * handle($passable, $next). Class-string pipes are not resolved through a
+ * container: pass an instance you built yourself or a closure. To add
+ * middleware behavior, create a small middleware object or closure and
+ * pass it to through() — or extend this class and override then() when
+ * custom pipe resolution is needed.
  */
 class Pipeline
 {

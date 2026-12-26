@@ -23,6 +23,11 @@ abstract class FilesystemTool implements Approvable, Tool
     use InteractsWithApprovalsTrait;
 
     /**
+     * Operator resolved from a configured root path, cached per instance.
+     */
+    protected ?FilesystemOperator $resolvedFilesystem = null;
+
+    /**
      * @param \League\Flysystem\FilesystemOperator|string|null $filesystem Flysystem operator or absolute root path.
      */
     public function __construct(protected FilesystemOperator|string|null $filesystem = null)
@@ -56,11 +61,13 @@ abstract class FilesystemTool implements Approvable, Tool
             return $this->filesystem;
         }
 
-        if (is_string($this->filesystem) && $this->filesystem !== '') {
-            return LocalFlysystem::create($this->filesystem);
+        if ($this->resolvedFilesystem === null) {
+            $this->resolvedFilesystem = is_string($this->filesystem) && $this->filesystem !== ''
+                ? LocalFlysystem::create($this->filesystem)
+                : LocalFlysystem::fromConfig();
         }
 
-        return LocalFlysystem::fromConfig();
+        return $this->resolvedFilesystem;
     }
 
     /**
