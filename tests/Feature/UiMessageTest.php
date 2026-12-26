@@ -140,6 +140,34 @@ describe('creating messages from UI messages', function (): void {
             ->and($assistantMessage->toolCalls)->toHaveCount(1);
     });
 
+    test('malformed assistant tool parts are skipped when converting a message list', function (): void {
+        $messages = Vercel::fromUiMessages([
+            ['id' => 'm1', 'role' => 'user', 'parts' => [['type' => 'text', 'text' => 'Weather?']]],
+            ['id' => 'm2', 'role' => 'assistant', 'parts' => [
+                ['type' => ['bad'], 'state' => 'output-available', 'toolCallId' => 'c1'],
+                ['type' => 'tool-getWeather', 'state' => 'output-available', 'output' => 'Sunny'],
+                ['type' => 'text', 'text' => 'Done'],
+            ]],
+            ['id' => 'm3', 'role' => 'assistant', 'parts' => 'not-an-array'],
+        ]);
+
+        expect($messages)->toHaveCount(3)
+            ->and($messages[1])->toBeInstanceOf(AssistantMessage::class)
+            ->and($messages[1]->content)->toBe('Done')
+            ->and($messages[1]->toolCalls)->toHaveCount(0);
+    });
+
+    test('malformed approval response parts are skipped', function (): void {
+        $responses = Vercel::approvalResponsesFrom([
+            'parts' => [
+                ['type' => ['bad'], 'state' => 'approval-responded', 'toolCallId' => 'c0', 'approval' => ['approved' => true]],
+                ['type' => 'tool-getWeather', 'state' => 'approval-responded', 'toolCallId' => 'c1', 'approval' => ['approved' => true]],
+            ],
+        ]);
+
+        expect($responses)->toBe(['c1' => true]);
+    });
+
     test('reasoning and step parts are ignored while tool parts become tool calls', function (): void {
         $message = Vercel::fromUiMessage([
             'id' => 'm1',

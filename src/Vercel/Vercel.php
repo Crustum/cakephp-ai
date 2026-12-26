@@ -279,7 +279,7 @@ class Vercel
                     id: $part['toolCallId'],
                     name: substr($part['type'], strlen('tool-')),
                     arguments: is_array($part['input'] ?? null) ? $part['input'] : [],
-                ), array_filter($parts, fn(mixed $p): bool => is_array($p) && is_string($p['type'] ?? null) && str_starts_with($p['type'], 'tool-')))),
+                ), array_filter($parts, fn(mixed $p): bool => is_array($p) && is_string($p['type'] ?? null) && str_starts_with($p['type'], 'tool-') && is_string($p['toolCallId'] ?? null)))),
             ),
             default => throw new InvalidArgumentException('Invalid message role.'),
         };
@@ -320,8 +320,14 @@ class Vercel
     {
         $result = [];
 
-        foreach ($message['parts'] ?? [] as $part) {
-            if (!is_array($part) || !str_starts_with($part['type'] ?? '', 'tool-')) {
+        $parts = $message['parts'] ?? [];
+
+        if (!is_array($parts)) {
+            return $result;
+        }
+
+        foreach ($parts as $part) {
+            if (!is_array($part) || !is_string($part['type'] ?? null) || !str_starts_with($part['type'], 'tool-')) {
                 continue;
             }
 
@@ -351,9 +357,16 @@ class Vercel
      */
     protected static function toolResultsFrom(array $message): Collection
     {
-        $parts = array_filter($message['parts'] ?? [], fn($p): bool => is_array($p)
-            && str_starts_with($p['type'] ?? '', 'tool-')
-            && isset($p['toolCallId']));
+        $allParts = $message['parts'] ?? [];
+
+        if (!is_array($allParts)) {
+            return collect([]);
+        }
+
+        $parts = array_filter($allParts, fn($p): bool => is_array($p)
+            && is_string($p['type'] ?? null)
+            && str_starts_with($p['type'], 'tool-')
+            && is_string($p['toolCallId'] ?? null));
 
         return collect(array_filter($parts, fn(array $part): bool => in_array($part['state'] ?? null, ['output-available', 'output-error', 'output-denied'], true)))
             ->map(fn(array $part): ToolResult => new ToolResult(
