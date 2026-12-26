@@ -12,6 +12,7 @@ use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Promise\Create;
 use GuzzleHttp\Utils;
 use Psr\Http\Message\RequestInterface;
+use RuntimeException;
 
 /**
  * Captures and fakes provider HTTP traffic for tests.
@@ -36,6 +37,14 @@ class HttpCapture
      * @var callable|null
      */
     protected static $catchAll;
+
+    /**
+     * Whether unmatched requests may pass through to the real handler.
+     *
+     * Off by default: a request no fake pattern matches fails fast
+     * instead of silently hitting the real network with test credentials.
+     */
+    protected static bool $allowRealRequests = false;
 
     /**
      * Create a fake HTTP response definition.
@@ -159,7 +168,26 @@ class HttpCapture
     }
 
     /**
+     * Allow unmatched requests to pass through to the real HTTP handler.
+     *
+     * @param bool $allow Whether real requests are allowed
+     * @return void
+     */
+    public static function allowRealRequests(bool $allow = true): void
+    {
+        self::$allowRealRequests = $allow;
+    }
+
+    /**
      * Determine if a URL pattern matches a request.
+     *
+     * Patterns are anchored to the whole URL: a scheme-less host pattern
+     * such as `api.openai.com/*` is matched against
+     * `https://api.openai.com/...` only, never against a URL that merely
+     * contains the host in its path or query. Path-only patterns
+     * (starting with `/`) match by URL suffix. Unless the pattern itself
+     * contains a query string, matching ignores the request URL's query
+     * component so exact-path patterns still match `?limit=100` URLs.
      *
      * @param string $pattern URL pattern
      * @param string $method HTTP method
@@ -182,9 +210,19 @@ class HttpCapture
             return true;
         }
 
-        $regex = '/' . str_replace('\*', '.*', preg_quote($pattern, '/')) . '/i';
+        $prefix = '';
 
-        return (bool)preg_match($regex, $url);
+        if (str_starts_with($pattern, '/')) {
+            $prefix = '.*';
+        } elseif (!str_starts_with($pattern, 'http://') && !str_starts_with($pattern, 'https://')) {
+            $pattern = 'https://' . $pattern;
+        }
+
+        $regex = '/^' . $prefix . str_replace('\*', '.*', preg_quote($pattern, '/')) . '$/i';
+
+        $urlToMatch = str_contains($pattern, '?') ? $url : explode('?', $url, 2)[0];
+
+        return (bool)preg_match($regex, $urlToMatch);
     }
 
     /**
@@ -199,6 +237,7 @@ class HttpCapture
         self::$mocks = [];
         self::$callback = null;
         self::$catchAll = null;
+        self::$allowRealRequests = false;
     }
 
     /**
@@ -361,7 +400,22 @@ class HttpCapture
                 return Create::promiseFor((self::$catchAll)());
             }
 
-            return $realHandler($request, $options);
+            if (self::$allowRealRequests) {
+                return $realHandler($request, $options);
+            }
+
+            $patterns = array_values(array_unique(array_map(
+                static fn(array $mock): string => ($mock['method'] !== null ? $mock['method'] . ' ' : '') . $mock['pattern'],
+                self::$mocks,
+            )));
+
+            return Create::rejectionFor(new RuntimeException(sprintf(
+                'Stray HTTP request in test: %s %s. No fake HTTP pattern matched (registered: %s). '
+                . 'Call HttpCapture::allowRealRequests() to pass real requests through.',
+                $request->getMethod(),
+                (string)$request->getUri(),
+                $patterns === [] ? 'none' : implode(', ', $patterns),
+            )));
         };
 
         HttpClientFactory::useTestHandler(new HandlerStack($handler));

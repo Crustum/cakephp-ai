@@ -70,12 +70,6 @@ function hasMariaDbVectors(): bool
     }
 }
 
-test('behavior declares the similarTo finder', function (): void {
-    $table = vectorSearchTestTable();
-
-    expect($table->hasFinder('similarTo'))->toBeTrue();
-});
-
 test('similarTo finder builds a pgvector cosine distance query', function (): void {
     $query = vectorSearchTestTable(['dialect' => 'postgres'])->find(
         'similarTo',

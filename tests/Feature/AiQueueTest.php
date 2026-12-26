@@ -33,13 +33,16 @@ test('queue names follow plugin config, ai by default', function (): void {
 });
 
 test('dispatching to the configured ai queue is accepted', function (): void {
+    aiFakeQueue();
+
     $dispatch = new PendingDispatch(SucceedingJob::class, ['value' => 'x']);
 
     expect($dispatch)->toBeInstanceOf(PendingDispatch::class);
 
     SucceedingJob::push(['value' => 'x']);
 
-    expect(true)->toBeTrue();
+    expect(TestQueueClient::getQueuedJobsByQueue('ai'))->toHaveCount(1)
+        ->and(TestQueueClient::getQueuedJobsByQueue('default'))->toBeEmpty();
 });
 
 test('dispatching to the default queue is refused', function (): void {

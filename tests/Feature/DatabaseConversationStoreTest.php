@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use Cake\Collection\Collection;
 use Cake\Core\Configure;
+use Cake\Database\Driver\Postgres;
 use Cake\Database\Log\LoggedQuery;
 use Cake\Datasource\ConnectionManager;
 use Cake\Http\ServerRequest;
@@ -98,12 +99,17 @@ test('it verifies which participant a conversation was stored for', function ():
         ->and($store->conversationBelongsTo($conversationId, 'team', ConversationFixtures::PARTICIPANT))->toBeFalse();
 });
 
-test('it matches a stored participant key against the same key', function (): void {
+test('it compares a participant key stored as a string against an integer', function (): void {
     $store = new DatabaseConversationStore();
+    $storedAsString = $store->storeConversation('user', '7', 'Mine');
+    $storedAsInt = $store->storeConversation('user', 7, 'Mine');
 
-    expect($store->conversationBelongsTo($store->storeConversation('user', ConversationFixtures::OTHER_PARTICIPANT, 'Mine'), 'user', ConversationFixtures::OTHER_PARTICIPANT))->toBeTrue()
-        ->and($store->conversationBelongsTo($store->storeConversation('user', ConversationFixtures::OTHER_PARTICIPANT, 'Mine'), 'user', ConversationFixtures::OTHER_PARTICIPANT))->toBeTrue();
-});
+    expect($store->conversationBelongsTo($storedAsString, 'user', 7))->toBeTrue()
+        ->and($store->conversationBelongsTo($storedAsInt, 'user', '7'))->toBeTrue();
+})->skip(
+    ConnectionManager::get('test')->getDriver() instanceof Postgres,
+    'participant_id is a native uuid column on Postgres (R6-01), so a numeric-string key cannot be stored there.',
+);
 
 test('it refuses a half-matching participant', function (): void {
     $store = new DatabaseConversationStore();

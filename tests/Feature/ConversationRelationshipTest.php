@@ -48,6 +48,14 @@ test('model can retrieve conversations using relationship', function (): void {
         'created' => now(),
         'modified' => now(),
     ]));
+    $conversationsTable->saveOrFail($conversationsTable->newEntity([
+        'id' => ConversationFixtures::SECONDARY_CONVERSATION,
+        'participant_type' => 'admin',
+        'participant_id' => (string)$user->id,
+        'title' => 'Colliding Type Conversation',
+        'created' => now(),
+        'modified' => now(),
+    ]));
 
     $conversations = collect(
         $usersTable->Conversations->find()
@@ -62,6 +70,46 @@ test('model can retrieve conversations using relationship', function (): void {
     expect($conversations)->toHaveCount(2)
         ->and($conversations->extract('id')->toList())->toEqual([ConversationFixtures::CONVERSATION_TWO, ConversationFixtures::CONVERSATION_ONE])
         ->and($conversations->first())->toBeInstanceOf(Conversation::class);
+});
+
+test('conversation and message keep their string keys when created', function (): void {
+    /** @var \TestApp\Model\Table\UsersTable $usersTable */
+    $usersTable = $this->getTableLocator()->get('Users');
+    $user = $usersTable->saveOrFail($usersTable->newEntity(['name' => 'Larry']));
+
+    /** @var \Crustum\Ai\Model\Table\ConversationsTable $conversationsTable */
+    $conversationsTable = $this->getTableLocator()->get('Crustum/Ai.Conversations');
+    $conversation = $conversationsTable->saveOrFail($conversationsTable->newEntity([
+        'id' => ConversationFixtures::CONVERSATION_ONE,
+        'participant_type' => User::class,
+        'participant_id' => (string)$user->id,
+        'title' => 'Conversation',
+        'created' => now(),
+        'modified' => now(),
+    ]));
+
+    /** @var \Crustum\Ai\Model\Table\ConversationMessagesTable $messagesTable */
+    $messagesTable = $this->getTableLocator()->get('Crustum/Ai.ConversationMessages');
+    $message = $messagesTable->saveOrFail($messagesTable->newEntity([
+        'id' => ConversationFixtures::MESSAGE_ONE,
+        'conversation_id' => $conversation->id,
+        'participant_type' => User::class,
+        'participant_id' => (string)$user->id,
+        'agent' => 'Agent',
+        'role' => 'user',
+        'content' => 'Hello',
+        'attachments' => [],
+        'steps' => [],
+        'usage' => [],
+        'meta' => [],
+        'status' => MessageStatus::Completed,
+        'created' => now(),
+        'modified' => now(),
+    ]));
+
+    expect($conversationsTable->get(ConversationFixtures::CONVERSATION_ONE)->id)->toBe(ConversationFixtures::CONVERSATION_ONE)
+        ->and($messagesTable->get(ConversationFixtures::MESSAGE_ONE)->id)->toBe(ConversationFixtures::MESSAGE_ONE)
+        ->and($message->id)->toBe(ConversationFixtures::MESSAGE_ONE);
 });
 
 test('conversation can retrieve messages using relationship', function (): void {

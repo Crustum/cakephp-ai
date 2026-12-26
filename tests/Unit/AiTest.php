@@ -49,10 +49,17 @@ test('manager methods are reachable via Ai::manager()', function (): void {
     expect(Ai::manager()->getDefaultProvider())->toBe('custom');
 });
 
-test('clearInstances works via manager', function (): void {
-    Ai::manager()->clearInstances();
+test('clearInstances drops registered provider instances', function (): void {
+    $manager = Ai::manager();
+    $instance = new \stdClass();
+    $manager->registerProviderInstance('custom-x', $instance);
 
-    expect(true)->toBeTrue();
+    expect($manager->provider('custom-x'))->toBe($instance);
+
+    $manager->clearInstances();
+
+    expect(fn() => $manager->provider('custom-x'))
+        ->toThrow(\InvalidArgumentException::class, "Provider 'custom-x' is not configured.");
 });
 
 test('Ai::make resolves named constructor arguments via ReflectionContainer', function (): void {

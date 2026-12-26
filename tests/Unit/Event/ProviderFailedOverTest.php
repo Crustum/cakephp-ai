@@ -57,8 +57,6 @@ test('provider failed over assertion also matches agent failed over events', fun
         EventManager::instance()->dispatch($event);
 
         AiFlow::assertProviderFailedOver($provider->name(), 'claude-test');
-
-        expect(true)->toBeTrue();
     } finally {
         EventCapture::reset();
     }
