@@ -122,9 +122,34 @@ test('file metadata reports a missing file', function (): void {
 test('file url returns a usable string and never throws', function (): void {
     Storage::filesystem()->put('pic.txt', 'x');
 
-    expect((new GetFileUrl($this->fs))->handle(new Request(['path' => 'pic.txt'])))->toContain('pic.txt');
+    expect((new GetFileUrl($this->fs))->handle(new Request(['path' => 'pic.txt'])))
+        ->toContain('pic.txt')
+        ->not->toContain('?expires=');
 
-    expect((new GetFileUrl($this->fs))->handle(new Request(['path' => 'pic.txt', 'expires_in_minutes' => 5])))->toContain('pic.txt');
+    $temporary = (new GetFileUrl($this->fs))->handle(new Request(['path' => 'pic.txt', 'expires_in_minutes' => 5]));
+
+    expect($temporary)->toStartWith('Unable to generate a URL for [pic.txt]:')
+        ->and($temporary)->toContain('Temporary URLs are not supported');
+});
+
+test('file url refuses private files', function (): void {
+    $filesystem = Double::for(FilesystemOperator::class);
+    $filesystem->expects('fileExists')->with('secret.txt')->returns(true);
+    $filesystem->expects('visibility')->with('secret.txt')->returns('private');
+
+    $result = (new GetFileUrl($filesystem))->handle(new Request(['path' => 'secret.txt']));
+
+    expect($result)->toStartWith('Unable to generate a URL for [secret.txt]:')
+        ->and($result)->toContain('private visibility');
+});
+
+test('file url encodes path segments', function (): void {
+    Storage::filesystem()->put('my file#.txt', 'x');
+
+    $result = (new GetFileUrl($this->fs))->handle(new Request(['path' => 'my file#.txt']));
+
+    expect($result)->toContain('my%20file%23.txt')
+        ->and($result)->not->toContain('#');
 });
 
 test('file url reports a missing file', function (): void {
