@@ -432,7 +432,7 @@ test('streamed open responses reasoning deltas emit reasoning events and populat
     'summary reasoning delta' => ['response.reasoning_summary_text.delta'],
 ]);
 
-test('a failed stream response without an error object falls back to unknown_error', function (array $errorEvent, string $expectedMessage): void {
+test('a failed stream response without an error object falls back to unknown_error', function (array $errorEvent, string $expectedMessage, string $expectedType = 'unknown_error'): void {
     aiHttpFake(['*' => aiHttpResponse(
         openResponsesStream([
             ['type' => 'response.created', 'response' => ['id' => 'resp_1', 'model' => 'local-model']],
@@ -454,10 +454,15 @@ test('a failed stream response without an error object falls back to unknown_err
     $error = collect($events)->filter(fn($event): bool => $event instanceof Error)->toList()[0] ?? null;
 
     expect($error)->not->toBeNull()
-        ->and($error->type)->toBe('unknown_error')
+        ->and($error->type)->toBe($expectedType)
         ->and($error->message)->toBe($expectedMessage);
 })->with([
     'response.failed with null error' => [['type' => 'response.failed', 'response' => ['error' => null]], 'Unknown error'],
+    'empty code and message fall back to type and generic message' => [
+        ['type' => 'response.failed', 'response' => ['error' => ['code' => '', 'type' => 'rate_limit_exceeded', 'message' => '']]],
+        'Unknown error',
+        'rate_limit_exceeded',
+    ],
 ]);
 
 test('malformed 200 responses and failed status without error object throw AiException', function ($body, string $expectedMessage): void {
@@ -469,6 +474,7 @@ test('malformed 200 responses and failed status without error object throw AiExc
     'non-json body' => ['<html>Bad Gateway</html>', 'Open Responses Error: [unknown] Unknown Open Responses error.'],
     'scalar json body' => ['"ok"', 'Open Responses Error: [unknown] Unknown Open Responses error.'],
     'failed status without error' => [openResponsesBody([], ['status' => 'failed', 'error' => null]), 'The response failed without an error message.'],
+    'error with empty code falls back to type' => [json_encode(['error' => ['code' => '', 'type' => 'rate_limit_exceeded', 'message' => 'Slow down']]), 'Open Responses Error: [rate_limit_exceeded] Slow down'],
 ]);
 
 test('http status errors map to failover exceptions', function (int $status, array $body, string $exceptionClass): void {

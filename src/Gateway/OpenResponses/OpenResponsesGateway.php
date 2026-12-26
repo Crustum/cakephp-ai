@@ -266,8 +266,8 @@ class OpenResponsesGateway implements StepTextGateway
         }
 
         return [
-            'code' => $error['code'] ?? null ?: $error['type'] ?? null ?: 'unknown_error',
-            'message' => $error['message'] ?? null ?: 'Unknown error',
+            'code' => ($error['code'] ?? null) ?: ($error['type'] ?? null) ?: 'unknown_error',
+            'message' => ($error['message'] ?? null) ?: 'Unknown error',
         ];
     }
 
@@ -284,7 +284,7 @@ class OpenResponsesGateway implements StepTextGateway
             $error = is_array($data) ? ($data['error'] ?? null) : null;
 
             $code = is_array($error)
-                ? $error['code'] ?? null ?: $error['type'] ?? null ?: 'unknown'
+                ? ($error['code'] ?? null) ?: ($error['type'] ?? null) ?: 'unknown'
                 : 'unknown';
 
             $message = is_array($error)
