@@ -24,6 +24,14 @@ use Throwable;
 abstract class Provider implements ProviderContract, Stringable
 {
     /**
+     * Gateway injected through the base constructor, when a provider uses it.
+     *
+     * Cake providers are constructed with configuration only; this remains
+     * the fallback for providers built around an externally created gateway.
+     */
+    protected ?Gateway $gateway = null;
+
+    /**
      * Constructor
      *
      * @param \Crustum\Ai\Contracts\Gateway\Gateway $gateway Gateway instance for AI operations
@@ -31,10 +39,11 @@ abstract class Provider implements ProviderContract, Stringable
      * @param \Cake\Event\EventManagerInterface $events Event manager instance
      */
     public function __construct(
-        protected Gateway $gateway,
+        Gateway $gateway,
         protected array $config,
         protected EventManagerInterface $events,
     ) {
+        $this->gateway = $gateway;
     }
 
     /**

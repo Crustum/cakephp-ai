@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Crustum\Ai\Providers\Trait;
 
 use Crustum\Ai\Contracts\Gateway\EmbeddingGateway;
+use LogicException;
 
 /**
  * Provides embedding gateway access for AI providers.
@@ -19,7 +20,8 @@ trait HasEmbeddingGatewayTrait
      */
     public function embeddingGateway(): EmbeddingGateway
     {
-        return $this->embeddingGateway ?? $this->gateway;
+        return $this->embeddingGateway ?? $this->gateway
+            ?? throw new LogicException(sprintf('No embedding gateway configured on [%s].', static::class));
     }
 
     /**

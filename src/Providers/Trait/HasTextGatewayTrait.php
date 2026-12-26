@@ -5,6 +5,7 @@ namespace Crustum\Ai\Providers\Trait;
 
 use Crustum\Ai\Contracts\Gateway\StepTextGateway;
 use Crustum\Ai\Gateway\TextGenerationLoop;
+use LogicException;
 
 /**
  * Provides text gateway access for AI providers.
@@ -22,7 +23,8 @@ trait HasTextGatewayTrait
      */
     public function textGateway(): StepTextGateway
     {
-        return $this->textGateway ?? $this->gateway;
+        return $this->textGateway ?? $this->gateway
+            ?? throw new LogicException(sprintf('No text gateway configured on [%s].', static::class));
     }
 
     /**

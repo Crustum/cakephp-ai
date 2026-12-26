@@ -4,13 +4,14 @@ declare(strict_types=1);
 namespace Crustum\Ai\Providers\Trait;
 
 use Crustum\Ai\Contracts\Gateway\RerankingGateway;
+use LogicException;
 
 /**
  * Provides reranking gateway access for AI providers.
  */
 trait HasRerankingGatewayTrait
 {
-    protected RerankingGateway $rerankingGateway;
+    protected ?RerankingGateway $rerankingGateway = null;
 
     /**
      * Get the provider's reranking gateway.
@@ -19,7 +20,8 @@ trait HasRerankingGatewayTrait
      */
     public function rerankingGateway(): RerankingGateway
     {
-        return $this->rerankingGateway;
+        return $this->rerankingGateway
+            ?? throw new LogicException(sprintf('No reranking gateway configured on [%s].', static::class));
     }
 
     /**
