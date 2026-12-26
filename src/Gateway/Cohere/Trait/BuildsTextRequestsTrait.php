@@ -21,6 +21,9 @@ trait BuildsTextRequestsTrait
     /**
      * Build the request body for the Cohere Chat API.
      *
+     * Cohere cannot force a specific tool, so a named tool choice only
+     * offers that tool and requires a call.
+     *
      * @param \Crustum\Ai\Contracts\Providers\Provider $provider Provider instance
      * @param string $model Model name
      * @param string|null $instructions System instructions
@@ -47,7 +50,6 @@ trait BuildsTextRequestsTrait
             if (Value::filled($mappedTools)) {
                 $toolChoice = $options?->toolChoice;
 
-                // Cohere cannot force a specific tool, so a named tool choice only offers that tool and requires a call.
                 if ($toolChoice instanceof ToolChoice && $toolChoice->mode === ToolChoice::TOOL) {
                     $mappedTools = array_values(array_filter(
                         $mappedTools,

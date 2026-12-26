@@ -35,6 +35,10 @@ class LaravelCloudAnthropicGateway extends AnthropicGateway
     /**
      * Generate text for a single Anthropic Messages API step.
      *
+     * The gateway answers with the provider's own model ID, such as a
+     * Bedrock ARN, rather than the catalog ID that was requested, so the
+     * response metadata model is restored to the requested catalog ID.
+     *
      * @param \Crustum\Ai\Contracts\Providers\TextProvider $provider Text provider
      * @param string $model Model name
      * @param string|null $instructions System instructions
@@ -59,7 +63,6 @@ class LaravelCloudAnthropicGateway extends AnthropicGateway
     ): StepResponse {
         $response = parent::generateTextStep($provider, $this->catalogModel($model), $instructions, $messages, $tools, $schema, $options, $timeout, $stepContext);
 
-        // The gateway answers with the upstream model ID, such as a Bedrock ARN, rather than the catalog ID that was requested...
         $response->meta->model = $model;
 
         return $response;

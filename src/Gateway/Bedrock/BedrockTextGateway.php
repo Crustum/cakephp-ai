@@ -692,6 +692,9 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
     /**
      * Generate embeddings using a Cohere Bedrock model in a single batched call.
      *
+     * Cohere's Bedrock response body carries no usage, so the input token
+     * count is read from the x-amzn-bedrock-input-token-count header.
+     *
      * @param \Crustum\Ai\Contracts\Providers\EmbeddingProvider $provider Embedding provider
      * @param string $model Model name
      * @param mixed $client Bedrock runtime client
@@ -726,8 +729,6 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
             throw BedrockException::toAiException($throwable, $provider->name(), $model);
         }
 
-        // Cohere's Bedrock response body carries no usage, but the input token
-        // count is reported in the `x-amzn-bedrock-input-token-count` header.
         $inputTokens = (int)($response->get('@metadata')['headers']['x-amzn-bedrock-input-token-count'] ?? 0);
 
         return new EmbeddingsResponse(

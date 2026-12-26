@@ -237,6 +237,9 @@ trait GeneratesTextTrait
     /**
      * Dispatch the terminal failure event for a run, unless the caller may still retry it against another provider.
      *
+     * A failoverable exception is only terminal once the caller has run
+     * out of providers to try.
+     *
      * @param string $invocationId Invocation ID
      * @param \Crustum\Ai\Prompts\AgentPrompt $prompt Agent prompt
      * @param \Throwable $exception The failure
@@ -244,7 +247,6 @@ trait GeneratesTextTrait
      */
     protected function recordAgentFailure(string $invocationId, AgentPrompt $prompt, Throwable $exception, bool $retryable = true): void
     {
-        // A failoverable exception is only terminal once the caller has run out of providers to try.
         if ($retryable && $prompt->willRetry($exception)) {
             return;
         }

@@ -36,6 +36,8 @@ trait ParsesTextResponsesTrait
     /**
      * Validate the Gemini response data.
      *
+     * A withheld answer is reported as a finish reason rather than thrown.
+     *
      * @param array<string, mixed> $data Response data
      * @return void
      * @throws \Crustum\Ai\Exception\AiException
@@ -52,7 +54,6 @@ trait ParsesTextResponsesTrait
 
         $errors = $data['errors'] ?? [];
 
-        // A withheld answer is reported as a finish reason rather than thrown.
         if (in_array($data['status'] ?? '', ['failed', 'cancelled'], true) && !$this->wasBlocked($errors)) {
             throw new AiException(sprintf(
                 'Gemini Error: [%s] %s',
@@ -278,6 +279,9 @@ trait ParsesTextResponsesTrait
     /**
      * Extract citations from the annotations Gemini attaches to its text blocks.
      *
+     * A stream parks its annotations on the step rather than on the text
+     * block they belong to, so both locations are read.
+     *
      * @param array<int, array<string, mixed>> $steps Response steps
      * @return array<int, \Crustum\Ai\Responses\Data\UrlCitation>
      */
@@ -286,7 +290,6 @@ trait ParsesTextResponsesTrait
         $citations = [];
 
         foreach ($steps as $step) {
-            // A stream parks its annotations on the step rather than on the text block they belong to.
             $annotations = array_merge($step['annotations'] ?? [], ...array_map(
                 fn(mixed $block): array => is_array($block) ? ($block['annotations'] ?? []) : [],
                 $step['content'] ?? [],
@@ -316,6 +319,9 @@ trait ParsesTextResponsesTrait
     /**
      * Extract usage data from the response.
      *
+     * Gemini reports thought tokens outside the output token count, so
+     * they are added to the output tokens.
+     *
      * @param array<string, mixed> $data Response data
      * @return \Crustum\Ai\Responses\Data\TextUsage
      */
@@ -325,7 +331,6 @@ trait ParsesTextResponsesTrait
 
         $reasoningTokens = $usage['total_thought_tokens'] ?? null;
 
-        // Gemini reports thought tokens outside the output token count.
         return new TextUsage(
             inputTokens: $usage['total_input_tokens'] ?? 0,
             outputTokens: ($usage['total_output_tokens'] ?? 0) + ($reasoningTokens ?? 0),

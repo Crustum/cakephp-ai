@@ -7,6 +7,7 @@ use Cake\Datasource\ConnectionManager;
 use Cake\Http\ServerRequest;
 use Cake\I18n\DateTime;
 use Cake\Routing\Router;
+use Crustum\Ai\Ai;
 use Crustum\Ai\Approvals\ApprovalMismatchException;
 use Crustum\Ai\Approvals\Decision;
 use Crustum\Ai\Approvals\Decisions;
@@ -44,6 +45,7 @@ use Crustum\Ai\Streaming\Event\ReasoningStart;
 use Crustum\Ai\Streaming\Event\StreamEnd;
 use Crustum\Ai\Streaming\Event\TextDelta;
 use Crustum\Ai\Streaming\Event\ToolApprovalRequest;
+use Crustum\Ai\Test\Fixtures\Agents\RememberingAskingAgent;
 use Crustum\Ai\Test\Fixtures\Agents\RememberingAssistantAgent;
 use Crustum\Ai\Test\Fixtures\Agents\RememberingToolUsingAgent;
 use Crustum\Ai\Test\Fixtures\Agents\ToolUsingAgent;
@@ -142,6 +144,101 @@ test('it reports the tool calls a paused turn is waiting on', function (): void 
         ->and($pending[0]->arguments)->toBe(['path' => 'a.txt'])
         ->and($pending[0]->reason)->toBe('Deletes a file.')
         ->and($pending[1]->reason)->toBeNull();
+});
+
+test('it keeps the payload of the calls still pending after another is resolved', function (): void {
+    $store = new DatabaseConversationStore();
+    $conversationId = $store->storeConversation('user', ConversationFixtures::PARTICIPANT, 'Paused');
+
+    insertPausedConversationTurn($conversationId, ConversationFixtures::MESSAGE_ONE, [
+        ['id' => 'call-1', 'name' => 'PickPlan', 'arguments' => []],
+        ['id' => 'call-2', 'name' => 'PickAddress', 'arguments' => []],
+    ], ['call-1' => null, 'call-2' => null], [], ['call-1' => ['options' => ['Basic']], 'call-2' => ['options' => ['Home']]]);
+
+    $store->storeApprovalResults($conversationId, [
+        new ToolResult('call-1', 'PickPlan', [], 'chose: Basic'),
+    ]);
+
+    $pending = $store->pendingApprovalsFor($conversationId);
+
+    expect(array_map(fn(PendingApproval $approval): string => $approval->id, $pending))->toBe(['call-2'])
+        ->and($pending[0]->data)->toBe(['options' => ['Home']]);
+});
+
+test('it persists the payload of a turn paused on input from a remembered agent prompt', function (): void {
+    Configure::write('Ai.conversations.generate_title', false);
+    Ai::manager()->setConversationStore(new DatabaseConversationStore());
+
+    aiHttpFake([
+        'api.anthropic.com/*' => aiHttpResponse([
+            'id' => 'msg_1',
+            'type' => 'message',
+            'role' => 'assistant',
+            'model' => 'claude-sonnet-4-6',
+            'content' => [['type' => 'tool_use', 'id' => 'toolu_1', 'name' => 'ChoiceTool', 'input' => ['question' => 'Which plan?', 'options' => ['Basic', 'Pro']]]],
+            'stop_reason' => 'tool_use',
+            'usage' => ['input_tokens' => 10, 'output_tokens' => 5],
+        ]),
+    ]);
+
+    $paused = (new RememberingAskingAgent())->forUser((object)['id' => '00000000-0000-0000-0000-000000000001'])->prompt('Ask me something.', provider: 'anthropic');
+
+    $pending = (new DatabaseConversationStore())->pendingApprovalsFor($paused->conversationId);
+
+    expect($pending)->toHaveCount(1)
+        ->and($pending[0]->inputSchema['required'])->toBe(['answer'])
+        ->and($pending[0]->inputSchema['properties']['answer']['enum'])->toBe(['Basic', 'Pro']);
+});
+
+test('it keeps the data a resumed tool returned for the client', function (): void {
+    Configure::write('Ai.conversations.generate_title', false);
+    Ai::manager()->setConversationStore(new DatabaseConversationStore());
+
+    aiHttpFake([
+        'api.anthropic.com/*' => aiHttpSequence([
+            aiHttpResponse([
+                'id' => 'msg_1',
+                'type' => 'message',
+                'role' => 'assistant',
+                'model' => 'claude-sonnet-4-6',
+                'content' => [['type' => 'tool_use', 'id' => 'toolu_1', 'name' => 'ChoiceTool', 'input' => ['question' => 'Which plan?', 'options' => ['Basic', 'Pro']]]],
+                'stop_reason' => 'tool_use',
+                'usage' => ['input_tokens' => 10, 'output_tokens' => 5],
+            ]),
+            aiHttpResponse([
+                'id' => 'msg_2',
+                'type' => 'message',
+                'role' => 'assistant',
+                'model' => 'claude-sonnet-4-6',
+                'content' => [['type' => 'text', 'text' => 'Good choice.']],
+                'stop_reason' => 'end_turn',
+                'usage' => ['input_tokens' => 10, 'output_tokens' => 5],
+            ]),
+        ]),
+    ]);
+
+    $paused = (new RememberingAskingAgent())->forUser((object)['id' => '00000000-0000-0000-0000-000000000001'])->prompt('Ask me something.', provider: 'anthropic');
+
+    (new RememberingAskingAgent())
+        ->continue($paused->conversationId, (object)['id' => '00000000-0000-0000-0000-000000000001'])
+        ->prompt(Decisions::from(['toolu_1' => Decision::submit(['answer' => 'Pro'])]), provider: 'anthropic');
+
+    $messages = $this->getTableLocator()->get('Crustum/Ai.ConversationMessages')
+        ->find()
+        ->where(['conversation_id' => $paused->conversationId])
+        ->all();
+
+    $toolResults = [];
+
+    foreach ($messages as $message) {
+        foreach ($message->tool_results ?? [] as $toolResult) {
+            $toolResults[] = $toolResult;
+        }
+    }
+
+    $result = array_values(array_filter($toolResults, fn(array $toolResult): bool => ($toolResult['id'] ?? null) === 'toolu_1'))[0] ?? null;
+
+    expect($result['data'] ?? null)->toBe(['chosen' => 'Pro']);
 });
 
 test('it drops a call that already has a result', function (): void {
@@ -2172,6 +2269,7 @@ function insertStoredConversationMessages(string $conversationId, array $ids): v
  * @param list<array<string, mixed>> $toolCalls
  * @param array<string, string|null> $pending
  * @param list<array<string, mixed>> $toolResults
+ * @param array<string, mixed> $data Approval payloads keyed by tool call ID
  */
 function insertPausedConversationTurn(
     string $conversationId,
@@ -2179,6 +2277,12 @@ function insertPausedConversationTurn(
     array $toolCalls,
     array $pending,
     array $toolResults = [],
+    array $data = [],
 ): void {
+    $toolCalls = array_map(fn(array $toolCall): array => [
+        ...$toolCall,
+        ...array_filter(['approval_data' => $data[$toolCall['id']] ?? null]),
+    ], $toolCalls);
+
     insertAssistantTurn($conversationId, $id, 'Waiting on you.', [assistantStep($toolCalls, $toolResults)], $pending);
 }

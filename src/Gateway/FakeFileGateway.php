@@ -124,7 +124,6 @@ class FakeFileGateway implements FileGateway
         FileProvider $provider,
         string $fileId,
     ): void {
-        // Fake implementation - no-op
     }
 
     /**

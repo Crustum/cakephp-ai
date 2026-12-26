@@ -289,6 +289,9 @@ class GeminiStoreGateway implements StoreGateway
     /**
      * Remove a file from a vector store.
      *
+     * Gemini only accepts force as a query parameter, and refuses to
+     * delete a document that still has chunks without it.
+     *
      * @param \Crustum\Ai\Contracts\Providers\StoreProvider $provider Store provider
      * @param string $storeId Store identifier
      * @param string $documentId Document identifier
@@ -299,7 +302,6 @@ class GeminiStoreGateway implements StoreGateway
         $storeId = $this->normalizeStoreId($storeId);
         $documentId = $this->normalizeDocumentId($storeId, $documentId);
 
-        // Gemini only accepts force as a query parameter, and refuses to delete a document that still has chunks without it.
         $this->withErrorHandling(
             $provider->name(),
             fn(): HttpResponseInterface => $this->client($provider)->delete("{$documentId}?force=true"),

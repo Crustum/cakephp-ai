@@ -30,6 +30,7 @@ use Crustum\Ai\Streaming\Event\ToolInputDelta;
 use Crustum\Ai\Streaming\Event\ToolInputError;
 use Crustum\Ai\Streaming\Event\ToolInputStart;
 use Crustum\Ai\Streaming\Event\ToolResult;
+use Crustum\Ai\Vercel\Vercel;
 use Generator;
 use Throwable;
 
@@ -68,7 +69,9 @@ class VercelDataProtocol extends StreamProtocol
     /**
      * Get the protocol parts that represent the given response's events.
      *
-     * Resets and advances the stream state machine while streaming.
+     * Resets and advances the stream state machine while streaming. Data a
+     * tool returns for the client travels in its own data part beside the
+     * tool output the model reads.
      *
      * @param \Crustum\Ai\Responses\StreamableAgentResponse $response Streamable response
      * @return \Generator<int, array<string, mixed>>
@@ -115,6 +118,7 @@ class VercelDataProtocol extends StreamProtocol
                         'toolCallId' => $pendingApproval->id,
                         'approvalId' => $pendingApproval->id,
                         'reason' => $pendingApproval->reason,
+                        ...array_filter(['approvalDescriptor' => array_filter(['inputSchema' => $pendingApproval->inputSchema, 'data' => $pendingApproval->data])]),
                     ]);
                 }
 
@@ -135,6 +139,10 @@ class VercelDataProtocol extends StreamProtocol
             }
 
             yield from $this->yieldPart($part);
+
+            if ($part['type'] === 'tool-output-available' && $event instanceof ToolResult && $event->toolResult->data !== null) {
+                yield from $this->yieldPart(Vercel::toolDataPart($event->toolResult->id, $event->toolResult->data));
+            }
         }
 
         if ($this->started && !$this->errored) {

@@ -181,6 +181,8 @@ trait MapsAttachmentsTrait
     /**
      * Build the Anthropic document `source` block for the given remote document.
      *
+     * A url source is PDF-only, so anything else has to be fetched and inlined.
+     *
      * @param \Crustum\Ai\Files\RemoteDocument $document Remote document
      * @return array<string, string>
      */
@@ -188,7 +190,6 @@ trait MapsAttachmentsTrait
     {
         $mimeType = $this->normalizeMimeType($document->declaredMimeType());
 
-        // A `url` source is PDF-only, so anything else has to be fetched and inlined.
         $isPdf = $mimeType === null
             ? in_array(strtolower(pathinfo((string)parse_url($document->url, PHP_URL_PATH), PATHINFO_EXTENSION)), ['', 'pdf'], true)
             : $mimeType === 'application/pdf';

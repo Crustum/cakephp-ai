@@ -143,12 +143,20 @@ class AgentUserInteraction
                 continue;
             }
 
-            if ($status === 'resolved') {
-                $approved = $entry['payload']['approved'] ?? null;
+            if ($status !== 'resolved') {
+                continue;
+            }
 
-                if (is_bool($approved)) {
-                    $decisions[$id] = $approved;
-                }
+            $payload = $entry['payload'] ?? null;
+
+            if (!is_array($payload)) {
+                continue;
+            }
+
+            if (array_keys($payload) === ['approved'] && is_bool($payload['approved'])) {
+                $decisions[$id] = $payload['approved'];
+            } else {
+                $decisions[$id] = Decision::submit($payload);
             }
         }
 
@@ -247,6 +255,8 @@ class AgentUserInteraction
                     is_string($call['approval_reason'] ?? null) ? $call['approval_reason'] : null,
                     is_string($call['name'] ?? null) ? $call['name'] : null,
                     is_array($call['arguments'] ?? null) ? $call['arguments'] : [],
+                    is_array($call['approval_input_schema'] ?? null) ? $call['approval_input_schema'] : null,
+                    is_array($call['approval_data'] ?? null) ? $call['approval_data'] : null,
                 );
             }
         }
@@ -255,24 +265,27 @@ class AgentUserInteraction
     }
 
     /**
-     * Get the interrupt that represents a pending tool approval.
+     * Get the interrupt that represents a pending tool approval, or the values a paused tool waits on.
      *
      * @param array<string, mixed> $arguments Tool arguments
+     * @param array<string, mixed>|null $inputSchema Input schema the pause waits on
+     * @param array<string, mixed>|null $data Optional payload for the client to render
      * @return array<string, mixed>
      */
-    public static function interrupt(string $id, ?string $reason = null, ?string $tool = null, array $arguments = []): array
+    public static function interrupt(string $id, ?string $reason = null, ?string $tool = null, array $arguments = [], ?array $inputSchema = null, ?array $data = null): array
     {
         return [
             'id' => $id,
-            'reason' => 'approval_required',
+            'reason' => $inputSchema === null ? 'approval_required' : 'input_required',
             ...(Value::filled($reason) ? ['message' => $reason] : []),
             'toolCallId' => $id,
             'metadata' => [
-                'kind' => 'approval',
+                'kind' => $inputSchema === null ? 'approval' : 'input',
                 'toolName' => (string)$tool,
                 'input' => (object)$arguments,
+                ...($data === null ? [] : ['data' => $data]),
             ],
-            'responseSchema' => [
+            'responseSchema' => $inputSchema ?? [
                 'type' => 'object',
                 'properties' => ['approved' => ['type' => 'boolean']],
                 'required' => ['approved'],
@@ -507,6 +520,9 @@ class AgentUserInteraction
     /**
      * Create a tool result from an AG-UI tool message, naming it from the tool call it settles.
      *
+     * The stream sends the provider call id as the tool message id, so it
+     * is kept on the settled call as its result id.
+     *
      * @param array<string, mixed> $message AG-UI message
      * @param array<string, \Crustum\Ai\Responses\Data\ToolCall> $calls Known tool calls
      */
@@ -521,7 +537,6 @@ class AgentUserInteraction
         $call = $calls[$id] ?? null;
         $resultId = is_string($message['id'] ?? null) && Value::filled($message['id']) ? $message['id'] : null;
 
-        // The stream sends the provider call id as the tool message id, so keep it on the settled call.
         if ($call !== null) {
             $call->resultId ??= $resultId;
         }

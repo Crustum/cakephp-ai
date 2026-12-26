@@ -51,6 +51,10 @@ trait HandlesTextStreamingTrait
     /**
      * Process a single Anthropic streaming turn and yield stream events.
      *
+     * A turn resumed after pause_turn picks up where the paused content
+     * ended, and usage on message_delta is cumulative for the whole
+     * message.
+     *
      * @param string $invocationId Invocation identifier
      * @param \Crustum\Ai\Contracts\Providers\Provider $provider Provider instance
      * @param string $model Model name
@@ -84,7 +88,6 @@ trait HandlesTextStreamingTrait
         $afterTool = false;
         $lastTextDelta = '';
 
-        // A turn resumed after pause_turn picks up where the paused content ended...
         foreach ($pausedContent as $block) {
             $blockType = $block['type'] ?? '';
 
@@ -398,7 +401,6 @@ trait HandlesTextStreamingTrait
                 $stopReason = $data['delta']['stop_reason'] ?? $stopReason;
                 $container = $data['delta']['container']['id'] ?? $container;
 
-                // TextUsage on message_delta is cumulative for the whole message...
                 $usage = $this->extractUsage(['usage' => array_merge($messageUsage, $data['usage'] ?? [])]);
             }
         }

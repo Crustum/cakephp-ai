@@ -23,6 +23,7 @@ class ToolResult implements JsonSerializable
      * @param string|null $resultId Optional result identifier
      * @param bool $denied Whether the tool call was denied / not approved
      * @param bool $failed Whether the tool call failed to run
+     * @param array<string, mixed>|null $data Optional data returned for the client, never read by the model
      */
     public function __construct(
         public string $id,
@@ -32,6 +33,7 @@ class ToolResult implements JsonSerializable
         public ?string $resultId = null,
         public bool $denied = false,
         public bool $failed = false,
+        public ?array $data = null,
     ) {
     }
 
@@ -50,6 +52,7 @@ class ToolResult implements JsonSerializable
             resultId: $data['result_id'] ?? null,
             denied: $data['denied'] ?? false,
             failed: $data['failed'] ?? false,
+            data: is_array($data['data'] ?? null) ? $data['data'] : null,
         );
     }
 
@@ -102,6 +105,7 @@ class ToolResult implements JsonSerializable
             'result_id' => $this->resultId,
             ...($this->denied ? ['denied' => true] : []),
             ...($this->failed ? ['failed' => true] : []),
+            ...($this->data === null ? [] : ['data' => $this->data]),
         ];
     }
 

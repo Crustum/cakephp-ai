@@ -7,11 +7,12 @@ use Cake\Collection\Collection;
 use Cake\Collection\CollectionInterface;
 use Cake\Log\Log;
 use Cake\Utility\Text;
+use Cake\Validation\Validator;
 use Closure;
 use Crustum\Ai\Approvals\Approval;
 use Crustum\Ai\Approvals\ApprovalMismatchException;
 use Crustum\Ai\Approvals\Decision;
-use Crustum\Ai\Approvals\PendingApproval;
+use Crustum\Ai\Approvals\InvalidToolInputException;
 use Crustum\Ai\Attributes\RepairToolCalls;
 use Crustum\Ai\Contracts\Approvable;
 use Crustum\Ai\Contracts\Gateway\StepTextGateway;
@@ -22,6 +23,7 @@ use Crustum\Ai\Contracts\Providers\SupportsToolSearch;
 use Crustum\Ai\Contracts\Providers\SupportsWebFetch;
 use Crustum\Ai\Contracts\Providers\SupportsWebSearch;
 use Crustum\Ai\Contracts\Providers\TextProvider;
+use Crustum\Ai\Contracts\RequiresInput;
 use Crustum\Ai\Contracts\RunProviderEnricher;
 use Crustum\Ai\Contracts\Tool;
 use Crustum\Ai\Exception\NoSuchToolException;
@@ -62,11 +64,14 @@ use Crustum\Ai\Streaming\Event\ToolInputDelta;
 use Crustum\Ai\Streaming\Event\ToolInputError;
 use Crustum\Ai\Streaming\Event\ToolInputStart;
 use Crustum\Ai\Streaming\Event\ToolResult as ToolResultEvent;
+use Crustum\Ai\Support\ObjectSchema;
 use Crustum\Ai\Tools\AgentTool;
 use Crustum\Ai\Tools\Request;
+use Crustum\Ai\Tools\Response;
 use Crustum\Ai\Tools\ToolNameResolver;
 use Crustum\Ai\Trait\JoinsReasoningTrait;
 use Crustum\Ai\Utility\Value;
+use Crustum\JsonSchema\JsonSchemaTypeFactory;
 use Generator;
 use LogicException;
 use RuntimeException;
@@ -112,6 +117,11 @@ class TextGenerationLoop
 
     /**
      * Generate text through a multi-step conversation loop.
+     *
+     * The current attempt is held by reference because a short-circuiting
+     * middleware returns a result that is not the attempt, and each step
+     * is recorded before its tools run so a step that dies partway is
+     * still kept as far as it got.
      *
      * @param \Crustum\Ai\Contracts\Providers\TextProvider $provider Text provider instance
      * @param string $model Model identifier
@@ -188,7 +198,6 @@ class TextGenerationLoop
                 invocationId: $context?->invocationId,
             );
 
-            // Held by reference because a short-circuiting middleware returns a result that is not the attempt.
             $attempt = null;
 
             try {
@@ -209,7 +218,6 @@ class TextGenerationLoop
 
             $prepared = $attempt->step ?? $pending;
 
-            // Recorded before the tools run so a step that dies partway is still kept as far as it got.
             $steps = $steps->appendItem($completedStep = $this->buildStep($lastResult));
 
             $context?->recordStep($completedStep);
@@ -267,6 +275,13 @@ class TextGenerationLoop
     /**
      * Stream text through a multi-step conversation loop.
      *
+     * The current attempt is held by reference because a short-circuiting
+     * middleware returns a result that is not the attempt, each step is
+     * recorded before its tools run so a step that dies partway is still
+     * kept as far as it got, and tool events are re-yielded rather than
+     * delegated so every event keeps a distinct key and
+     * iterator_to_array() drops none of them.
+     *
      * @param string $invocationId Unique invocation identifier
      * @param \Crustum\Ai\Contracts\Providers\TextProvider $provider Text provider instance
      * @param string $model Model identifier
@@ -278,7 +293,7 @@ class TextGenerationLoop
      * @param int|null $timeout Timeout in seconds
      * @param array<string, \Crustum\Ai\Approvals\Decision>|null $approval Approval decisions keyed by tool call id
      * @param \Closure|null $recordApprovalResults Callback invoked with resolved approval tool results
-     * @param array{0: \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\ToolCall>, 1: array<string, \Crustum\Ai\Contracts\Tool|null>}|null $validatedApproval Pre-validated approval, reused instead of re-validating
+     * @param array{0: \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\ToolCall>, 1: array<string, \Crustum\Ai\Contracts\Tool|null>, 2: \Cake\Collection\CollectionInterface<string, array<string, mixed>>}|null $validatedApproval Pre-validated approval, reused instead of re-validating
      * @param \Crustum\Ai\Gateway\RunContext|null $context Run context
      * @param (\Closure(): bool)|null $stopCheck Stop predicate polled while streaming
      * @return \Generator<int, \Crustum\Ai\Streaming\Event\StreamEvent, mixed, \Crustum\Ai\Gateway\StepResponse|null>
@@ -369,7 +384,6 @@ class TextGenerationLoop
                 stopCheck: $stopCheck,
             );
 
-            // Held by reference because a short-circuiting middleware returns a result that is not the attempt.
             $attempt = null;
             $lastError = null;
 
@@ -436,7 +450,6 @@ class TextGenerationLoop
 
             $this->stepCompleted($context, $attempt, $result);
 
-            // Recorded before the tools run so a step that dies partway is still kept as far as it got.
             $steps = $steps->appendItem($completedStep = $this->buildStep($result));
 
             $context?->recordStep($completedStep);
@@ -453,7 +466,6 @@ class TextGenerationLoop
                 $context,
             );
 
-            // Re-yielded rather than delegated so every event keeps a distinct key and iterator_to_array() drops none of them.
             foreach ($toolStream as $event) {
                 yield $event;
             }
@@ -916,6 +928,10 @@ class TextGenerationLoop
     /**
      * Report the output a still running tool has produced so far.
      *
+     * Input events are skipped because a sub-agent writing a tool's input
+     * has not changed its output, and each report restates the whole
+     * output, so reports are throttled to avoid quadratic stream growth.
+     *
      * @param \Generator<int, \Crustum\Ai\Streaming\Event\StreamEvent, mixed, string> $events Sub-agent events
      * @param \Crustum\Ai\Responses\Data\ToolCall $toolCall Tool call
      * @param string $invocationId Unique invocation identifier
@@ -928,7 +944,6 @@ class TextGenerationLoop
         $reportedAt = 0;
 
         foreach ($events as $event) {
-            // A sub-agent writing a tool's input has not changed its output, so there is nothing new to report...
             if ($event instanceof ToolInputStart || $event instanceof ToolInputDelta || $event instanceof ToolInputError) {
                 continue;
             }
@@ -937,7 +952,6 @@ class TextGenerationLoop
                 $deltas[] = $event;
                 $written += strlen($event->delta);
 
-                // Each report restates the whole output, so one per delta would grow the stream quadratically.
                 if ($written - $reportedAt < self::PRELIMINARY_OUTPUT_BYTES) {
                     continue;
                 }
@@ -961,6 +975,11 @@ class TextGenerationLoop
     /**
      * Execute a sub-agent tool, streaming its activity while reporting through the run context.
      *
+     * Only the sub-agent itself may fail the tool call, so a listener that
+     * throws is never reported as a tool failure, and the child generator
+     * is advanced by hand so every resumption of the child run, not only
+     * the first, sees this tool call as its parent.
+     *
      * @param \Crustum\Ai\Tools\AgentTool $tool Sub-agent tool
      * @param array<string, mixed> $arguments Tool arguments
      * @param string|null $toolCallId Stable provider tool-call ID
@@ -976,11 +995,9 @@ class TextGenerationLoop
 
         $startedAt = hrtime(true);
 
-        // Only the sub-agent itself may fail the tool call, so a listener that throws is never reported as a tool failure...
         try {
             $events = $tool->stream(new Request($arguments, $toolCallId, $toolInvocationId));
 
-            // Advanced by hand so every resumption of the child run, not only the first, sees this tool call as its parent.
             while (ParentInvocation::within($parentInvocationId, $toolInvocationId, fn(): bool => $events->valid())) {
                 yield $events->current();
 
@@ -1046,10 +1063,12 @@ class TextGenerationLoop
     protected function executedToolResult(ToolCall $toolCall, Tool $tool, ?RunContext $context = null): ToolResult
     {
         try {
-            return $this->toolResult($toolCall, $this->executeTool($tool, $toolCall->arguments, $toolCall->id, $context));
+            $response = $this->invokeTool($tool, $toolCall->arguments, $toolCall->id, $context);
         } catch (ToolExecutionException $toolExecutionException) {
             return $this->failedToolResult($toolCall, $toolExecutionException);
         }
+
+        return $this->toolResult($toolCall, (string)$response, data: $response->data);
     }
 
     /**
@@ -1085,8 +1104,9 @@ class TextGenerationLoop
      * @param \Crustum\Ai\Responses\Data\ToolCall $toolCall Tool call
      * @param mixed $result Tool result
      * @param bool $failed Whether the tool call failed
+     * @param array<string, mixed>|null $data Data returned for the client, never read by the model
      */
-    protected function toolResult(ToolCall $toolCall, mixed $result, bool $failed = false): ToolResult
+    protected function toolResult(ToolCall $toolCall, mixed $result, bool $failed = false, ?array $data = null): ToolResult
     {
         return new ToolResult(
             $toolCall->id,
@@ -1095,6 +1115,7 @@ class TextGenerationLoop
             $result,
             $toolCall->resultId,
             failed: $failed,
+            data: $data,
         );
     }
 
@@ -1113,16 +1134,12 @@ class TextGenerationLoop
 
         foreach ($toolCalls as $toolCall) {
             $tool = $this->findTool($toolCall->name, $tools);
+            $toolCall = $this->withModelArguments($toolCall, $tool);
 
             $approval = $tool instanceof Tool ? $this->approvalForTool($tool, $toolCall) : null;
 
             if ($approval instanceof Approval) {
-                $pendingApprovals[] = new PendingApproval(
-                    $toolCall->id,
-                    $toolCall->name,
-                    $toolCall->arguments,
-                    $approval->reason,
-                );
+                $pendingApprovals[] = $this->pendingApproval($toolCall, $approval);
 
                 continue;
             }
@@ -1206,7 +1223,7 @@ class TextGenerationLoop
      * @param array<string, \Crustum\Ai\Approvals\Decision> $approval Approval decisions keyed by tool call id
      * @param array<int, \Crustum\Ai\Messages\Message> $messages Conversation messages
      * @param array<int, \Crustum\Ai\Contracts\Tool|\Crustum\Ai\Providers\Tools\ProviderTool> $tools Available tools
-     * @param array{0: \Cake\Collection\Collection<array-key, \Crustum\Ai\Responses\Data\ToolCall>, 1: array<string, \Crustum\Ai\Contracts\Tool|null>}|null $validatedApproval Pre-validated approval, reused instead of re-validating
+     * @param array{0: \Cake\Collection\Collection<array-key, \Crustum\Ai\Responses\Data\ToolCall>, 1: array<string, \Crustum\Ai\Contracts\Tool|null>, 2: \Cake\Collection\CollectionInterface<string, array<string, mixed>>}|null $validatedApproval Pre-validated approval, reused instead of re-validating
      * @return \Crustum\Ai\Gateway\ApprovalResumption
      */
     protected function resumeFromApproval(array $approval, array $messages, array $tools, ?array $validatedApproval = null, ?RunContext $context = null): ApprovalResumption
@@ -1235,13 +1252,14 @@ class TextGenerationLoop
      * @param array<string, \Crustum\Ai\Approvals\Decision> $approval Approval decisions keyed by tool call id
      * @param array<int, \Crustum\Ai\Messages\Message> $messages Conversation messages
      * @param array<int, \Crustum\Ai\Contracts\Tool|\Crustum\Ai\Providers\Tools\ProviderTool> $tools Available tools
-     * @param array{0: \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\ToolCall>, 1: array<string, \Crustum\Ai\Contracts\Tool|null>}|null $validatedApproval Pre-validated approval, reused instead of re-validating
+     * @param array{0: \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\ToolCall>, 1: array<string, \Crustum\Ai\Contracts\Tool|null>, 2: \Cake\Collection\CollectionInterface<string, array<string, mixed>>}|null $validatedApproval Pre-validated approval, reused instead of re-validating
      * @param \Crustum\Ai\Gateway\RunContext|null $context Run context
      * @return array{0: array<int, \Crustum\Ai\Responses\Data\ToolResult>, 1: bool}
      */
     protected function resolveApprovalResults(array $approval, array $messages, array $tools, ?array $validatedApproval = null, ?RunContext $context = null): array
     {
-        [$pendingToolCalls, $resolvedTools] = $validatedApproval ?? $this->validateApproval($approval, $messages, $tools);
+        [$pendingToolCalls, $resolvedTools, $validatedArguments] = $validatedApproval ?? $this->validateApproval($approval, $messages, $tools);
+        $validatedArgumentsById = $validatedArguments->toArray();
 
         $toolResults = [];
         $hasBareRejection = false;
@@ -1249,7 +1267,7 @@ class TextGenerationLoop
         foreach ($pendingToolCalls as $toolCall) {
             $tool = $resolvedTools[$toolCall->id];
 
-            $decision = $tool instanceof Tool && !$tool instanceof Approvable
+            $decision = $tool instanceof Tool && !$tool instanceof Approvable && !$tool instanceof RequiresInput
                 ? Decision::reject('This tool call was not executed because it was not pending approval.')
                 : $approval[$toolCall->id] ?? $approval['*'] ?? Decision::reject('The user rejected this tool call.');
 
@@ -1268,32 +1286,76 @@ class TextGenerationLoop
                 continue;
             }
 
-            $arguments = $decision->arguments ?? $toolCall->arguments;
-
             if (!$tool instanceof Tool) {
                 throw new NoSuchToolException($toolCall->name);
             }
 
+            $arguments = $validatedArgumentsById[$toolCall->id] ?? $this->argumentsForDecision($decision, $toolCall, $tool);
             $failed = false;
 
             try {
-                $result = $this->executeTool($tool, $arguments, $toolCall->id, $context);
+                $result = $this->invokeTool($tool, $arguments, $toolCall->id, $context);
             } catch (Throwable $exception) {
                 $failed = true;
-                $result = 'The tool call failed: ' . $exception->getMessage();
+                $result = new Response('The tool call failed: ' . $exception->getMessage());
             }
 
             $toolResults[] = new ToolResult(
                 $toolCall->id,
                 $toolCall->name,
                 $arguments,
-                $result,
+                (string)$result,
                 $toolCall->resultId,
                 failed: $failed,
+                data: $result->data,
             );
         }
 
         return [$toolResults, !$hasBareRejection];
+    }
+
+    /**
+     * Resolve the arguments a decision executes the tool with.
+     *
+     * @param \Crustum\Ai\Approvals\Decision $decision Approval decision
+     * @param \Crustum\Ai\Responses\Data\ToolCall $toolCall Tool call
+     * @param \Crustum\Ai\Contracts\Tool $tool Tool instance
+     * @param \Crustum\Ai\Approvals\Approval|null $approval Approval requirement, if any
+     * @return array<string, mixed>
+     */
+    protected function argumentsForDecision(Decision $decision, ToolCall $toolCall, Tool $tool, ?Approval $approval = null): array
+    {
+        if (!$decision->isSubmitted()) {
+            return $decision->arguments ?? $toolCall->arguments;
+        }
+
+        $properties = $approval?->inputSchema['properties'] ?? [];
+
+        return [...$toolCall->arguments, ...array_intersect_key($decision->arguments ?? [], $properties)];
+    }
+
+    /**
+     * Get the tool call without any value the model set for a key only the caller may supply.
+     *
+     * @param \Crustum\Ai\Responses\Data\ToolCall $toolCall Tool call
+     * @param \Crustum\Ai\Contracts\Tool|null $tool Tool instance
+     * @return \Crustum\Ai\Responses\Data\ToolCall
+     */
+    protected function withModelArguments(ToolCall $toolCall, ?Tool $tool): ToolCall
+    {
+        if (!$tool instanceof RequiresInput) {
+            return $toolCall;
+        }
+
+        $callerOnly = array_diff_key(
+            $tool->input(new JsonSchemaTypeFactory(), new Request($toolCall->arguments, $toolCall->id)),
+            $tool->schema(new JsonSchemaTypeFactory()),
+        );
+
+        $modelCall = clone $toolCall;
+        $modelCall->arguments = array_diff_key($toolCall->arguments, $callerOnly);
+
+        return $modelCall;
     }
 
     /**
@@ -1309,7 +1371,43 @@ class TextGenerationLoop
         $pendingTools = $this->toolsForPendingCalls($pendingToolCalls, $tools);
 
         return !in_array(null, $pendingTools, true)
-            && $pendingToolCalls->some(fn(ToolCall $toolCall): bool => $this->approvalForTool($pendingTools[$toolCall->id], $toolCall) instanceof Approval);
+            && $pendingToolCalls->some(fn(ToolCall $toolCall): bool => $this->approvalForTool(
+                $pendingTools[$toolCall->id],
+                $this->withModelArguments($toolCall, $pendingTools[$toolCall->id]),
+            ) instanceof Approval);
+    }
+
+    /**
+     * Read a submission carrying a boolean "approved" to a pause that waits only on approval as that approval, the way AG-UI clients resolve an approval interrupt.
+     *
+     * @param array<string, \Crustum\Ai\Approvals\Decision> $approval Approval decisions keyed by tool call id
+     * @param array<int, \Crustum\Ai\Messages\Message> $messages Conversation messages
+     * @param array<int, \Crustum\Ai\Contracts\Tool|\Crustum\Ai\Providers\Tools\ProviderTool> $tools Available tools
+     * @return array<string, \Crustum\Ai\Approvals\Decision>
+     */
+    public function approvalDecisionsFor(array $approval, array $messages, array $tools): array
+    {
+        [$pendingToolCalls] = $this->pendingToolCalls($messages);
+
+        $pendingTools = $this->toolsForPendingCalls($pendingToolCalls, $tools);
+
+        foreach ($pendingToolCalls as $toolCall) {
+            $decision = $approval[$toolCall->id] ?? null;
+
+            $approved = $decision->arguments['approved'] ?? null;
+
+            if (!$decision?->isSubmitted() || !is_bool($approved)) {
+                continue;
+            }
+
+            $tool = $pendingTools[$toolCall->id];
+
+            if ($this->approvalForTool($tool, $this->withModelArguments($toolCall, $tool))?->inputSchema === null) {
+                $approval[$toolCall->id] = $approved ? Decision::approve() : Decision::reject();
+            }
+        }
+
+        return $approval;
     }
 
     /**
@@ -1336,8 +1434,9 @@ class TextGenerationLoop
      * @param array<string, \Crustum\Ai\Approvals\Decision> $approval Approval decisions keyed by tool call id
      * @param array<int, \Crustum\Ai\Messages\Message> $messages Conversation messages
      * @param array<int, \Crustum\Ai\Contracts\Tool|\Crustum\Ai\Providers\Tools\ProviderTool> $tools Available tools
-     * @return array{0: \Cake\Collection\Collection<array-key, \Crustum\Ai\Responses\Data\ToolCall>, 1: array<string, \Crustum\Ai\Contracts\Tool|null>}
+     * @return array{0: \Cake\Collection\Collection<array-key, \Crustum\Ai\Responses\Data\ToolCall>, 1: array<string, \Crustum\Ai\Contracts\Tool|null>, 2: \Cake\Collection\CollectionInterface<string, array<string, mixed>>}
      * @throws \Crustum\Ai\Approvals\ApprovalMismatchException
+     * @throws \Crustum\Ai\Approvals\InvalidToolInputException
      */
     public function validateApproval(array $approval, array $messages, array $tools): array
     {
@@ -1353,6 +1452,12 @@ class TextGenerationLoop
         ));
 
         $resolvedTools = $this->toolsForPendingCalls($pendingToolCalls, $tools);
+
+        $pending = array_map(
+            fn(ToolCall $toolCall): ToolCall => $this->withModelArguments($toolCall, $resolvedTools[$toolCall->id]),
+            $pending,
+        );
+
         $approvals = [];
 
         foreach ($pending as $toolCall) {
@@ -1384,11 +1489,175 @@ class TextGenerationLoop
             throw new ApprovalMismatchException('There are no tool calls pending approval.', collection([]));
         }
 
-        return [collection($pending), $resolvedTools];
+        $submittedWithoutInput = array_values(array_filter(
+            $gated,
+            fn(ToolCall $toolCall): bool => ($approval[$toolCall->id] ?? null)?->isSubmitted() && $approvals[$toolCall->id]->inputSchema === null,
+        ));
+
+        if ($submittedWithoutInput !== []) {
+            throw new ApprovalMismatchException(
+                'Values may only be submitted to a pause waiting on input.',
+                $this->pendingApprovalsFor(collection($submittedWithoutInput), $approvals),
+            );
+        }
+
+        return [collection($pending), $resolvedTools, $this->validatedArguments(collection($gated), $approval, $approvals, $resolvedTools)];
     }
 
     /**
-     * Resolve the approval requirement for a tool call, or null when it is not gated.
+     * Resolve the arguments each approved decision runs its tool with, validating them against the input schema the tool declared.
+     *
+     * A retry must answer every pause again, so a refusal carries all gated pauses, not only the invalid ones.
+     *
+     * @param \Cake\Collection\CollectionInterface<array-key, \Crustum\Ai\Responses\Data\ToolCall> $gated Gated tool calls
+     * @param array<string, \Crustum\Ai\Approvals\Decision> $approval Approval decisions keyed by tool call id
+     * @param array<string, \Crustum\Ai\Approvals\Approval|null> $approvals Approval requirements keyed by tool call id
+     * @param array<string, \Crustum\Ai\Contracts\Tool|null> $tools Tools keyed by tool call id
+     * @return \Cake\Collection\CollectionInterface<string, array<string, mixed>>
+     * @throws \Crustum\Ai\Approvals\InvalidToolInputException
+     */
+    protected function validatedArguments(CollectionInterface $gated, array $approval, array $approvals, array $tools): CollectionInterface
+    {
+        /** @var \Cake\Collection\CollectionInterface<string, array<string, mixed>> $arguments */
+        $arguments = $gated
+            ->reject(fn(ToolCall $toolCall): bool => ($approval[$toolCall->id] ?? $approval['*'])->isRejected())
+            ->combine(
+                fn(ToolCall $toolCall): string => $toolCall->id,
+                fn(ToolCall $toolCall): array => $this->argumentsForDecision(
+                    $approval[$toolCall->id] ?? $approval['*'],
+                    $toolCall,
+                    $tools[$toolCall->id],
+                    $approvals[$toolCall->id],
+                ),
+            );
+
+        $argumentsById = $arguments->toArray();
+        $errors = [];
+
+        foreach ($gated as $toolCall) {
+            if (!array_key_exists($toolCall->id, $argumentsById) || $approvals[$toolCall->id]->inputSchema === null) {
+                continue;
+            }
+
+            $tool = $tools[$toolCall->id];
+
+            $inputSchema = $tool instanceof RequiresInput
+                ? $this->inputSchemaFor($tool, new Request($argumentsById[$toolCall->id], $toolCall->id))
+                : $approvals[$toolCall->id]->inputSchema;
+
+            foreach ($this->inputValidator($inputSchema, $argumentsById[$toolCall->id])->validate($argumentsById[$toolCall->id]) as $field => $fieldErrors) {
+                $errors["{$toolCall->id}.{$field}"] = array_values(array_filter((array)$fieldErrors, is_string(...)));
+            }
+        }
+
+        if ($errors !== []) {
+            throw InvalidToolInputException::withPendingApprovals($errors, $this->pendingApprovalsFor($gated, $approvals));
+        }
+
+        return $arguments;
+    }
+
+    /**
+     * Build a validator for the input values a tool declared, ignoring every other argument.
+     *
+     * @param array<string, mixed> $inputSchema Input schema
+     * @param array<string, mixed> $arguments Tool arguments
+     * @return \Cake\Validation\Validator
+     */
+    protected function inputValidator(array $inputSchema, array $arguments): Validator
+    {
+        $validator = new Validator();
+        $properties = $inputSchema['properties'] ?? [];
+        $required = $inputSchema['required'] ?? [];
+
+        foreach ($properties as $field => $property) {
+            $isRequired = in_array($field, $required, true);
+            $type = is_string($property['type'] ?? null) ? $property['type'] : null;
+
+            if ($isRequired) {
+                $validator->requirePresence($field, true);
+
+                if ($type === 'string') {
+                    $validator->notEmptyString($field);
+                } elseif ($type === 'array') {
+                    $validator->notEmptyArray($field);
+                }
+            }
+
+            if ($type === 'string') {
+                $validator->add($field, 'validString', ['rule' => is_string(...)]);
+            } elseif ($type === 'integer') {
+                $validator->integer($field);
+            } elseif ($type === 'number') {
+                $validator->numeric($field);
+            } elseif ($type === 'boolean') {
+                $validator->boolean($field);
+            } elseif ($type === 'array') {
+                $validator->add($field, 'validArray', [
+                    'rule' => is_array(...),
+                    'message' => 'This field must be an array.',
+                ]);
+            }
+
+            if (is_array($property['enum'] ?? null)) {
+                $validator->inList($field, $property['enum']);
+            }
+
+            if (isset($property['minLength'])) {
+                $minLength = (int)$property['minLength'];
+                $validator->add($field, 'minLength', [
+                    'rule' => fn(mixed $value): bool => !is_string($value) || mb_strlen($value) >= $minLength,
+                    'message' => "This field must be at least {$minLength} characters long.",
+                ]);
+            }
+
+            if (isset($property['maxLength'])) {
+                $maxLength = (int)$property['maxLength'];
+                $validator->add($field, 'maxLength', [
+                    'rule' => fn(mixed $value): bool => !is_string($value) || mb_strlen($value) <= $maxLength,
+                    'message' => "This field must be at most {$maxLength} characters long.",
+                ]);
+            }
+
+            if (isset($property['minItems'])) {
+                $minItems = (int)$property['minItems'];
+                $validator->add($field, 'minItems', [
+                    'rule' => fn(mixed $value): bool => !is_array($value) || count($value) >= $minItems,
+                    'message' => "This field must contain at least {$minItems} items.",
+                ]);
+            }
+
+            if (isset($property['maxItems'])) {
+                $maxItems = (int)$property['maxItems'];
+                $validator->add($field, 'maxItems', [
+                    'rule' => fn(mixed $value): bool => !is_array($value) || count($value) <= $maxItems,
+                    'message' => "This field must contain at most {$maxItems} items.",
+                ]);
+            }
+
+            $items = $property['items'] ?? null;
+
+            if (is_array($items) && ($items['type'] ?? null) === 'string') {
+                $validator->add($field, 'validItems', [
+                    'rule' => fn(mixed $value): bool => !is_array($value) || array_reduce($value, fn(bool $carry, mixed $item): bool => $carry && is_string($item), true),
+                    'message' => 'This field must contain only strings.',
+                ]);
+
+                if (isset($items['maxLength'])) {
+                    $itemMaxLength = (int)$items['maxLength'];
+                    $validator->add($field, 'itemMaxLength', [
+                        'rule' => fn(mixed $value): bool => !is_array($value) || array_reduce($value, fn(bool $carry, mixed $item): bool => $carry && (!is_string($item) || mb_strlen($item) <= $itemMaxLength), true),
+                        'message' => "Each item must be at most {$itemMaxLength} characters long.",
+                    ]);
+                }
+            }
+        }
+
+        return $validator;
+    }
+
+    /**
+     * Resolve the approval requirement for a tool call already stripped of caller-only values, or null when it is not gated.
      *
      * @param \Crustum\Ai\Contracts\Tool|null $tool Tool instance
      * @param \Crustum\Ai\Responses\Data\ToolCall $toolCall Tool call
@@ -1396,9 +1665,50 @@ class TextGenerationLoop
      */
     protected function approvalForTool(?Tool $tool, ToolCall $toolCall): ?Approval
     {
-        return $tool instanceof Approvable
-            ? $tool->shouldRequestApproval(new Request($toolCall->arguments, $toolCall->id))
-            : null;
+        if (!$tool instanceof Tool) {
+            return null;
+        }
+
+        $request = new Request($toolCall->arguments, $toolCall->id);
+
+        $approval = $tool instanceof Approvable ? $tool->shouldRequestApproval($request) : null;
+
+        if ($tool instanceof RequiresInput) {
+            $inputSchema = $this->outstandingInput($tool, $request);
+
+            if ($inputSchema !== null) {
+                return new Approval($approval?->reason, $inputSchema, $approval?->data);
+            }
+        }
+
+        return $approval;
+    }
+
+    /**
+     * Get the input schema of a tool whose call is missing values or carries invalid ones, or null once it carries them all.
+     *
+     * @param \Crustum\Ai\Contracts\RequiresInput $tool Tool requiring input
+     * @param \Crustum\Ai\Tools\Request $request Tool request
+     * @return array<string, mixed>|null
+     */
+    protected function outstandingInput(RequiresInput $tool, Request $request): ?array
+    {
+        $inputSchema = $this->inputSchemaFor($tool, $request);
+        $arguments = $request->all();
+
+        return $this->inputValidator($inputSchema, $arguments)->validate($arguments) === [] ? null : $inputSchema;
+    }
+
+    /**
+     * Get the input schema a tool declares for the given request.
+     *
+     * @param \Crustum\Ai\Contracts\RequiresInput $tool Tool requiring input
+     * @param \Crustum\Ai\Tools\Request $request Tool request
+     * @return array<string, mixed>
+     */
+    protected function inputSchemaFor(RequiresInput $tool, Request $request): array
+    {
+        return (new ObjectSchema($tool->input(new JsonSchemaTypeFactory(), $request)))->toSchema();
     }
 
     /**

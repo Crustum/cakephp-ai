@@ -116,6 +116,9 @@ class LoadSkill implements Tool
     /**
      * Get the tool's schema definition.
      *
+     * An empty enum matches no value at all and is rejected outright
+     * under strict schemas, so the name enum is only set when skills exist.
+     *
      * @param \Crustum\JsonSchema\Contracts\JsonSchema $schema Schema builder
      * @return array<string, \Crustum\JsonSchema\Types\Type>
      */
@@ -126,7 +129,6 @@ class LoadSkill implements Tool
         /** @var array<int, string> $names */
         $names = $this->skills()->extract(fn(Skill $skill): string => $skill->name)->toList();
 
-        // An empty enum matches no value at all and is rejected outright under strict schemas...
         if ($names !== []) {
             $name->enum($names);
         }

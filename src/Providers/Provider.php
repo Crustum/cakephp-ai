@@ -218,11 +218,13 @@ abstract class Provider implements ProviderContract, Stringable
     /**
      * Convert the provider to its string representation.
      *
+     * Configured providers cast to their driver for backward compatibility;
+     * on-demand providers cast to their name.
+     *
      * @return string
      */
     public function __toString(): string
     {
-        // Configured providers cast to their driver for backward compatibility...
         return $this->config['ondemand'] ?? false ? $this->name() : $this->driver();
     }
 }

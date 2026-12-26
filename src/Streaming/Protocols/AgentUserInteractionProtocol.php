@@ -311,6 +311,8 @@ class AgentUserInteractionProtocol extends StreamProtocol
                 $approval->reason,
                 $approval->tool,
                 $approval->arguments,
+                $approval->inputSchema,
+                $approval->data,
             );
         }
 
@@ -319,6 +321,10 @@ class AgentUserInteractionProtocol extends StreamProtocol
 
     /**
      * Get the protocol parts that represent the given tool call.
+     *
+     * When the call was already streaming, only the end (and any unsent
+     * arguments) is emitted, because the start and any streamed
+     * arguments were already sent.
      *
      * @param \Crustum\Ai\Responses\Data\ToolCall $call Tool call data
      * @return array<int, array<string, mixed>>
@@ -333,7 +339,6 @@ class AgentUserInteractionProtocol extends StreamProtocol
             ];
         }
 
-        // The start and any streamed arguments were already sent...
         $receivedArguments = $this->streamingToolCalls[$call->id];
         unset($this->streamingToolCalls[$call->id]);
 
@@ -376,6 +381,9 @@ class AgentUserInteractionProtocol extends StreamProtocol
     /**
      * Get the protocol parts that end and fail the given tool call, whose input never completed.
      *
+     * The result keeps a client from running a call whose arguments were
+     * cut off.
+     *
      * @param \Crustum\Ai\Streaming\Event\ToolInputError $event Tool input error event
      * @return array<int, array<string, mixed>>
      */
@@ -387,7 +395,6 @@ class AgentUserInteractionProtocol extends StreamProtocol
 
         unset($this->streamingToolCalls[$event->toolId]);
 
-        // The result keeps a client from running a call whose arguments were cut off...
         return [
             ['type' => 'TOOL_CALL_END', 'toolCallId' => $event->toolId],
             [

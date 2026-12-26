@@ -104,11 +104,13 @@ class AnthropicFileGateway implements FileGateway
     /**
      * The status codes that indicate a provider is overloaded.
      *
+     * 529 is Anthropic's own overloaded status, plus the shared transient
+     * gateway and Cloudflare codes.
+     *
      * @return list<int>
      */
     protected function overloadedStatusCodes(): array
     {
-        // 529 is Anthropic's own "overloaded" status, plus the shared transient gateway and Cloudflare codes.
         return [529, 502, 503, 504, 520, 522, 524];
     }
 }

@@ -119,6 +119,9 @@ trait BuildsTextRequestsTrait
     /**
      * Assemble the Gemini request body from the given components.
      *
+     * Conversation history is replayed from our own store, so Gemini
+     * need not retain it.
+     *
      * @param string $model Model name
      * @param array<int, array<string, mixed>> $input Interaction input steps
      * @param string|null $instructions System instructions
@@ -140,7 +143,6 @@ trait BuildsTextRequestsTrait
         $body = [
             'model' => $model,
             'input' => $input,
-            // Conversation history is replayed from our own store, so Gemini need not retain it.
             'store' => false,
         ];
 
@@ -208,7 +210,6 @@ trait BuildsTextRequestsTrait
      */
     protected function buildFunctionResultSteps(array $toolResults): array
     {
-        // ToolResult::$id is always a string in Cake, so every step carries its call id.
         return array_values(array_map(fn(ToolResult $result): array => [
             'type' => 'function_result',
             'name' => $result->name,

@@ -209,11 +209,13 @@ trait HandlesFailoverErrorsTrait
     /**
      * The error codes or types that indicate insufficient credits or quota on a 429 response.
      *
+     * OpenAI sends these with a 429 status, and may still use
+     * insufficient_quota as the error type.
+     *
      * @return list<string>
      */
     protected function insufficientCreditCodes(): array
     {
-        // OpenAI sends these with a 429 status, and may still use "insufficient_quota" as the error type.
         return [
             'insufficient_quota',
             'credit_balance_exhausted',

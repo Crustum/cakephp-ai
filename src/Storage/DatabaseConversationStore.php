@@ -387,19 +387,22 @@ class DatabaseConversationStore implements ConversationStore, PaginatesConversat
     /**
      * Serialize the turn's steps, one entry per model round-trip.
      *
+     * A resume that ran no step only carries the approval results
+     * storeApprovalResults() already wrote to the paused row.
+     *
      * @param \Crustum\Ai\Prompts\AgentPrompt $prompt Agent prompt.
      * @param \Crustum\Ai\Responses\AgentResponse $response Agent response.
      * @return \Cake\Collection\CollectionInterface<int, array{content: string, tool_calls: array, reasoning: string, replay_blocks: array, provider_tool_calls: array}>
      */
     protected function stepsFor(AgentPrompt $prompt, AgentResponse $response): CollectionInterface
     {
-        $reasons = $this->pendingReasonsFor($response);
+        $pending = $this->pendingApprovalsById($response);
 
         if (!$response->steps->isEmpty()) {
             /** @var \Cake\Collection\CollectionInterface<int, array{content: string, tool_calls: array, reasoning: string, replay_blocks: array, provider_tool_calls: array}> $mapped */
             $mapped = $response->steps->map(fn(Step $step): array => [
                 'content' => $step->text,
-                'tool_calls' => $this->toolCallsFor($step->toolCalls, $step->toolResults, $reasons),
+                'tool_calls' => $this->toolCallsFor($step->toolCalls, $step->toolResults, $pending),
                 'reasoning' => $step->reasoning,
                 'replay_blocks' => $response->hasPendingApprovals() ? $step->replayBlocks : [],
                 'provider_tool_calls' => array_map(fn(ProviderToolCall $call): array => $call->toArray(), $step->providerToolCalls),
@@ -408,13 +411,12 @@ class DatabaseConversationStore implements ConversationStore, PaginatesConversat
             return $mapped;
         }
 
-        // A resume that ran no step only carries the approval results storeApprovalResults() already wrote to the paused row.
         return collection([[
             'content' => $response->text,
             'tool_calls' => $this->toolCallsFor(
                 $response->toolCalls->toList(),
                 $prompt->hasApprovalDecisions() ? [] : $response->toolResults->toList(),
-                $reasons,
+                $pending,
             ),
             'reasoning' => $response->reasoning,
             'replay_blocks' => [],
@@ -423,14 +425,14 @@ class DatabaseConversationStore implements ConversationStore, PaginatesConversat
     }
 
     /**
-     * Pair a step's tool calls with the results they were answered by, marking those awaiting approval with their reason.
+     * Pair a step's tool calls with the results they were answered by, marking those awaiting approval with their reason and payload.
      *
      * @param iterable<int, \Crustum\Ai\Responses\Data\ToolCall> $toolCalls Tool calls.
      * @param iterable<int, \Crustum\Ai\Responses\Data\ToolResult> $toolResults Tool results.
-     * @param \Cake\Collection\CollectionInterface<string, string|null> $reasons Approval reasons keyed by tool call ID.
+     * @param \Cake\Collection\CollectionInterface<string, \Crustum\Ai\Approvals\PendingApproval> $pending Pending approvals keyed by tool call ID.
      * @return list<array<string, mixed>>
      */
-    protected function toolCallsFor(iterable $toolCalls, iterable $toolResults, CollectionInterface $reasons): array
+    protected function toolCallsFor(iterable $toolCalls, iterable $toolResults, CollectionInterface $pending): array
     {
         $results = [];
 
@@ -438,7 +440,7 @@ class DatabaseConversationStore implements ConversationStore, PaginatesConversat
             $results[$result->id] = $result;
         }
 
-        $reasonsById = $reasons->toArray();
+        $pendingById = $pending->toArray();
         $paired = [];
 
         foreach ($toolCalls as $toolCall) {
@@ -455,14 +457,14 @@ class DatabaseConversationStore implements ConversationStore, PaginatesConversat
 
             $entry = $stored;
 
-            if (array_key_exists($toolCall->id, $reasonsById)) {
-                $entry['approval_reason'] = $reasonsById[$toolCall->id];
+            if (isset($pendingById[$toolCall->id])) {
+                $entry = array_merge($entry, $this->approvalFields($pendingById[$toolCall->id]));
             }
 
             if ($result !== null) {
                 $entry += array_intersect_key(
                     $result->toArray(),
-                    ['result' => true, 'denied' => true, 'failed' => true],
+                    ['result' => true, 'denied' => true, 'failed' => true, 'data' => true],
                 );
             }
 
@@ -513,20 +515,34 @@ class DatabaseConversationStore implements ConversationStore, PaginatesConversat
     }
 
     /**
-     * The reasons a response paused on, keyed by tool call ID.
+     * The approvals a response paused on, keyed by tool call ID.
      *
      * @param \Crustum\Ai\Responses\AgentResponse $response Agent response.
-     * @return \Cake\Collection\CollectionInterface<string, string|null>
+     * @return \Cake\Collection\CollectionInterface<string, \Crustum\Ai\Approvals\PendingApproval>
      */
-    protected function pendingReasonsFor(AgentResponse $response): CollectionInterface
+    protected function pendingApprovalsById(AgentResponse $response): CollectionInterface
     {
-        /** @var \Cake\Collection\CollectionInterface<string, string|null> $reasons */
-        $reasons = $response->pendingApprovals->combine(
+        /** @var \Cake\Collection\CollectionInterface<string, \Crustum\Ai\Approvals\PendingApproval> $pending */
+        $pending = $response->pendingApprovals->indexBy(
             fn(PendingApproval $approval): string => $approval->id,
-            fn(PendingApproval $approval): ?string => $approval->reason,
         );
 
-        return $reasons;
+        return $pending;
+    }
+
+    /**
+     * The fields a stored tool call carries while it awaits a decision.
+     *
+     * @param \Crustum\Ai\Approvals\PendingApproval $approval Pending approval.
+     * @return array<string, mixed>
+     */
+    protected function approvalFields(PendingApproval $approval): array
+    {
+        return [
+            'arguments' => $approval->arguments,
+            'approval_reason' => $approval->reason,
+            ...array_filter(['approval_input_schema' => $approval->inputSchema, 'approval_data' => $approval->data], fn($value): bool => $value !== null),
+        ];
     }
 
     /**
@@ -591,6 +607,8 @@ class DatabaseConversationStore implements ConversationStore, PaginatesConversat
                 $toolCall['name'],
                 $toolCall['arguments'],
                 $toolCall['approval_reason'],
+                is_array($toolCall['approval_input_schema'] ?? null) ? $toolCall['approval_input_schema'] : null,
+                is_array($toolCall['approval_data'] ?? null) ? $toolCall['approval_data'] : null,
             ));
     }
 
@@ -641,6 +659,9 @@ class DatabaseConversationStore implements ConversationStore, PaginatesConversat
     /**
      * Rebuild a stored assistant turn step by step, so every tool result answers the message that made its call.
      *
+     * Raw blocks still name a dropped call, so a step missing one
+     * rebuilds generically rather than replaying a call no result answers.
+     *
      * @param \Crustum\Ai\Model\Entity\ConversationMessage $record Message record.
      * @return list<\Crustum\Ai\Messages\Message>
      */
@@ -676,7 +697,6 @@ class DatabaseConversationStore implements ConversationStore, PaginatesConversat
                 array_values(array_filter($replayed, fn(array $toolCall): bool => $failed || PendingApproval::isAnswered($toolCall))),
             ));
 
-            // Raw blocks still name a dropped call, so a step missing one rebuilds generically rather than replaying a call no result answers.
             $replayBlocks = count($replayed) === count($step['tool_calls']) ? $step['replay_blocks'] : [];
             $isBlank = $content === '' && $toolCalls->isEmpty() && $replayBlocks === [];
 
@@ -809,6 +829,11 @@ class DatabaseConversationStore implements ConversationStore, PaginatesConversat
     }
 
     /**
+     * Record resolved approval results on the paused row.
+     *
+     * Arguments are recorded along with each result because an edited
+     * approval runs the tool with different ones than the call asked for.
+     *
      * @inheritDoc
      */
     public function storeApprovalResults(
@@ -880,10 +905,9 @@ class DatabaseConversationStore implements ConversationStore, PaginatesConversat
                         continue;
                     }
 
-                    // Arguments come along because an edited approval runs the tool with different ones than the call asked for.
                     $calls[] = [...$toolCall, ...array_intersect_key(
                         $result->toArray(),
-                        ['arguments' => true, 'result' => true, 'denied' => true, 'failed' => true],
+                        ['arguments' => true, 'result' => true, 'denied' => true, 'failed' => true, 'data' => true],
                     )];
                 }
 

@@ -34,6 +34,9 @@ trait HandlesTextStreamingTrait
     /**
      * Process a Chat Completions streaming response for a single turn.
      *
+     * Some servers finish a tool turn with stop rather than tool_calls,
+     * so pending tool calls are emitted for both finish reasons.
+     *
      * @param string $invocationId Invocation identifier
      * @param \Crustum\Ai\Contracts\Providers\Provider $provider Provider instance
      * @param string $model Model name
@@ -214,7 +217,6 @@ trait HandlesTextStreamingTrait
             ))->withInvocationId($invocationId);
         }
 
-        // Some servers finish a tool turn with "stop" rather than "tool_calls".
         if (Value::filled($pendingToolCalls) && in_array($finishReason, ['tool_calls', 'stop'], true)) {
             $toolCalls = $this->mapStreamToolCalls($pendingToolCalls);
 
