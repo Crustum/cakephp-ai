@@ -98,6 +98,40 @@ test('a cake validator failure throws a validation exception', function (): void
     (new Request([]))->validate($validator);
 })->throws(ValidationException::class);
 
+test('parameterized rules are rejected with a clear exception instead of a raw error', function (string $rule): void {
+    expect(fn(): array => (new Request(['name' => 'abcdef']))->validate(['name' => 'required|string|' . $rule]))
+        ->toThrow(InvalidArgumentException::class, 'Unsupported validation rule [' . $rule . ']');
+})->with(['max:5', 'in:red,blue', 'between:1,5']);
+
+test('unknown rules are rejected with a clear exception instead of a raw error', function (): void {
+    expect(fn(): array => (new Request(['x' => 'y']))->validate(['x' => 'required|frobnicate']))
+        ->toThrow(InvalidArgumentException::class, 'Unknown validation rule [frobnicate]');
+});
+
+test('custom messages are used and attributes stay unused', function (): void {
+    try {
+        (new Request([]))->validate(['city' => 'required|string'], ['city' => 'City is mandatory!'], ['city' => 'City']);
+        $this->fail('Expected ValidationException to be thrown.');
+    } catch (ValidationException $exception) {
+        expect($exception->errors())->toBe(['city' => ['_required' => 'City is mandatory!']]);
+    }
+
+    try {
+        (new Request([]))->validate(['city' => 'required|string'], [], ['city' => 'City']);
+        $this->fail('Expected ValidationException to be thrown.');
+    } catch (ValidationException $exception) {
+        expect($exception->errors())->toBe(['city' => ['_required' => 'This field is required']]);
+    }
+});
+
+test('plain cake validator rules without parameters still apply', function (): void {
+    expect((new Request(['site' => 'https://example.com']))->validate(['site' => 'required|url']))
+        ->toBe(['site' => 'https://example.com']);
+
+    expect(fn(): array => (new Request(['site' => 'notaurl']))->validate(['site' => 'required|url']))
+        ->toThrow(ValidationException::class);
+});
+
 test('a validation failure is returned to the model as the tool result', function (): void {
     $invoked = null;
     $failed = 0;

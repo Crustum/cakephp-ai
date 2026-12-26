@@ -4,8 +4,10 @@ declare(strict_types=1);
 namespace Crustum\Ai\Tools;
 
 use ArrayAccess;
+use Cake\Validation\Validation;
 use Cake\Validation\Validator;
 use Crustum\Ai\Exception\ValidationException;
+use InvalidArgumentException;
 
 /**
  * Tool Request
@@ -179,6 +181,7 @@ class Request implements ArrayAccess
      * @param array<string, mixed> $attributes Unused, kept for signature compatibility; configure a Cake Validator instance for Cake-native validation
      * @return array<string, mixed> The validated arguments (subset of the rules)
      * @throws \Crustum\Ai\Exception\ValidationException
+     * @throws \InvalidArgumentException When a pipe rule carries parameters or names no Cake Validation method
      */
     public function validate(Validator|array $rules, array $messages = [], array $attributes = []): array
     {
@@ -273,6 +276,23 @@ class Request implements ArrayAccess
 
                 return;
             default:
+                if (str_contains($rule, ':')) {
+                    throw new InvalidArgumentException(sprintf(
+                        'Unsupported validation rule [%s] for field [%s]: rule parameters are not supported; '
+                        . 'pass a configured Cake Validator instance for parameterized rules.',
+                        $rule,
+                        $field,
+                    ));
+                }
+
+                if (!method_exists(Validation::class, $rule)) {
+                    throw new InvalidArgumentException(sprintf(
+                        'Unknown validation rule [%s] for field [%s].',
+                        $rule,
+                        $field,
+                    ));
+                }
+
                 $validator->add($field, $rule, [
                     'rule' => [$rule],
                     'message' => $message,
