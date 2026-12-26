@@ -42,6 +42,10 @@ class BroadcastAgentJob implements AiJobInterface
     {
         /** @var \Crustum\Broadcasting\Channel\Channel|array<\Crustum\Broadcasting\Channel\Channel> $channels */
         $channels = static::unpack($data['channels'] ?? null);
+
+        if (!$channels instanceof Channel && !is_array($channels)) {
+            throw new \InvalidArgumentException('Job payload [channels] is missing or invalid.');
+        }
         $invocationId = isset($data['invocationId']) && is_string($data['invocationId'])
             ? $data['invocationId']
             : Uuid::v7();
@@ -131,12 +135,16 @@ class BroadcastAgentJob implements AiJobInterface
      */
     public function run(array $data): mixed
     {
-        /** @var \Crustum\Ai\Contracts\Agent $agent */
-        $agent = static::unpack($data['agent'] ?? null);
+        $agent = static::unpackPayload($data, 'agent', Agent::class);
         /** @var \Crustum\Ai\Approvals\Decisions|string $prompt */
         $prompt = static::unpack($data['prompt'] ?? null) ?? '';
         /** @var \Crustum\Broadcasting\Channel\Channel|array<\Crustum\Broadcasting\Channel\Channel> $channels */
         $channels = static::unpack($data['channels'] ?? null);
+
+        if (!$channels instanceof Channel && !is_array($channels)) {
+            throw new \InvalidArgumentException('Job payload [channels] is missing or invalid.');
+        }
+
         /** @var array<mixed> $attachments */
         $attachments = static::unpack($data['attachments'] ?? null) ?? [];
         /** @var \Crustum\Ai\Enums\Lab|\Crustum\Ai\Providers\Provider|array|string|null $provider */

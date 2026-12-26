@@ -77,8 +77,7 @@ class GenerateAudioJob implements AiJobInterface
      */
     public function run(array $data): mixed
     {
-        /** @var \Crustum\Ai\PendingResponses\PendingAudioGeneration $pending */
-        $pending = static::unpack($data['pending'] ?? null);
+        $pending = static::unpackPayload($data, 'pending', PendingAudioGeneration::class);
         /** @var \Crustum\Ai\Enums\Lab|array|string|null $provider */
         $provider = static::unpack($data['provider'] ?? null);
         $model = isset($data['model']) && is_string($data['model']) ? $data['model'] : null;
