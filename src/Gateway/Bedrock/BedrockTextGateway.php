@@ -5,7 +5,6 @@ namespace Crustum\Ai\Gateway\Bedrock;
 
 use Cake\Collection\Collection;
 use Cake\Event\EventManagerInterface;
-use Cake\Utility\Text;
 use Closure;
 use Crustum\Ai\Attributes\CacheInstructions;
 use Crustum\Ai\Attributes\CacheMessages;
@@ -50,6 +49,7 @@ use Crustum\Ai\Streaming\Event\ToolCall as ToolCallEvent;
 use Crustum\Ai\Support\ObjectSchema;
 use Crustum\Ai\Tools\ToolNameResolver;
 use Crustum\Ai\Trait\JoinsReasoningTrait;
+use Crustum\Ai\Utility\Uuid;
 use Crustum\Ai\Utility\Value;
 use Crustum\JsonSchema\JsonSchemaTypeFactory;
 use Generator;
@@ -343,12 +343,12 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
         bool $structured,
         ?Closure $stopCheck = null,
     ): Generator {
-        $messageId = Text::uuid();
+        $messageId = Uuid::v7();
         $timestamp = time();
         $totalUsage = new TextUsage();
 
         yield (new StreamStart(
-            Text::uuid(),
+            Uuid::v7(),
             $provider->name(),
             $model,
             $timestamp,
@@ -376,10 +376,10 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
                 return null;
             }
 
-            $textId = Text::uuid();
+            $textId = Uuid::v7();
 
             return (new TextStart(
-                Text::uuid(),
+                Uuid::v7(),
                 $textId,
                 $timestamp,
             ))->withInvocationId($invocationId);
@@ -390,10 +390,10 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
                 return null;
             }
 
-            $reasoningId = Text::uuid();
+            $reasoningId = Uuid::v7();
 
             return (new ReasoningStart(
-                Text::uuid(),
+                Uuid::v7(),
                 $reasoningId,
                 $timestamp,
             ))->withInvocationId($invocationId);
@@ -440,7 +440,7 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
                         $currentText .= $delta['text'];
 
                         yield (new TextDelta(
-                            Text::uuid(),
+                            Uuid::v7(),
                             $textId,
                             $delta['text'],
                             $timestamp,
@@ -459,7 +459,7 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
                     $currentReasoningText .= $delta['reasoningContent']['text'];
 
                     yield (new ReasoningDelta(
-                        Text::uuid(),
+                        Uuid::v7(),
                         $reasoningId,
                         $delta['reasoningContent']['text'],
                         $timestamp,
@@ -520,7 +520,7 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
                     }
 
                     yield (new ReasoningEnd(
-                        Text::uuid(),
+                        Uuid::v7(),
                         $reasoningId,
                         $timestamp,
                     ))->withInvocationId($invocationId);
@@ -534,7 +534,7 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
 
                     if ($textId !== '') {
                         yield (new TextEnd(
-                            Text::uuid(),
+                            Uuid::v7(),
                             $textId,
                             $timestamp,
                         ))->withInvocationId($invocationId);
@@ -560,7 +560,7 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
                         ];
 
                         $toolCallEvent = (new ToolCallEvent(
-                            Text::uuid(),
+                            Uuid::v7(),
                             $toolCall,
                             $timestamp,
                         ))->withInvocationId($invocationId);
@@ -597,7 +597,7 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
 
         if ($structuredOutput !== null) {
             yield (new TextDelta(
-                Text::uuid(),
+                Uuid::v7(),
                 $messageId,
                 $structuredOutput,
                 $timestamp,
@@ -1251,6 +1251,6 @@ class BedrockTextGateway implements EmbeddingGateway, StepTextGateway
      */
     protected function generateEventId(): string
     {
-        return Text::uuid();
+        return Uuid::v7();
     }
 }

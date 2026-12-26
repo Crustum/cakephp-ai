@@ -5,7 +5,6 @@ namespace Crustum\Ai\Trait;
 
 use Cake\Core\Configure;
 use Cake\Event\EventManager;
-use Cake\Utility\Text;
 use Closure;
 use Crustum\Ai\Ai;
 use Crustum\Ai\Approvals\Decisions;
@@ -41,6 +40,7 @@ use Crustum\Ai\Responses\StreamableAgentResponse;
 use Crustum\Ai\Responses\StreamedAgentResponse;
 use Crustum\Ai\Streaming\Event\StreamEvent;
 use Crustum\Ai\Tools\LoadSkill;
+use Crustum\Ai\Utility\Uuid;
 use Crustum\Ai\Vercel\Vercel;
 use Generator;
 use InvalidArgumentException;
@@ -108,7 +108,7 @@ trait PromptableTrait
 
         $tools = $this->resolveAgentTools();
 
-        $invocationId = Text::uuid();
+        $invocationId = Uuid::v7();
 
         $providers = $approvalDecisions !== null
             ? $this->providersForApprovalContinuation($provider, $model)
@@ -201,7 +201,7 @@ trait PromptableTrait
             : $this->getProvidersAndModelsForFailover($provider, $model);
         $resolvedTimeout = $this->getTimeout($timeout);
 
-        $invocationId = Text::uuid();
+        $invocationId = Uuid::v7();
 
         [$parentInvocationId, $parentToolInvocationId] = ParentInvocation::current();
 

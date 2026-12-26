@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Gateway\Trait;
 
-use Cake\Utility\Text;
 use Crustum\Ai\Contracts\Tool;
 use Crustum\Ai\Exception\ToolExecutionException;
 use Crustum\Ai\Exception\ValidationException;
@@ -13,6 +12,7 @@ use Crustum\Ai\Providers\Tools\ToolSearch;
 use Crustum\Ai\Tools\Request;
 use Crustum\Ai\Tools\Response;
 use Crustum\Ai\Tools\ToolNameResolver;
+use Crustum\Ai\Utility\Uuid;
 use Throwable;
 
 /**
@@ -39,7 +39,7 @@ trait InvokesToolsTrait
      */
     protected function invokeTool(Tool $tool, array $arguments, ?string $toolCallId = null, ?RunContext $context = null): Response
     {
-        $toolInvocationId = strtolower(Text::uuid());
+        $toolInvocationId = strtolower(Uuid::v7());
 
         return ParentInvocation::within($context?->invocationId, $toolInvocationId, function () use ($tool, $arguments, $toolCallId, $toolInvocationId, $context): Response {
             $context?->invokingTool($tool, $arguments, $toolInvocationId);

@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Providers\Trait;
 
-use Cake\Utility\Text;
 use Crustum\Ai\Ai;
 use Crustum\Ai\Contracts\Files\TranscribableAudio;
 use Crustum\Ai\Event\GeneratingTranscription;
@@ -11,6 +10,7 @@ use Crustum\Ai\Event\TranscriptionFailed;
 use Crustum\Ai\Event\TranscriptionGenerated;
 use Crustum\Ai\Prompts\TranscriptionPrompt;
 use Crustum\Ai\Responses\TranscriptionResponse;
+use Crustum\Ai\Utility\Uuid;
 use Throwable;
 
 /**
@@ -37,7 +37,7 @@ trait GeneratesTranscriptionsTrait
         ?int $timeout = null,
         array $providerOptions = [],
     ): TranscriptionResponse {
-        $invocationId = Text::uuid();
+        $invocationId = Uuid::v7();
 
         $model ??= $this->defaultTranscriptionModel();
 

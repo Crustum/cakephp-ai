@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Providers\Trait;
 
-use Cake\Utility\Text;
 use Closure;
 use Crustum\Ai\Ai;
 use Crustum\Ai\Contracts\Agent;
@@ -31,6 +30,7 @@ use Crustum\Ai\Responses\StructuredAgentResponse;
 use Crustum\Ai\Responses\StructuredTextResponse;
 use Crustum\Ai\Tools\AgentTool;
 use Crustum\Ai\Tools\LoadSkill;
+use Crustum\Ai\Utility\Uuid;
 use Crustum\JsonSchema\JsonSchemaTypeFactory;
 use Throwable;
 
@@ -49,7 +49,7 @@ trait GeneratesTextTrait
      */
     public function prompt(AgentPrompt $prompt): AgentResponse
     {
-        $invocationId = $prompt->invocationId ?? Text::uuid();
+        $invocationId = $prompt->invocationId ?? Uuid::v7();
 
         $resolvedApprovalResults = null;
 

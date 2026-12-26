@@ -5,7 +5,6 @@ namespace Crustum\Ai\AgentUserInteraction;
 
 use Cake\Collection\CollectionInterface;
 use Cake\Http\ServerRequest;
-use Cake\Utility\Text;
 use Crustum\Ai\Approvals\Decision;
 use Crustum\Ai\Approvals\Decisions;
 use Crustum\Ai\Approvals\PendingApproval;
@@ -29,6 +28,7 @@ use Crustum\Ai\Messages\UserMessage;
 use Crustum\Ai\Model\Entity\ConversationMessage;
 use Crustum\Ai\Responses\Data\ToolCall;
 use Crustum\Ai\Responses\Data\ToolResult;
+use Crustum\Ai\Utility\Uuid;
 use Crustum\Ai\Utility\Value;
 use InvalidArgumentException;
 use Throwable;
@@ -202,7 +202,7 @@ class AgentUserInteraction
                 continue;
             }
 
-            $id = $message instanceof ConversationMessage ? (string)$message->id : Text::uuid();
+            $id = $message instanceof ConversationMessage ? (string)$message->id : Uuid::v7();
 
             if ($role === 'user') {
                 $result[] = ['id' => $id, 'role' => 'user', 'content' => static::hydratedContent($message)];

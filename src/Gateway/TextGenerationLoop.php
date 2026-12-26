@@ -6,7 +6,6 @@ namespace Crustum\Ai\Gateway;
 use Cake\Collection\Collection;
 use Cake\Collection\CollectionInterface;
 use Cake\Log\Log;
-use Cake\Utility\Text;
 use Cake\Validation\Validator;
 use Closure;
 use Crustum\Ai\Approvals\Approval;
@@ -72,6 +71,7 @@ use Crustum\Ai\Tools\Request;
 use Crustum\Ai\Tools\Response;
 use Crustum\Ai\Tools\ToolNameResolver;
 use Crustum\Ai\Trait\JoinsReasoningTrait;
+use Crustum\Ai\Utility\Uuid;
 use Crustum\Ai\Utility\Value;
 use Crustum\JsonSchema\JsonSchemaTypeFactory;
 use Generator;
@@ -994,7 +994,7 @@ class TextGenerationLoop
      */
     protected function executeAgentToolStreaming(AgentTool $tool, array $arguments, ?string $toolCallId = null, ?RunContext $context = null): Generator
     {
-        $toolInvocationId = strtolower(Text::uuid());
+        $toolInvocationId = strtolower(Uuid::v7());
         $parentInvocationId = $context?->invocationId;
 
         $context?->invokingTool($tool, $arguments, $toolInvocationId);
@@ -1724,7 +1724,7 @@ class TextGenerationLoop
      */
     protected function generateEventId(): string
     {
-        return strtolower(Text::uuid());
+        return strtolower(Uuid::v7());
     }
 
     /**

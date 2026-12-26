@@ -3,13 +3,13 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Providers\Trait;
 
-use Cake\Utility\Text;
 use Crustum\Ai\Ai;
 use Crustum\Ai\Event\EmbeddingsFailed;
 use Crustum\Ai\Event\EmbeddingsGenerated;
 use Crustum\Ai\Event\GeneratingEmbeddings;
 use Crustum\Ai\Prompts\EmbeddingsPrompt;
 use Crustum\Ai\Responses\EmbeddingsResponse;
+use Crustum\Ai\Utility\Uuid;
 use InvalidArgumentException;
 use Throwable;
 
@@ -43,7 +43,7 @@ trait GeneratesEmbeddingsTrait
             $dimensions = 0;
         }
 
-        $invocationId = Text::uuid();
+        $invocationId = Uuid::v7();
 
         $model ??= $this->defaultEmbeddingsModel();
         $dimensions ??= $this->defaultEmbeddingsDimensions();

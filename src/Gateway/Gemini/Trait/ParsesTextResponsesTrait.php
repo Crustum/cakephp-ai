@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Gateway\Gemini\Trait;
 
-use Cake\Utility\Text;
 use Crustum\Ai\Contracts\Providers\Provider;
 use Crustum\Ai\Exception\AiException;
 use Crustum\Ai\Gateway\StepResponse;
@@ -16,6 +15,7 @@ use Crustum\Ai\Responses\Data\TextUsage;
 use Crustum\Ai\Responses\Data\ToolCall;
 use Crustum\Ai\Responses\Data\UrlCitation;
 use Crustum\Ai\Trait\JoinsReasoningTrait;
+use Crustum\Ai\Utility\Uuid;
 use Crustum\Ai\Utility\Value;
 
 /**
@@ -232,7 +232,7 @@ trait ParsesTextResponsesTrait
     protected function mapToolCalls(array $functionCallSteps, ?string $thoughtSignature = null): array
     {
         return array_map(function (array $step) use ($thoughtSignature): ToolCall {
-            $id = $step['id'] ?? Text::uuid();
+            $id = $step['id'] ?? Uuid::v7();
 
             return new ToolCall(
                 $id,

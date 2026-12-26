@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace Crustum\Ai\Providers\Trait;
 
 use Cake\Collection\CollectionInterface;
-use Cake\Utility\Text;
 use Crustum\Ai\Ai;
 use Crustum\Ai\Contracts\Files\HasProviderId;
 use Crustum\Ai\Event\AddingFileToStore;
@@ -18,6 +17,7 @@ use Crustum\Ai\Event\RemovingFileFromStoreFailed;
 use Crustum\Ai\Event\StoreCreated;
 use Crustum\Ai\Event\StoreDeleted;
 use Crustum\Ai\Store;
+use Crustum\Ai\Utility\Uuid;
 use DateInterval;
 use Throwable;
 
@@ -52,7 +52,7 @@ trait ManagesStoresTrait
         ?CollectionInterface $fileIds = null,
         ?DateInterval $expiresWhenIdleFor = null,
     ): Store {
-        $invocationId = Text::uuid();
+        $invocationId = Uuid::v7();
 
         $fileIds ??= collection([]);
 
@@ -97,7 +97,7 @@ trait ManagesStoresTrait
      */
     public function addFileToStore(string $storeId, HasProviderId $file, array $metadata = []): string
     {
-        $invocationId = Text::uuid();
+        $invocationId = Uuid::v7();
 
         $this->events->dispatch(new AddingFileToStore(
             $invocationId,
@@ -131,7 +131,7 @@ trait ManagesStoresTrait
      */
     public function removeFileFromStore(string $storeId, HasProviderId|string $documentId): bool
     {
-        $invocationId = Text::uuid();
+        $invocationId = Uuid::v7();
 
         $documentId = $documentId instanceof HasProviderId ? $documentId->id() : $documentId;
 
@@ -169,7 +169,7 @@ trait ManagesStoresTrait
      */
     public function deleteStore(string $storeId): bool
     {
-        $invocationId = Text::uuid();
+        $invocationId = Uuid::v7();
 
         if (Ai::manager()->storesAreFaked()) {
             Ai::manager()->recordStoreDeletion($storeId);

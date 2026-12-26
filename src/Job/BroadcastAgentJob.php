@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace Crustum\Ai\Job;
 
 use Cake\Queue\Job\Message;
-use Cake\Utility\Text;
 use Crustum\Ai\Approvals\Decisions;
 use Crustum\Ai\Attributes\WithoutBroadcasting;
 use Crustum\Ai\Contracts\Agent;
@@ -12,6 +11,7 @@ use Crustum\Ai\Enums\Lab;
 use Crustum\Ai\Providers\Provider as AbstractProvider;
 use Crustum\Ai\Streaming\Event\Error;
 use Crustum\Ai\Streaming\Event\StreamEvent;
+use Crustum\Ai\Utility\Uuid;
 use Interop\Queue\Processor;
 use Throwable;
 
@@ -43,10 +43,10 @@ class BroadcastAgentJob implements AiJobInterface
         $channels = static::unpack($data['channels'] ?? null);
         $invocationId = isset($data['invocationId']) && is_string($data['invocationId'])
             ? $data['invocationId']
-            : Text::uuid();
+            : Uuid::v7();
 
         (new Error(
-            id: Text::uuid(),
+            id: Uuid::v7(),
             type: 'stream_failed',
             message: 'The stream failed.',
             recoverable: false,
@@ -83,7 +83,7 @@ class BroadcastAgentJob implements AiJobInterface
             'attachments' => static::pack($attachments),
             'provider' => static::pack($provider),
             'model' => $model,
-            'invocationId' => $invocationId ?? Text::uuid(),
+            'invocationId' => $invocationId ?? Uuid::v7(),
         ];
     }
 
@@ -143,7 +143,7 @@ class BroadcastAgentJob implements AiJobInterface
         $model = isset($data['model']) && is_string($data['model']) ? $data['model'] : null;
         $invocationId = isset($data['invocationId']) && is_string($data['invocationId'])
             ? $data['invocationId']
-            : Text::uuid();
+            : Uuid::v7();
 
         $without = WithoutBroadcasting::eventsFor($agent);
 

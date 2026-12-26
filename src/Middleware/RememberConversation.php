@@ -22,6 +22,7 @@ use Crustum\Ai\Responses\AgentResponse;
 use Crustum\Ai\Responses\StreamableAgentResponse;
 use Crustum\Ai\Trait\RemembersConversationsTrait;
 use Crustum\Ai\Utility\Reflection;
+use Crustum\Ai\Utility\Uuid;
 use Throwable;
 
 /**
@@ -66,7 +67,7 @@ class RememberConversation
         $agent = $prompt->agent;
 
         $pendingConversationId = $agent->currentConversation() === null
-            ? Text::uuid()
+            ? Uuid::v7()
             : null;
 
         try {

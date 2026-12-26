@@ -5,7 +5,6 @@ namespace Crustum\Ai\Vercel;
 
 use Cake\Collection\Collection;
 use Cake\Http\ServerRequest;
-use Cake\Utility\Text;
 use Crustum\Ai\Approvals\PendingApproval;
 use Crustum\Ai\Contracts\Files\StorableFile;
 use Crustum\Ai\Files\Base64Audio;
@@ -24,6 +23,7 @@ use Crustum\Ai\Messages\UserMessage;
 use Crustum\Ai\Model\Entity\ConversationMessage;
 use Crustum\Ai\Responses\Data\ToolCall;
 use Crustum\Ai\Responses\Data\ToolResult;
+use Crustum\Ai\Utility\Uuid;
 use Crustum\Ai\Utility\Value;
 use InvalidArgumentException;
 use Throwable;
@@ -92,7 +92,7 @@ class Vercel
                 }
             }
 
-            $id = $message instanceof ConversationMessage ? ($message->id ?? Text::uuid()) : Text::uuid();
+            $id = $message instanceof ConversationMessage ? ($message->id ?? Uuid::v7()) : Uuid::v7();
 
             $result[] = [
                 'id' => $id,
