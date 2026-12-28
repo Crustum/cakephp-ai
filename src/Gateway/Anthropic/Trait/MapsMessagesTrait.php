@@ -64,6 +64,10 @@ trait MapsMessagesTrait
     /**
      * Map an assistant message to Anthropic format.
      *
+     * Reasoning a step did not replay verbatim is dropped rather than
+     * rebuilt as a thinking block, which Anthropic rejects without the
+     * signature it issued.
+     *
      * @param \Crustum\Ai\Messages\AssistantMessage|\Crustum\Ai\Messages\Message $message Assistant message
      * @param array<int, array<string, mixed>> $mapped Mapped messages
      * @return void
@@ -79,7 +83,6 @@ trait MapsMessagesTrait
             return;
         }
 
-        // Reasoning a step did not replay verbatim is dropped rather than rebuilt as a thinking block, which Anthropic rejects without the signature it issued.
         $content = [];
         $hasToolCalls = $message instanceof AssistantMessage && !$message->toolCalls->isEmpty();
 

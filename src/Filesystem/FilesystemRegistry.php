@@ -104,7 +104,7 @@ final class FilesystemRegistry
             return LocalFlysystem::create($root);
         }
 
-        if ($name === self::default() || $name === 'local') {
+        if ($name === 'local') {
             return LocalFlysystem::fromConfig();
         }
 

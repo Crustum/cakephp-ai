@@ -36,10 +36,10 @@ return [
          */
         'caching' => [
             'embeddings' => [
-                'cache' => env('AI_EMBEDDINGS_CACHE', false),
-                'store' => env('AI_EMBEDDINGS_CACHE_STORE', 'default'),
+                'cache' => filter_var(env('AI_EMBEDDINGS_CACHE', false), FILTER_VALIDATE_BOOLEAN),
+                'store' => env('AI_EMBEDDINGS_CACHE_STORE') ?: env('CACHE_STORE', 'default'),
                 'seconds' => (int)env('AI_EMBEDDINGS_CACHE_SECONDS', 60 * 60 * 24 * 30),
-                'individually' => env('AI_EMBEDDINGS_CACHE_INDIVIDUALLY', true),
+                'individually' => filter_var(env('AI_EMBEDDINGS_CACHE_INDIVIDUALLY', true), FILTER_VALIDATE_BOOLEAN),
             ],
         ],
 
@@ -50,7 +50,6 @@ return [
          * - className: Fully qualified class name
          * - apiKey: API key for the provider
          * - baseUrl: Base URL for API requests
-         * - timeout: Request timeout in seconds
          * - models: Array of model configurations
          */
         'providers' => [
@@ -58,24 +57,30 @@ return [
                 'className' => 'Crustum\Ai\Providers\OpenRouterProvider',
                 'apiKey' => env('OPENROUTER_API_KEY'),
                 'baseUrl' => env('OPENROUTER_BASE_URL', 'https://openrouter.ai/api/v1'),
-                'timeout' => (int)env('OPENROUTER_TIMEOUT', 120),
                 'models' => [
-                    'text' => env('OPENROUTER_TEXT_MODEL', 'anthropic/claude-sonnet-5.5'),
+                    'text' => [
+                        'default' => env('OPENROUTER_TEXT_MODEL', 'anthropic/claude-sonnet-5.5'),
+                    ],
                     'embeddings' => [
                         'default' => env('OPENROUTER_EMBEDDINGS_MODEL', 'google/gemini-embedding-001'),
                         'dimensions' => (int)env('OPENROUTER_EMBEDDINGS_DIMENSIONS', 1536),
                     ],
-                    'image' => env('OPENROUTER_IMAGE_MODEL'),
-                    'audio' => env('OPENROUTER_AUDIO_MODEL'),
-                    'transcription' => env('OPENROUTER_TRANSCRIPTION_MODEL'),
+                    'image' => [
+                        'default' => env('OPENROUTER_IMAGE_MODEL'),
+                    ],
+                    'audio' => [
+                        'default' => env('OPENROUTER_AUDIO_MODEL'),
+                    ],
+                    'transcription' => [
+                        'default' => env('OPENROUTER_TRANSCRIPTION_MODEL'),
+                    ],
                 ],
             ],
             'openai' => [
                 'className' => 'Crustum\Ai\Providers\OpenAiProvider',
                 'apiKey' => env('OPENAI_API_KEY'),
                 'url' => env('OPENAI_URL', 'https://api.openai.com/v1'),
-                'store' => env('OPENAI_STORE', true),
-                'timeout' => (int)env('OPENAI_TIMEOUT', 120),
+                'store' => filter_var(env('OPENAI_STORE', true), FILTER_VALIDATE_BOOLEAN),
                 'models' => [
                     'text' => [
                     'default' => env('OPENAI_TEXT_MODEL', 'gpt-6.2-sol'),
@@ -107,7 +112,7 @@ return [
                     ],
                     'embeddings' => [
                         'default' => env('OPENAI_COMPATIBLE_EMBEDDINGS_MODEL'),
-                        'dimensions' => (int)env('OPENAI_COMPATIBLE_EMBEDDINGS_DIMENSIONS', 1536),
+                        'dimensions' => (int)env('OPENAI_COMPATIBLE_EMBEDDINGS_DIMENSIONS', 0),
                     ],
                 ],
             ],
@@ -133,7 +138,7 @@ return [
                     ],
                     'embeddings' => [
                         'default' => env('OLLAMA_EMBEDDINGS_MODEL', 'nomic-embed-text'),
-                        'dimensions' => (int)env('OLLAMA_EMBEDDINGS_DIMENSIONS', 768),
+                        'dimensions' => (int)env('OLLAMA_EMBEDDINGS_DIMENSIONS', 0),
                     ],
                 ],
             ],
@@ -141,8 +146,16 @@ return [
                 'className' => 'Crustum\Ai\Providers\BedrockProvider',
                 'access_key_id' => env('AWS_ACCESS_KEY_ID'),
                 'secret_access_key' => env('AWS_SECRET_ACCESS_KEY'),
-                'region' => env('AWS_REGION', 'us-east-1'),
-                'use_default_credential_provider' => true,
+                'key' => env('AWS_BEARER_TOKEN_BEDROCK'),
+                'session_token' => env('AWS_SESSION_TOKEN'),
+                'region' => env('AWS_BEDROCK_REGION') ?? env('AWS_REGION', 'us-east-1'),
+                'use_default_credential_provider' => filter_var(env('AWS_USE_DEFAULT_CREDENTIALS', true), FILTER_VALIDATE_BOOLEAN),
+                'assume_role' => [
+                    'arn' => env('AWS_BEDROCK_ASSUME_ROLE_ARN'),
+                    'session_name' => env('AWS_BEDROCK_ASSUME_ROLE_SESSION_NAME'),
+                    'duration_seconds' => env('AWS_BEDROCK_ASSUME_ROLE_DURATION_SECONDS'),
+                    'external_id' => env('AWS_BEDROCK_ASSUME_ROLE_EXTERNAL_ID'),
+                ],
                 'models' => [
                     'text' => [
                         'default' => env('BEDROCK_TEXT_MODEL', 'global.anthropic.claude-sonnet-5-5'),
@@ -177,7 +190,7 @@ return [
                 'models' => [
                     'text' => [
                         'default' => env('MISTRAL_TEXT_MODEL', 'mistral-large-4-0'),
-                        'cheapest' => env('MISTRAL_TEXT_MODEL_CHEAPEST', 'mistral-small-4'),
+                        'cheapest' => env('MISTRAL_TEXT_MODEL_CHEAPEST', 'mistral-small-2603'),
                         'smartest' => env('MISTRAL_TEXT_MODEL_SMARTEST', 'mistral-large-4-0'),
                     ],
                     'embeddings' => [
@@ -197,7 +210,7 @@ return [
                 'models' => [
                     'text' => [
                         'default' => env('ANTHROPIC_TEXT_MODEL', 'claude-sonnet-5-5'),
-                        'cheapest' => env('ANTHROPIC_TEXT_MODEL_CHEAPEST', 'claude-haiku-4-5-20251001'),
+                        'cheapest' => env('ANTHROPIC_TEXT_MODEL_CHEAPEST', 'claude-haiku-5-5'),
                         'smartest' => env('ANTHROPIC_TEXT_MODEL_SMARTEST', 'claude-fable-5-2'),
                     ],
                 ],
@@ -249,6 +262,7 @@ return [
                 'className' => 'Crustum\Ai\Providers\AzureOpenAiProvider',
                 'key' => env('AZURE_OPENAI_API_KEY'),
                 'url' => env('AZURE_OPENAI_URL'),
+                'store' => filter_var(env('AZURE_OPENAI_STORE', true), FILTER_VALIDATE_BOOLEAN),
                 'api_version' => env('AZURE_OPENAI_API_VERSION', '2025-04-01-preview'),
                 'deployment' => env('AZURE_OPENAI_DEPLOYMENT', 'gpt-6.2-sol'),
                 'image_deployment' => env('AZURE_OPENAI_IMAGE_DEPLOYMENT', 'gpt-image-2.5-flare'),
@@ -271,7 +285,7 @@ return [
             ],
             'voyageai' => [
                 'className' => 'Crustum\Ai\Providers\VoyageAiProvider',
-                'key' => env('VOYAGE_AI_API_KEY'),
+                'key' => env('VOYAGEAI_API_KEY') ?: env('VOYAGE_AI_API_KEY'),
                 'url' => env('VOYAGE_AI_URL', 'https://api.voyageai.com/v1'),
                 'models' => [
                     'embeddings' => [
@@ -349,14 +363,6 @@ return [
         ],
 
         /**
-         * Broadcasting integration configuration
-         */
-        'broadcasting' => [
-            'enabled' => env('AI_BROADCASTING_ENABLED', false),
-            'channel' => env('AI_BROADCASTING_CHANNEL', 'ai'),
-        ],
-
-        /**
          * Queue integration configuration
          *
          * Ai jobs never share the application's `default` queue: they run
@@ -366,7 +372,6 @@ return [
          * queue that worker consumes.
          */
         'queue' => [
-            'enabled' => env('AI_QUEUE_ENABLED', false),
             'connection' => env('AI_QUEUE_CONNECTION', 'ai'),
             'queue' => env('AI_QUEUE_NAME', 'ai'),
         ],
@@ -390,20 +395,12 @@ return [
         /**
          * MCP integration configuration
          *
-         * MCP support is disabled by default. Set driver to `crustum/mcp` and
-         * install `crustum/mcp` to use MCP tools. Use `auto` to enable
-         * automatically when the package is installed.
+         * The driver defaults to `auto`: MCP activates when its package is
+         * installed and stays off otherwise, so existing installs keep
+         * working without config changes. Set an explicit driver to pin it.
          */
         'mcp' => [
-            'driver' => env('AI_MCP_DRIVER', 'disabled'),
-        ],
-
-        /**
-         * Storage configuration for conversations and files
-         */
-        'storage' => [
-            'driver' => env('AI_STORAGE_DRIVER', 'database'),
-            'table' => env('AI_STORAGE_TABLE', 'ai_conversations'),
+            'driver' => env('AI_MCP_DRIVER', 'auto'),
         ],
 
         /**
@@ -415,7 +412,7 @@ return [
                 'conversations' => env('AI_CONVERSATIONS_TABLE', 'agent_conversations'),
                 'messages' => env('AI_CONVERSATIONS_MESSAGES_TABLE', 'agent_conversation_messages'),
             ],
-            'generate_title' => env('AI_CONVERSATIONS_GENERATE_TITLE', true),
+            'generate_title' => filter_var(env('AI_CONVERSATIONS_GENERATE_TITLE', true), FILTER_VALIDATE_BOOLEAN),
         ],
     ],
 ];

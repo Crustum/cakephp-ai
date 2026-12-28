@@ -8,6 +8,7 @@ use Cake\Utility\Text;
 use Closure;
 use Crustum\Ai\Agents\ConversationTitleAgent;
 use Crustum\Ai\Ai;
+use Crustum\Ai\Approvals\InvalidToolInputException;
 use Crustum\Ai\Contracts\Agent;
 use Crustum\Ai\Contracts\ConversationStore;
 use Crustum\Ai\Contracts\Providers\TextProvider;
@@ -21,6 +22,7 @@ use Crustum\Ai\Responses\AgentResponse;
 use Crustum\Ai\Responses\StreamableAgentResponse;
 use Crustum\Ai\Trait\RemembersConversationsTrait;
 use Crustum\Ai\Utility\Reflection;
+use Crustum\Ai\Utility\Uuid;
 use Throwable;
 
 /**
@@ -52,6 +54,10 @@ class RememberConversation
     /**
      * Handle the incoming prompt.
      *
+     * A stream fails while it is being consumed, long after this pipeline
+     * returned, so it reports back through the streamable response catch
+     * callback.
+     *
      * @param \Crustum\Ai\Prompts\AgentPrompt $prompt Agent prompt
      * @param \Closure $next Next middleware callback
      */
@@ -61,7 +67,7 @@ class RememberConversation
         $agent = $prompt->agent;
 
         $pendingConversationId = $agent->currentConversation() === null
-            ? Text::uuid()
+            ? Uuid::v7()
             : null;
 
         try {
@@ -72,7 +78,6 @@ class RememberConversation
             throw $throwable;
         }
 
-        // A stream fails while it is being consumed, long after this pipeline returned, so it reports back here.
         if ($response instanceof StreamableAgentResponse) {
             $response->catch(fn(Throwable $throwable) => $this->rememberFailedTurn(
                 $prompt,
@@ -120,6 +125,12 @@ class RememberConversation
     /**
      * Record the steps a run completed before it died, so the tools it already ran are not lost with it.
      *
+     * A refused submission records nothing: the pause stays open for the caller to answer again.
+     *
+     * A failover retry writes the turn itself, so only the attempt the
+     * caller gives up on is recorded, and a resume that died before its
+     * first step still has to fail the row its approvals were written to.
+     *
      * @param \Crustum\Ai\Prompts\AgentPrompt $prompt Agent prompt
      * @param \Throwable $exception The failure
      * @param string|null $pendingConversationId Pre-allocated conversation identifier
@@ -131,7 +142,10 @@ class RememberConversation
         /** @var \Crustum\Ai\Contracts\Agent&\Crustum\Ai\Contracts\RemembersConversations $agent */
         $agent = $prompt->agent;
 
-        // A failover retry writes the turn itself, so only the attempt the caller gives up on is recorded.
+        if ($exception instanceof InvalidToolInputException) {
+            return;
+        }
+
         if ($retryable && $prompt->willRetry($exception)) {
             return;
         }
@@ -146,7 +160,6 @@ class RememberConversation
 
         $response = $context->recordedResponse();
 
-        // A resume that died before its first step still has to fail the row its approvals were written to.
         if ($response->steps->isEmpty() && !$prompt->hasApprovalDecisions()) {
             return;
         }
@@ -168,6 +181,9 @@ class RememberConversation
     /**
      * Open the conversation this turn belongs to and record the prompt that started it.
      *
+     * A resume continues the turn its decisions answer, so it adds no
+     * message of its own.
+     *
      * @param \Crustum\Ai\Contracts\Agent&\Crustum\Ai\Contracts\RemembersConversations $agent Agent instance
      * @param \Crustum\Ai\Prompts\AgentPrompt $prompt Agent prompt
      * @param string|null $pendingConversationId Pre-allocated conversation identifier
@@ -188,7 +204,6 @@ class RememberConversation
             ), $participant);
         }
 
-        // A resume continues the turn its decisions answer, so it adds no message of its own.
         return $prompt->hasApprovalDecisions() ? null : $this->store->storeUserMessage(
             $agent->currentConversation(),
             $participantType,
@@ -248,6 +263,9 @@ class RememberConversation
     /**
      * Generate a title for the conversation.
      *
+     * A faked conversation must not reach a real provider for its title,
+     * so the title agent is faked alongside it.
+     *
      * @param \Crustum\Ai\Prompts\AgentPrompt $prompt Agent prompt
      * @return string
      */
@@ -260,7 +278,6 @@ class RememberConversation
         /** @var \Crustum\Ai\Agents\ConversationTitleAgent $agent */
         $agent = Ai::container()->get(ConversationTitleAgent::class);
 
-        // A faked conversation must not reach a real provider for its title...
         if (Ai::manager()->hasFakeGatewayFor($prompt->agent) && !$agent::isFaked()) {
             $agent::fake();
         }

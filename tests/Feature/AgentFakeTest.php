@@ -65,6 +65,14 @@ describe('prompt responses', function (): void {
         AssistantAgent::assertPrompted(fn(AgentPrompt $prompt): bool => $prompt->prompt === 'First prompt');
     });
 
+    test('invocation ids are time-sortable uuid v7', function (): void {
+        AssistantAgent::fake(['ok']);
+
+        $response = (new AssistantAgent())->prompt('First prompt');
+
+        expect($response->invocationId)->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/');
+    });
+
     test('can assert agent was never prompted', function (): void {
         AssistantAgent::fake();
 

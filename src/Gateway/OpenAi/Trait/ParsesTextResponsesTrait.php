@@ -240,8 +240,20 @@ trait ParsesTextResponsesTrait
             };
         }
 
-        $output = $data['output'] ?? [];
-        $lastOutput = $output !== [] ? end($output) : false;
+        /** @var \Cake\Collection\CollectionInterface<array-key, mixed> $output */
+        $output = collection(is_array($data['output'] ?? null) ? $data['output'] : []);
+
+        if (
+            $output->any(fn(mixed $item): bool => is_array($item)
+            && ($item['type'] ?? '') === 'function_call'
+            && ($item['status'] ?? $data['status'] ?? '') === 'completed')
+        ) {
+            return FinishReason::ToolCalls;
+        }
+
+        $lastOutput = $output
+            ->reject(fn(mixed $item): bool => is_array($item) && ($item['type'] ?? '') === 'reasoning')
+            ->last() ?? [];
         $status = is_array($lastOutput) ? ($lastOutput['status'] ?? $data['status'] ?? '') : ($data['status'] ?? '');
         $type = is_array($lastOutput) ? ($lastOutput['type'] ?? '') : '';
 

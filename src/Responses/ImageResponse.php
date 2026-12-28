@@ -21,7 +21,10 @@ class ImageResponse implements Countable, Stringable
 {
     use HasRawResponseTrait;
 
-    public ImageList $images;
+    /**
+     * @var \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\GeneratedImage>
+     */
+    public CollectionInterface $images;
 
     /**
      * Constructor
@@ -50,11 +53,13 @@ class ImageResponse implements Countable, Stringable
      */
     public function firstImage(): GeneratedImage
     {
-        if ($this->images->isEmpty()) {
+        $first = $this->images->first();
+
+        if (!$first instanceof GeneratedImage) {
             throw new RuntimeException('The image response does not contain any images.');
         }
 
-        return $this->images->first();
+        return $first;
     }
 
     /**

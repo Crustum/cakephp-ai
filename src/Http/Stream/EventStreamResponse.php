@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Crustum\Ai\Http\Stream;
 
 use Cake\Http\Response\AbstractStreamResponse;
+use Cake\Log\Log;
 use Crustum\Ai\Exception\InsufficientCreditsException;
 use Crustum\Ai\Exception\ProviderConnectionException;
 use Crustum\Ai\Exception\ProviderOverloadedException;
@@ -75,6 +76,8 @@ class EventStreamResponse extends AbstractStreamResponse
                 $this->outputAndFlush('data: ' . $event . "\n\n", force: true);
             }
         } catch (Throwable $throwable) {
+            Log::error('Stream failed: ' . $throwable->getMessage());
+
             if (!$throwable instanceof StreamErrorException || !$throwable->error instanceof Error) {
                 $this->outputAndFlush($this->errorFrame($throwable, $invocationId), force: true);
             }
@@ -114,7 +117,7 @@ class EventStreamResponse extends AbstractStreamResponse
             $error = new Error(
                 bin2hex(random_bytes(8)),
                 $errorType,
-                $errorType === 'stream_error' ? 'An error occurred.' : $exception->getMessage(),
+                'An error occurred.',
                 false,
                 time(),
             );

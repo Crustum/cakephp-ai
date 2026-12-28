@@ -33,7 +33,3 @@ test('embeddings can be generated with custom dimensions', function (string $pro
     expect($response)->toBeInstanceOf(EmbeddingsResponse::class)
         ->and($response->embeddings[0])->toHaveCount(256);
 })->with('embedding-providers');
-
-test('queued embeddings with closure provider options run end-to-end through a real queue driver', function (string $provider, string $apiKey, int $dimensions): void {
-    ApiKey::required($apiKey);
-})->with('embedding-providers')->skip('Cake queue worker integration is not implemented yet.');

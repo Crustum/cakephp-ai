@@ -7,6 +7,7 @@ use Crustum\Ai\Test\Fixtures\Mcp\FakeErroringMcpServerTool;
 use Crustum\Ai\Test\Fixtures\Mcp\FakeMcpServerTool;
 use Crustum\Ai\Test\Fixtures\Mcp\FakeStreamingMcpServerTool;
 use Crustum\Ai\Test\Fixtures\Mcp\FakeStructuredMcpServerTool;
+use Crustum\Ai\Test\Fixtures\Pipeline\GreetingService;
 use Crustum\Ai\Tools\McpServerTool;
 use Crustum\Ai\Tools\Request;
 use Crustum\JsonSchema\Contracts\JsonSchema;
@@ -15,6 +16,7 @@ use Crustum\Mcp\Request as McpRequest;
 use Crustum\Mcp\Response;
 use Crustum\Mcp\Server\Tool;
 use Crustum\Mcp\Support\ContainerRegistry;
+use Crustum\Mcp\Support\McpContainerBindings;
 
 test('it detects mcp server tool primitives', function (): void {
     expect(McpServerTool::supports(new FakeMcpServerTool()))->toBeTrue()
@@ -90,6 +92,52 @@ test('it returns only the final item from an array response', function (): void 
     $tool = new McpServerTool(new FakeArrayMcpServerTool());
 
     expect($tool->handle(new Request()))->toBe('Third.');
+});
+
+test('an empty final response is returned verbatim instead of an earlier text', function (): void {
+    $serverTool = new class extends Tool
+    {
+        /**
+         * @return array<int, Response>
+         */
+        public function handle(McpRequest $request): array
+        {
+            return [
+                Response::text('earlier'),
+                Response::text(''),
+            ];
+        }
+
+        public function schema(JsonSchema $schema): array
+        {
+            return [];
+        }
+    };
+
+    expect((new McpServerTool($serverTool))->handle(new Request()))->toBe('');
+});
+
+test('an empty final error response keeps its error state', function (): void {
+    $serverTool = new class extends Tool
+    {
+        /**
+         * @return array<int, Response>
+         */
+        public function handle(McpRequest $request): array
+        {
+            return [
+                Response::text('earlier'),
+                Response::error(''),
+            ];
+        }
+
+        public function schema(JsonSchema $schema): array
+        {
+            return [];
+        }
+    };
+
+    expect((new McpServerTool($serverTool))->handle(new Request()))->toBe('MCP tool error.');
 });
 
 test('lazily yielded responses still resolve the scoped mcp request', function (): void {
@@ -243,4 +291,86 @@ test('it preserves error prefix when app resource is present', function (): void
         'text' => 'MCP tool error: Something went wrong.',
         'appResourceUri' => 'ui://resources/weather-dashboard-app',
     ]);
+});
+
+test('it invokes the underlying tool with container resolved dependencies', function (): void {
+    $container = ContainerRegistry::getInstance();
+    $container->addShared(GreetingService::class, fn(): GreetingService => new GreetingService());
+
+    $serverTool = new class extends Tool
+    {
+        public function handle(McpRequest $request, GreetingService $greeter): string
+        {
+            return $greeter->greet() . ' ' . $request->get('city');
+        }
+
+        public function schema(JsonSchema $schema): array
+        {
+            return [];
+        }
+    };
+
+    $tool = new McpServerTool($serverTool);
+
+    expect($tool->handle(new Request(['city' => 'Paris'])))->toBe('hello Paris');
+});
+
+test('it resolves the mcp request by type when the handler parameter has a different name', function (): void {
+    $serverTool = new class extends Tool
+    {
+        public function handle(McpRequest $mcpRequest): string
+        {
+            return 'city=' . $mcpRequest->get('city');
+        }
+
+        public function schema(JsonSchema $schema): array
+        {
+            return [];
+        }
+    };
+
+    $tool = new McpServerTool($serverTool);
+
+    expect($tool->handle(new Request(['city' => 'Paris'])))->toBe('city=Paris');
+});
+
+test('nested dispatch inherits the outer mcp request identity', function (): void {
+    $container = ContainerRegistry::getInstance();
+    $outer = new McpRequest(['city' => 'Outer']);
+    $outer->setIdentity('outer-caller-id');
+    McpContainerBindings::bindRequest($container, $outer);
+
+    try {
+        $serverTool = new class extends Tool
+        {
+            public function handle(McpRequest $request): string
+            {
+                return (string)$request->getIdentity();
+            }
+
+            public function schema(JsonSchema $schema): array
+            {
+                return [];
+            }
+        };
+
+        expect((new McpServerTool($serverTool))->handle(new Request(['city' => 'Paris'])))->toBe('outer-caller-id')
+            ->and($container->get(McpRequest::class))->toBe($outer);
+    } finally {
+        McpContainerBindings::releaseRequest($container);
+    }
+});
+
+test('it restores the outer mcp request binding after invocation', function (): void {
+    $container = ContainerRegistry::getInstance();
+    $outer = new McpRequest(['city' => 'Outer']);
+    McpContainerBindings::bindRequest($container, $outer);
+
+    try {
+        (new McpServerTool(new FakeMcpServerTool()))->handle(new Request(['city' => 'Paris']));
+
+        expect($container->get(McpRequest::class))->toBe($outer);
+    } finally {
+        McpContainerBindings::releaseRequest($container);
+    }
 });

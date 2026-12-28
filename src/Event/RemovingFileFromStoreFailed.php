@@ -14,6 +14,11 @@ use Throwable;
 class RemovingFileFromStoreFailed extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.removingFileFromStoreFailed';
+
+    /**
      * Constructor.
      *
      * @param string $invocationId Invocation identifier

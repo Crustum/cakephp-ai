@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Crustum\Ai\Providers\Trait;
 
 use Crustum\Ai\Contracts\Gateway\AudioGateway;
+use LogicException;
 
 /**
  * Provides audio gateway access for AI providers.
@@ -19,7 +20,8 @@ trait HasAudioGatewayTrait
      */
     public function audioGateway(): AudioGateway
     {
-        return $this->audioGateway ?? $this->gateway;
+        return $this->audioGateway ?? $this->gateway
+            ?? throw new LogicException(sprintf('No audio gateway configured on [%s].', static::class));
     }
 
     /**

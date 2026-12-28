@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Crustum\Ai\Providers\Trait;
 
 use Crustum\Ai\Contracts\Gateway\TranscriptionGateway;
+use LogicException;
 
 /**
  * Provides transcription gateway access for AI providers.
@@ -19,7 +20,8 @@ trait HasTranscriptionGatewayTrait
      */
     public function transcriptionGateway(): TranscriptionGateway
     {
-        return $this->transcriptionGateway ?? $this->gateway;
+        return $this->transcriptionGateway ?? $this->gateway
+            ?? throw new LogicException(sprintf('No transcription gateway configured on [%s].', static::class));
     }
 
     /**

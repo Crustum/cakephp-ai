@@ -165,7 +165,7 @@ class OpenAiStoreGateway implements StoreGateway
 
                 $after = $data['last_id'] ?? null;
             } while (($data['has_more'] ?? false) === true && Value::filled($after));
-        })());
+        })())->buffered();
     }
 
     /**

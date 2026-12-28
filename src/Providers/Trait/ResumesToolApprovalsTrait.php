@@ -28,7 +28,9 @@ trait ResumesToolApprovalsTrait
      */
     protected function resumableApprovalFor(AgentPrompt $prompt, array $messages, array $tools): ?array
     {
-        return $this->resumesApproval($prompt, $messages, $tools) ? $prompt->approvalDecisions->all() : null;
+        return $this->resumesApproval($prompt, $messages, $tools)
+            ? $this->textGenerationLoop()->approvalDecisionsFor($prompt->approvalDecisions->all(), $messages, $tools)
+            : null;
     }
 
     /**
@@ -56,6 +58,10 @@ trait ResumesToolApprovalsTrait
     /**
      * Determine whether the prompt is a resume that runs the approved tools.
      *
+     * A faked agent resumes like the real gateway once it actually paused
+     * for approval; decisions sent to a fake with nothing paused still
+     * just take its next response.
+     *
      * @param \Crustum\Ai\Prompts\AgentPrompt $prompt Agent prompt
      * @param array<int, \Crustum\Ai\Messages\Message> $messages Conversation messages
      * @param array<int, \Crustum\Ai\Contracts\Tool|\Crustum\Ai\Providers\Tools\ProviderTool> $tools Available tools
@@ -71,7 +77,6 @@ trait ResumesToolApprovalsTrait
             return true;
         }
 
-        // A faked agent resumes like the real gateway once it actually paused for approval, but decisions sent to a fake with nothing paused still just take its next response...
         return $this->textGenerationLoop()->pausedForApproval($messages, $tools);
     }
 

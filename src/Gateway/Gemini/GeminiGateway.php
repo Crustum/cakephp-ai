@@ -342,6 +342,9 @@ class GeminiGateway implements Gateway, StepTextGateway
     /**
      * Generate text from the given audio.
      *
+     * Only the transcribe models accept a transcription config; the rest
+     * are asked in prose.
+     *
      * @param \Crustum\Ai\Contracts\Providers\TranscriptionProvider $provider Transcription provider
      * @param string $model Model name
      * @param \Crustum\Ai\Contracts\Files\TranscribableAudio $audio Audio to transcribe
@@ -366,7 +369,6 @@ class GeminiGateway implements Gateway, StepTextGateway
             'data' => base64_encode($audio->content()),
         ];
 
-        // Only the transcribe models accept a transcription config; the rest are asked in prose.
         return str_contains($model, 'transcribe')
             ? $this->transcribeWithConfig($provider, $model, $audioBlock, $language, $diarize, $timeout, $providerOptions)
             : $this->transcribeWithPrompt($provider, $model, $audioBlock, $language, $diarize, $timeout, $providerOptions);

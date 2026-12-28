@@ -14,6 +14,11 @@ use Crustum\Ai\Contracts\Tool;
 class ToolInvoked extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.toolInvoked';
+
+    /**
      * Constructor.
      *
      * @param string $invocationId Invocation identifier

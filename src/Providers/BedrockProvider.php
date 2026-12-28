@@ -237,9 +237,7 @@ class BedrockProvider extends Provider implements EmbeddingProvider, ImageProvid
      */
     public function rerankingGateway(): RerankingGateway
     {
-        if (!isset($this->rerankingGateway)) {
-            $this->rerankingGateway = new BedrockRerankingGateway();
-        }
+        $this->rerankingGateway ??= new BedrockRerankingGateway();
 
         return $this->rerankingGateway;
     }

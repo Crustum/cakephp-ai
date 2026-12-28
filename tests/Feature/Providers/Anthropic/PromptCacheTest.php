@@ -93,7 +93,8 @@ test('the tools breakpoint skips deferred tools', function (): void {
 test('both targets may be cached together', function (): void {
     aiHttpFake(['*' => fakeAnthropicResponse('Hello')]);
 
-    (new #[CacheInstructions] #[CacheToolDefinitions] class extends PromptCacheAgent {
+    (new #[CacheInstructions]
+    #[CacheToolDefinitions] class extends PromptCacheAgent {
     })->prompt('Hi', provider: 'anthropic');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
@@ -242,7 +243,8 @@ test('provider options still merge alongside cache attributes', function (): voi
 test('a target may request the extended ttl', function (): void {
     aiHttpFake(['*' => fakeAnthropicResponse('Hello')]);
 
-    (new #[CacheInstructions('5m')] #[CacheToolDefinitions('1h')] class extends PromptCacheAgent {
+    (new #[CacheInstructions('5m')]
+    #[CacheToolDefinitions('1h')] class extends PromptCacheAgent {
     })->prompt('Hi', provider: 'anthropic');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
@@ -278,7 +280,8 @@ test('an omitted ttl uses the provider default', function (): void {
 test('a longer instructions ttl requires the tools cache to use the same ttl', function (): void {
     aiHttpFake(['*' => fakeAnthropicResponse('Hello')]);
 
-    (new #[CacheInstructions('1h')] #[CacheToolDefinitions('5m')] class extends PromptCacheAgent {
+    (new #[CacheInstructions('1h')]
+    #[CacheToolDefinitions('5m')] class extends PromptCacheAgent {
     })->prompt('Hi', provider: 'anthropic');
 })->throws(InvalidArgumentException::class);
 
@@ -292,7 +295,8 @@ test('a longer automatic cache ttl requires explicit breakpoints to use the same
 test('breakpoints survive provider options that override the same keys', function (): void {
     aiHttpFake(['*' => fakeAnthropicResponse('Hello')]);
 
-    (new #[CacheInstructions] #[CacheToolDefinitions] class (options: ['system' => 'Overridden instructions.', 'tools' => [['name' => 'custom', 'description' => '', 'input_schema' => ['type' => 'object']]]]) extends PromptCacheAgent {
+    (new #[CacheInstructions]
+    #[CacheToolDefinitions] class (options: ['system' => 'Overridden instructions.', 'tools' => [['name' => 'custom', 'description' => '', 'input_schema' => ['type' => 'object']]]]) extends PromptCacheAgent {
     })->prompt('Hi', provider: 'anthropic');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
@@ -324,7 +328,8 @@ test('the tools target is a no-op when the request carries no tools', function (
 });
 
 test('the streaming path stamps the same breakpoints', function (): void {
-    $this->collectStreamEvents(new #[CacheInstructions] #[CacheToolDefinitions] class extends PromptCacheAgent {
+    $this->collectStreamEvents(new #[CacheInstructions]
+    #[CacheToolDefinitions] class extends PromptCacheAgent {
     });
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
@@ -336,7 +341,8 @@ test('the streaming path stamps the same breakpoints', function (): void {
 });
 
 test('cache messages attribute enables automatic caching', function (): void {
-    (new #[CacheInstructions('1h')] #[CacheMessages('5m')] class extends PromptCacheAgent {
+    (new #[CacheInstructions('1h')]
+    #[CacheMessages('5m')] class extends PromptCacheAgent {
     })->prompt('Hi', provider: 'anthropic');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
@@ -355,12 +361,14 @@ test('an automatic cache from provider options takes precedence over the message
 });
 
 test('a one-hour messages cache requires explicit breakpoints to use the same ttl', function (): void {
-    (new #[CacheToolDefinitions('5m')] #[CacheMessages('1h')] class extends PromptCacheAgent {
+    (new #[CacheToolDefinitions('5m')]
+    #[CacheMessages('1h')] class extends PromptCacheAgent {
     })->prompt('Hi', provider: 'anthropic');
 })->throws(InvalidArgumentException::class, 'A one-hour messages cache requires the instructions and tool definitions caches to also use a one-hour TTL.');
 
 test('a one-hour messages cache is not validated when provider options replace it', function (): void {
-    (new #[CacheInstructions('5m')] #[CacheMessages('1h')] class (options: ['cache_control' => ['type' => 'ephemeral']]) extends PromptCacheAgent {
+    (new #[CacheInstructions('5m')]
+    #[CacheMessages('1h')] class (options: ['cache_control' => ['type' => 'ephemeral']]) extends PromptCacheAgent {
     })->prompt('Hi', provider: 'anthropic');
 
     aiAssertHttpSent(fn(AiHttpRequest $request): bool => json_decode($request->body(), true)['cache_control'] === ['type' => 'ephemeral']);

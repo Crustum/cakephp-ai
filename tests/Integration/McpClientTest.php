@@ -8,7 +8,11 @@ use Crustum\Mcp\Client;
 
 function requiresMcpServerEverything(): void
 {
-    if (! is_executable(trim((string)shell_exec('command -v npx 2>/dev/null')))) {
+    $npx = trim((string)shell_exec('command -v npx 2>/dev/null'));
+    if ($npx === '' && DIRECTORY_SEPARATOR === '\\') {
+        $npx = trim((string)shell_exec('where npx.cmd 2>nul'));
+    }
+    if ($npx === '') {
         test()->markTestSkipped('Missing npx — skipping live MCP server test.');
     }
 }
@@ -39,7 +43,7 @@ test('every weird MCP tool from the everything server works across providers', f
             model: $model,
         );
 
-        expect($response->toolCalls->contains(fn($call): bool => $call->name === 'mcp_tools_echo'))->toBeTrue()
+        expect($response->toolCalls->some(fn($call): bool => $call->name === 'mcp_tools_echo'))->toBeTrue()
             ->and($response->text)->toContain('hello-mcp-123');
     } finally {
         $client->disconnect();

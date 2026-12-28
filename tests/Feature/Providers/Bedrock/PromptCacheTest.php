@@ -87,7 +87,8 @@ test('a requested ttl is added to the bedrock cache point', function (): void {
 
 test('a longer instructions ttl requires the tools cache to use the same ttl', function (): void {
     $this->capturedConverseParameters(
-        TextGenerationOptions::forAgent(new #[CacheInstructions('1h')] #[CacheToolDefinitions('5m')] class extends PromptCacheAgent {
+        TextGenerationOptions::forAgent(new #[CacheInstructions('1h')]
+        #[CacheToolDefinitions('5m')] class extends PromptCacheAgent {
         }),
         [new RandomNumberGenerator()],
     );
@@ -130,7 +131,8 @@ test('cache messages attribute appends a cache point after the last message', fu
 
 test('the messages cache point uses its own ttl', function (): void {
     $parameters = $this->capturedConverseParameters(
-        TextGenerationOptions::forAgent(new #[CacheInstructions('1h')] #[CacheMessages('5m')] class extends PromptCacheAgent {
+        TextGenerationOptions::forAgent(new #[CacheInstructions('1h')]
+        #[CacheMessages('5m')] class extends PromptCacheAgent {
         }),
         messages: [new UserMessage('Hi')],
     );
@@ -148,15 +150,18 @@ test('a one-hour messages cache requires earlier caches to use the same ttl', fu
         messages: [new UserMessage('Hi')],
     );
 })->with([
-    'instructions' => fn(): PromptCacheAgent => new #[CacheInstructions('5m')] #[CacheMessages('1h')] class extends PromptCacheAgent {
+    'instructions' => fn(): PromptCacheAgent => new #[CacheInstructions('5m')]
+    #[CacheMessages('1h')] class extends PromptCacheAgent {
     },
-    'tool definitions' => fn(): PromptCacheAgent => new #[CacheToolDefinitions('5m')] #[CacheMessages('1h')] class extends PromptCacheAgent {
+    'tool definitions' => fn(): PromptCacheAgent => new #[CacheToolDefinitions('5m')]
+    #[CacheMessages('1h')] class extends PromptCacheAgent {
     },
 ])->throws(InvalidArgumentException::class, 'A one-hour messages cache requires the instructions and tool definitions caches to also use a one-hour TTL.');
 
 test('a one-hour messages cache is not validated when automatic caching replaces it', function (): void {
     $parameters = $this->capturedConverseParameters(
-        TextGenerationOptions::forAgent(new #[CacheInstructions('5m')] #[CacheMessages('1h')] class (options: ['additionalModelRequestFields' => ['cache_control' => ['type' => 'ephemeral']]]) extends PromptCacheAgent {
+        TextGenerationOptions::forAgent(new #[CacheInstructions('5m')]
+        #[CacheMessages('1h')] class (options: ['additionalModelRequestFields' => ['cache_control' => ['type' => 'ephemeral']]]) extends PromptCacheAgent {
         }),
         messages: [new UserMessage('Hi')],
     );

@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Gateway\OpenAiCompatible\Trait;
 
-use Cake\Utility\Text;
 use Crustum\Ai\Contracts\Providers\Provider;
 use Crustum\Ai\Gateway\StepResponse;
 use Crustum\Ai\Gateway\Trait\StreamsToolInputTrait;
@@ -21,6 +20,7 @@ use Crustum\Ai\Streaming\Event\TextDelta;
 use Crustum\Ai\Streaming\Event\TextEnd;
 use Crustum\Ai\Streaming\Event\TextStart;
 use Crustum\Ai\Streaming\Event\ToolCall as ToolCallEvent;
+use Crustum\Ai\Utility\Uuid;
 use Crustum\Ai\Utility\Value;
 use Generator;
 
@@ -33,6 +33,9 @@ trait HandlesTextStreamingTrait
 
     /**
      * Process a Chat Completions streaming response for a single turn.
+     *
+     * Some servers finish a tool turn with stop rather than tool_calls,
+     * so pending tool calls are emitted for both finish reasons.
      *
      * @param string $invocationId Invocation identifier
      * @param \Crustum\Ai\Contracts\Providers\Provider $provider Provider instance
@@ -214,7 +217,6 @@ trait HandlesTextStreamingTrait
             )->withInvocationId($invocationId);
         }
 
-        // Some servers finish a tool turn with "stop" rather than "tool_calls".
         if (Value::filled($pendingToolCalls) && in_array($finishReason, ['tool_calls', 'stop'], true)) {
             $toolCalls = $this->mapStreamToolCalls($pendingToolCalls);
 
@@ -235,8 +237,24 @@ trait HandlesTextStreamingTrait
                 : $this->extractFinishReason(['finish_reason' => $finishReason]),
             usage: $usage ?? new TextUsage(0, 0),
             meta: new Meta($provider->name(), $responseModel),
-            replayBlocks: $currentReasoning === '' ? [] : [['type' => 'reasoning', $reasoningField => $currentReasoning]],
+            replayBlocks: $this->streamReasoningReplayBlocks($reasoningField, $currentReasoning),
         );
+    }
+
+    /**
+     * Replay blocks for streamed reasoning.
+     *
+     * OpenAI-compatible servers accept the reasoning field replayed on
+     * later turns; providers whose API rejects replayed reasoning fields
+     * override this to return an empty list.
+     *
+     * @param string $reasoningField Reasoning delta field name
+     * @param string $reasoning Accumulated reasoning text
+     * @return array<int, array<string, mixed>>
+     */
+    protected function streamReasoningReplayBlocks(string $reasoningField, string $reasoning): array
+    {
+        return $reasoning === '' ? [] : [['type' => 'reasoning', $reasoningField => $reasoning]];
     }
 
     /**
@@ -283,6 +301,6 @@ trait HandlesTextStreamingTrait
      */
     protected function generateEventId(): string
     {
-        return strtolower(Text::uuid());
+        return strtolower(Uuid::v7());
     }
 }

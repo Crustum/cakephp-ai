@@ -165,12 +165,14 @@ trait MapsMessagesTrait
     /**
      * Map a tool call to a function_call input item, keeping the item id only when OpenAI issued it and its reasoning survived.
      *
+     * A replayed call whose reasoning was dropped cannot carry its item
+     * id, as the API rejects an fc_ item with no reasoning item before it.
+     *
      * @param \Crustum\Ai\Responses\Data\ToolCall $toolCall Tool call
      * @return array<string, mixed>
      */
     protected function functionCallItem(ToolCall $toolCall): array
     {
-        // A replayed call whose reasoning was dropped cannot carry its item id, as the API rejects an fc_ item with no reasoning item before it.
         return array_filter([
             'id' => $toolCall->reasoningId !== null && str_starts_with($toolCall->id, 'fc_') ? $toolCall->id : null,
             'call_id' => $toolCall->resultId,

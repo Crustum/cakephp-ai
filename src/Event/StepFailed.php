@@ -16,6 +16,11 @@ use Throwable;
 class StepFailed extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.stepFailed';
+
+    /**
      * Constructor.
      *
      * @param string $invocationId Run invocation identifier

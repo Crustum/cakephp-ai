@@ -102,12 +102,12 @@ class MistralGateway implements AudioGateway, EmbeddingGateway, StepTextGateway,
 
         $response = $this->withErrorHandling(
             $provider->name(),
-            fn(): HttpResponseInterface => $this->client($provider, $timeout)->post('audio/speech', [
+            fn(): HttpResponseInterface => $this->client($provider, $timeout)->post('audio/speech', array_merge($providerOptions, [
                 'model' => $model,
                 'input' => $text,
                 'voice_id' => $voice,
                 'response_format' => 'mp3',
-            ]),
+            ])),
         );
 
         $encodedAudio = $response->getJson()['audio_data'] ?? null;

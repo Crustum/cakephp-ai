@@ -3,13 +3,13 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Providers\Trait;
 
-use Cake\Utility\Text;
 use Crustum\Ai\Ai;
 use Crustum\Ai\Event\GeneratingImage;
 use Crustum\Ai\Event\ImageFailed;
 use Crustum\Ai\Event\ImageGenerated;
 use Crustum\Ai\Prompts\ImagePrompt;
 use Crustum\Ai\Responses\ImageResponse;
+use Crustum\Ai\Utility\Uuid;
 use Throwable;
 
 /**
@@ -38,7 +38,7 @@ trait GeneratesImagesTrait
         ?int $timeout = null,
         array $providerOptions = [],
     ): ImageResponse {
-        $invocationId = Text::uuid();
+        $invocationId = Uuid::v7();
 
         $model ??= $this->defaultImageModel();
 

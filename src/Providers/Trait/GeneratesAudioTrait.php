@@ -3,13 +3,13 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Providers\Trait;
 
-use Cake\Utility\Text;
 use Crustum\Ai\Ai;
 use Crustum\Ai\Event\AudioFailed;
 use Crustum\Ai\Event\AudioGenerated;
 use Crustum\Ai\Event\GeneratingAudio;
 use Crustum\Ai\Prompts\AudioPrompt;
 use Crustum\Ai\Responses\AudioResponse;
+use Crustum\Ai\Utility\Uuid;
 use Throwable;
 
 /**
@@ -36,7 +36,7 @@ trait GeneratesAudioTrait
         int $timeout = 30,
         array $providerOptions = [],
     ): AudioResponse {
-        $invocationId = Text::uuid();
+        $invocationId = Uuid::v7();
 
         $model ??= $this->defaultAudioModel();
 

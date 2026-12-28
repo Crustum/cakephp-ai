@@ -56,7 +56,7 @@ class PendingAudioGeneration
     public function __construct(
         protected string $text,
     ) {
-        if (empty(trim($text))) {
+        if (trim($text) === '') {
             throw new InvalidArgumentException('Text content is required to generate audio.');
         }
     }
@@ -155,7 +155,7 @@ class PendingAudioGeneration
             } catch (FailoverableException $e) {
                 $lastException = $e;
 
-                EventManager::instance()->dispatch(new ProviderFailedOver($provider->name(), $model, $e, $provider));
+                EventManager::instance()->dispatch(new ProviderFailedOver($provider, $model, $e));
 
                 continue;
             }

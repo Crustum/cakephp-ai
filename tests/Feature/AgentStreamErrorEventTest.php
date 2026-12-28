@@ -48,7 +48,8 @@ test('stream surfaces rate limited error as an error event instead of crashing (
 
     expect($output)
         ->toContain('"type":"rate_limited"')
-        ->toContain('rate limited')
+        ->toContain('An error occurred.')
+        ->not->toContain('rate limited')
         ->toContain('[DONE]')
         ->not->toContain('text_delta');
 });
@@ -108,7 +109,8 @@ test('stream surfaces rate limited error as an error event for the Vercel protoc
 
     expect($output)
         ->toContain('"type":"error"')
-        ->toContain('"errorCode":"rate_limited"')
-        ->toContain('rate limited')
+        ->toContain('"errorText":"An error occurred."')
+        ->not->toContain('errorCode')
+        ->not->toContain('rate limited')
         ->toContain('[DONE]');
 });

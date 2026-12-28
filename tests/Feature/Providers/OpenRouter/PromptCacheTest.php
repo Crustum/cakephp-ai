@@ -69,7 +69,8 @@ test('the breakpoint survives provider options that override the messages', func
 });
 
 test('cache messages attribute enables automatic caching', function (): void {
-    (new #[CacheInstructions('1h')] #[CacheMessages('5m')] class (withTools: false) extends PromptCacheAgent {
+    (new #[CacheInstructions('1h')]
+    #[CacheMessages('5m')] class (withTools: false) extends PromptCacheAgent {
     })->prompt('Hi', provider: 'openrouter');
 
     aiAssertHttpSent(function (AiHttpRequest $request): bool {
@@ -81,13 +82,15 @@ test('cache messages attribute enables automatic caching', function (): void {
 });
 
 test('an automatic cache from provider options takes precedence over the messages attribute', function (): void {
-    (new #[CacheInstructions('5m')] #[CacheMessages('1h')] class (withTools: false, options: ['cache_control' => ['type' => 'ephemeral']]) extends PromptCacheAgent {
+    (new #[CacheInstructions('5m')]
+    #[CacheMessages('1h')] class (withTools: false, options: ['cache_control' => ['type' => 'ephemeral']]) extends PromptCacheAgent {
     })->prompt('Hi', provider: 'openrouter');
 
     aiAssertHttpSent(fn(AiHttpRequest $request): bool => json_decode($request->body(), true)['cache_control'] === ['type' => 'ephemeral']);
 });
 
 test('a one-hour messages cache requires the instructions cache to use the same ttl', function (): void {
-    (new #[CacheInstructions('5m')] #[CacheMessages('1h')] class (withTools: false) extends PromptCacheAgent {
+    (new #[CacheInstructions('5m')]
+    #[CacheMessages('1h')] class (withTools: false) extends PromptCacheAgent {
     })->prompt('Hi', provider: 'openrouter');
 })->throws(InvalidArgumentException::class, 'A one-hour messages cache requires the instructions cache to also use a one-hour TTL.');

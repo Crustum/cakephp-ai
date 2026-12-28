@@ -122,9 +122,34 @@ test('file metadata reports a missing file', function (): void {
 test('file url returns a usable string and never throws', function (): void {
     Storage::filesystem()->put('pic.txt', 'x');
 
-    expect(new GetFileUrl($this->fs)->handle(new Request(['path' => 'pic.txt'])))->toContain('pic.txt');
+    expect((new GetFileUrl($this->fs))->handle(new Request(['path' => 'pic.txt'])))
+        ->toContain('pic.txt')
+        ->not->toContain('?expires=');
 
-    expect(new GetFileUrl($this->fs)->handle(new Request(['path' => 'pic.txt', 'expires_in_minutes' => 5])))->toContain('pic.txt');
+    $temporary = (new GetFileUrl($this->fs))->handle(new Request(['path' => 'pic.txt', 'expires_in_minutes' => 5]));
+
+    expect($temporary)->toStartWith('Unable to generate a URL for [pic.txt]:')
+        ->and($temporary)->toContain('Temporary URLs are not supported');
+});
+
+test('file url refuses private files', function (): void {
+    $filesystem = Double::for(FilesystemOperator::class);
+    $filesystem->expects('fileExists')->with('secret.txt')->returns(true);
+    $filesystem->expects('visibility')->with('secret.txt')->returns('private');
+
+    $result = (new GetFileUrl($filesystem))->handle(new Request(['path' => 'secret.txt']));
+
+    expect($result)->toStartWith('Unable to generate a URL for [secret.txt]:')
+        ->and($result)->toContain('private visibility');
+});
+
+test('file url encodes path segments', function (): void {
+    Storage::filesystem()->put('my file#.txt', 'x');
+
+    $result = (new GetFileUrl($this->fs))->handle(new Request(['path' => 'my file#.txt']));
+
+    expect($result)->toContain('my%20file%23.txt')
+        ->and($result)->not->toContain('#');
 });
 
 test('file url reports a missing file', function (): void {
@@ -372,6 +397,53 @@ test('agent deletes a file end to end', function (): void {
 
     Storage::filesystem()->assertMissing('photos/photo1.jpg');
     Storage::filesystem()->assertDirectoryEmpty('photos');
+});
+
+test('path traversal cannot read, write, copy or delete outside the root', function (): void {
+    $root = (string)Configure::read('Ai.filesystem.root');
+    $outsideSecret = dirname($root) . DS . 'secret-outside.txt';
+    $outsideEvil = dirname($root) . DS . 'evil.txt';
+    file_put_contents($outsideSecret, 'outside-secret');
+    Storage::filesystem()->put('note.txt', 'inside');
+
+    try {
+        expect((new ReadFile($this->fs))->handle(new Request(['path' => '../secret-outside.txt'])))
+            ->toBe('File [../secret-outside.txt] does not exist.')
+            ->and((new WriteFile($this->fs))->handle(new Request(['path' => '../evil.txt', 'contents' => 'evil'])))
+            ->toBe('Unable to write [../evil.txt].')
+            ->and(file_exists($outsideEvil))->toBeFalse()
+            ->and((new CopyFile($this->fs))->handle(new Request(['from' => 'note.txt', 'to' => '../evil.txt'])))
+            ->toStartWith('Unable to copy [note.txt] to [../evil.txt]:')
+            ->and(file_exists($outsideEvil))->toBeFalse()
+            ->and((new DeleteFile($this->fs))->handle(new Request(['path' => '../secret-outside.txt'])))
+            ->toBe('File [../secret-outside.txt] does not exist.')
+            ->and(file_get_contents($outsideSecret))->toBe('outside-secret');
+    } finally {
+        if (file_exists($outsideSecret)) {
+            unlink($outsideSecret);
+        }
+
+        if (file_exists($outsideEvil)) {
+            unlink($outsideEvil);
+        }
+    }
+});
+
+test('listing outside the root resolves to an empty listing', function (): void {
+    Storage::filesystem()->put('note.txt', 'inside');
+
+    $listing = json_decode((new ListFiles($this->fs))->handle(new Request(['path' => '../'])), true);
+
+    expect($listing['files'])->toBe([])
+        ->and($listing['directories'])->toBe([]);
+});
+
+test('internal dot-dot segments and leading slashes that stay inside the root still resolve', function (): void {
+    Storage::filesystem()->put('note.txt', 'inside');
+    Storage::filesystem()->put('docs/a.txt', 'A');
+
+    expect((new ReadFile($this->fs))->handle(new Request(['path' => 'docs/../note.txt'])))->toBe('inside')
+        ->and((new ReadFile($this->fs))->handle(new Request(['path' => '/note.txt'])))->toBe('inside');
 });
 
 /**

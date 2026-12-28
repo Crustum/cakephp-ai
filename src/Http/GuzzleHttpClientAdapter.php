@@ -150,6 +150,10 @@ class GuzzleHttpClientAdapter implements HttpClientAdapterInterface
      */
     protected function teeStreamingBody(RequestInterface $request, HttpResponseInterface $response): HttpResponseInterface
     {
+        if (EventManager::instance()->listeners('HttpClient.afterSendStream') === []) {
+            return $response;
+        }
+
         $body = $response->getBody();
 
         if (!$body->isReadable()) {

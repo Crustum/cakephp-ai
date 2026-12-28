@@ -79,6 +79,17 @@ class Ai
     }
 
     /**
+     * Whether a manager can be resolved without creating one
+     * (override set, or a container is bound).
+     *
+     * @return bool
+     */
+    public static function hasManager(): bool
+    {
+        return static::$managerOverride instanceof AiManager || static::hasContainer();
+    }
+
+    /**
      * Resolve a class via the container.
      *
      * Empty $parameters → auto-wire. Named $parameters → constructor overrides.

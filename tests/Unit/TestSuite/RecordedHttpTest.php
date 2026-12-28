@@ -45,5 +45,26 @@ test('recorded HTTP detects tool output follow-up requests', function (): void {
     );
 
     expect($request->containsToolOutput())->toBeTrue()
+        ->and($request->containsToolOutput('Weather'))->toBeFalse()
         ->and($request->summary())->toContain('previous_response_id', 'tool_outputs');
+});
+
+test('recorded HTTP matches tool output by call id when the tool name is in the payload', function (): void {
+    $body = [
+        'input' => [
+            ['type' => 'function_call', 'call_id' => 'call-1', 'name' => 'Weather', 'arguments' => '{}'],
+            ['type' => 'function_call_output', 'call_id' => 'call-1', 'output' => 'Sunny'],
+        ],
+    ];
+    $request = new RecordedHttp(
+        'POST',
+        'https://api.openai.com/v1/responses',
+        $body,
+        [],
+        [],
+        json_encode($body) ?: '',
+    );
+
+    expect($request->containsToolOutput('Weather'))->toBeTrue()
+        ->and($request->containsToolOutput('OtherTool'))->toBeFalse();
 });

@@ -172,9 +172,9 @@ class GeminiProvider extends Provider implements AudioProvider, ClassificationPr
             return '(' . match ($filter['type']) {
                 'eq' => $filter['key'] . '=' . $formatValue($filter['value']),
                 'ne' => $filter['key'] . '!=' . $formatValue($filter['value']),
-                'in' => new Collection($filter['value'])->map(fn(mixed $value): string => $filter['key'] . '=' . $formatValue($value))->implode(' OR '),
-                'nin' => new Collection($filter['value'])->map(fn(mixed $value): string => $filter['key'] . '!=' . $formatValue($value))->implode(' AND '),
-                default => '',
+                'in' => (new Collection($filter['value']))->map(fn(mixed $value): string => $filter['key'] . '=' . $formatValue($value))->implode(' OR '),
+                'nin' => (new Collection($filter['value']))->map(fn(mixed $value): string => $filter['key'] . '!=' . $formatValue($value))->implode(' AND '),
+                default => throw new InvalidArgumentException("Invalid metadata filter type [{$filter['type']}]."),
             } . ')';
         })->implode(' AND ');
     }
@@ -268,9 +268,7 @@ class GeminiProvider extends Provider implements AudioProvider, ClassificationPr
      */
     public function classificationGateway(): ClassificationGateway
     {
-        if (!isset($this->classificationGateway)) {
-            $this->classificationGateway = new GeminiClassificationGateway($this->events);
-        }
+        $this->classificationGateway ??= new GeminiClassificationGateway($this->events);
 
         return $this->classificationGateway;
     }
@@ -302,9 +300,7 @@ class GeminiProvider extends Provider implements AudioProvider, ClassificationPr
      */
     public function fileGateway(): FileGateway
     {
-        if (!isset($this->fileGateway)) {
-            $this->fileGateway = new GeminiFileGateway($this->events);
-        }
+        $this->fileGateway ??= new GeminiFileGateway($this->events);
 
         return $this->fileGateway;
     }
@@ -316,9 +312,7 @@ class GeminiProvider extends Provider implements AudioProvider, ClassificationPr
      */
     public function storeGateway(): StoreGateway
     {
-        if (!isset($this->storeGateway)) {
-            $this->storeGateway = new GeminiStoreGateway($this->events);
-        }
+        $this->storeGateway ??= new GeminiStoreGateway($this->events);
 
         return $this->storeGateway;
     }

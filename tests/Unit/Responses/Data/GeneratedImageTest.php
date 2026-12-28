@@ -46,3 +46,29 @@ test('generated image to string returns decoded content', function (): void {
 
     expect((string)$image)->toBe('Test');
 });
+
+test('generated images get distinct storage names per instance', function (): void {
+    $dir = sys_get_temp_dir() . DS . 'ai-generated-image-' . uniqid();
+    mkdir($dir, 0755, true);
+
+    try {
+        $png = new GeneratedImage(base64_encode('png-bytes'), 'image/png');
+        $jpeg = new GeneratedImage(base64_encode('jpeg-bytes'), 'image/jpeg');
+
+        $pngPath = $png->store($dir);
+        $jpegPath = $jpeg->store($dir);
+
+        expect($pngPath)->not->toBeFalse()
+            ->and($jpegPath)->not->toBe($pngPath)
+            ->and(str_ends_with((string)$pngPath, '.png'))->toBeTrue()
+            ->and(str_ends_with((string)$jpegPath, '.jpg'))->toBeTrue()
+            ->and(file_get_contents((string)$pngPath))->toBe('png-bytes')
+            ->and(file_get_contents((string)$jpegPath))->toBe('jpeg-bytes')
+            ->and($png->store($dir))->toBe($pngPath);
+    } finally {
+        foreach (glob($dir . DS . '*') ?: [] as $file) {
+            unlink($file);
+        }
+        rmdir($dir);
+    }
+});

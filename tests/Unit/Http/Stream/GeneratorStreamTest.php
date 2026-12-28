@@ -167,10 +167,21 @@ test('isSeekable reports true and rewind is a no-op', function (): void {
     expect($stream->getContents())->toBe('abc');
 });
 
-test('seek throws a runtime exception', function (): void {
-    $stream = generatorStream(['abc']);
+test('rewind after reading has begun throws instead of silently discarding read data', function (): void {
+    $stream = generatorStream(['abcdef']);
 
-    expect(fn() => $stream->seek(0))->toThrow(RuntimeException::class, 'not seekable');
+    expect($stream->read(2))->toBe('ab')
+        ->and(fn() => $stream->rewind())->toThrow(RuntimeException::class, 'cannot be rewound');
+});
+
+test('seek to zero before reading is a no-op like rewind, other seeks throw', function (): void {
+    $stream = generatorStream(['abcdef']);
+
+    $stream->seek(0);
+
+    expect($stream->read(2))->toBe('ab')
+        ->and(fn() => $stream->seek(0))->toThrow(RuntimeException::class, 'not seekable')
+        ->and(fn() => $stream->seek(2))->toThrow(RuntimeException::class, 'not seekable');
 });
 
 test('isWritable reports false and write throws a runtime exception', function (): void {

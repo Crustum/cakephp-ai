@@ -24,6 +24,28 @@ class BakeAgentCommand extends BakeAiCommand
     public string $pathFragment = 'Ai/Agents/';
 
     /**
+     * Whether the structured-output question was answered affirmatively.
+     */
+    private bool $structuredConfirmed = false;
+
+    /**
+     * @inheritDoc
+     */
+    #[Override]
+    public function execute(): ?int
+    {
+        if (!$this->args->getOption('structured')) {
+            $this->structuredConfirmed = strtolower($this->io->askChoice(
+                'Will your agent generate structured output?',
+                ['y', 'n'],
+                'n',
+            )) === 'y';
+        }
+
+        return parent::execute();
+    }
+
+    /**
      * @inheritDoc
      */
     protected function typeLabel(): string
@@ -45,7 +67,7 @@ class BakeAgentCommand extends BakeAiCommand
      */
     protected function templateName(): string
     {
-        if ($this->args->getOption('structured')) {
+        if ($this->args->getOption('structured') || $this->structuredConfirmed) {
             return 'Agent/structured_agent';
         }
 

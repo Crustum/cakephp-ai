@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Crustum\Ai\Providers\Trait;
 
 use Crustum\Ai\Contracts\Gateway\ImageGateway;
+use LogicException;
 
 /**
  * Provides image gateway access for AI providers.
@@ -19,7 +20,8 @@ trait HasImageGatewayTrait
      */
     public function imageGateway(): ImageGateway
     {
-        return $this->imageGateway ?? $this->gateway;
+        return $this->imageGateway ?? $this->gateway
+            ?? throw new LogicException(sprintf('No image gateway configured on [%s].', static::class));
     }
 
     /**

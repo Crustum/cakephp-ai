@@ -119,20 +119,29 @@ trait HandlesFailoverErrorsTrait
     {
         $status = $response->getStatusCode();
 
+        $json = $response->getJson();
+        $providerMessage = is_array($json) ? Hash::get($json, 'error.message') : null;
+        $previous = new ClientException(
+            is_string($providerMessage) && $providerMessage !== ''
+                ? $providerMessage
+                : 'HTTP request returned status code ' . $status,
+            $status,
+        );
+
         if ($this->isInvalidApiKey($response)) {
-            throw InvalidApiKeyException::forProvider($providerName, $status);
+            throw InvalidApiKeyException::forProvider($providerName, $status, $previous, $response->getStringBody());
         }
 
         if ($this->isInsufficientCredits($response)) {
-            throw InsufficientCreditsException::forProvider($providerName, $status);
+            throw InsufficientCreditsException::forProvider($providerName, $status, $previous);
         }
 
         if ($status === 429) {
-            throw RateLimitedException::forProvider($providerName, $status);
+            throw RateLimitedException::forProvider($providerName, $status, $previous);
         }
 
         if (in_array($status, $this->overloadedStatusCodes(), true)) {
-            throw ProviderOverloadedException::forProvider($providerName, $status);
+            throw ProviderOverloadedException::forProvider($providerName, $status, $previous);
         }
 
         $patterns = $this->insufficientCreditPatterns();
@@ -145,13 +154,19 @@ trait HandlesFailoverErrorsTrait
 
                 foreach ($patterns as $pattern) {
                     if (str_contains($message, (string)$pattern)) {
-                        throw InsufficientCreditsException::forProvider($providerName, $status);
+                        throw InsufficientCreditsException::forProvider($providerName, $status, $previous);
                     }
                 }
             }
         }
 
-        throw new ClientException('HTTP request returned status code ' . $status, $status);
+        $json = $response->getJson();
+        $providerMessage = is_array($json) ? Hash::get($json, 'error.message') : null;
+        $message = is_string($providerMessage) && $providerMessage !== ''
+            ? $providerMessage
+            : 'HTTP request returned status code ' . $status;
+
+        throw new ClientException($message, $status);
     }
 
     /**
@@ -209,11 +224,13 @@ trait HandlesFailoverErrorsTrait
     /**
      * The error codes or types that indicate insufficient credits or quota on a 429 response.
      *
+     * OpenAI sends these with a 429 status, and may still use
+     * insufficient_quota as the error type.
+     *
      * @return list<string>
      */
     protected function insufficientCreditCodes(): array
     {
-        // OpenAI sends these with a 429 status, and may still use "insufficient_quota" as the error type.
         return [
             'insufficient_quota',
             'credit_balance_exhausted',

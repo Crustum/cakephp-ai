@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Crustum\Ai\Test\Support\Database;
 
 use Cake\Core\Configure;
+use Crustum\Ai\Enums\MessageStatus;
 
 /**
  * Conversation test helpers.
@@ -84,6 +85,8 @@ class ConversationSchema
                 $data[$field] = is_array($decoded) ? $decoded : [];
             }
         }
+
+        $data['status'] ??= MessageStatus::Completed->value;
 
         if (array_key_exists('usage', $data) && !array_key_exists('usage_data', $data)) {
             $data['usage_data'] = is_string($data['usage']) ? (json_decode($data['usage'], true) ?? []) : $data['usage'];

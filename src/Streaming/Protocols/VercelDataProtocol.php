@@ -4,10 +4,6 @@ declare(strict_types=1);
 namespace Crustum\Ai\Streaming\Protocols;
 
 use Cake\Http\Response;
-use Crustum\Ai\Exception\InsufficientCreditsException;
-use Crustum\Ai\Exception\ProviderConnectionException;
-use Crustum\Ai\Exception\ProviderOverloadedException;
-use Crustum\Ai\Exception\RateLimitedException;
 use Crustum\Ai\Http\Stream\VercelProtocolStreamResponse;
 use Crustum\Ai\Responses\Data\TextUsage;
 use Crustum\Ai\Responses\Data\UrlCitation;
@@ -30,8 +26,8 @@ use Crustum\Ai\Streaming\Event\ToolInputDelta;
 use Crustum\Ai\Streaming\Event\ToolInputError;
 use Crustum\Ai\Streaming\Event\ToolInputStart;
 use Crustum\Ai\Streaming\Event\ToolResult;
+use Crustum\Ai\Vercel\Vercel;
 use Generator;
-use Throwable;
 
 /**
  * The Vercel AI SDK data stream protocol.
@@ -68,7 +64,9 @@ class VercelDataProtocol extends StreamProtocol
     /**
      * Get the protocol parts that represent the given response's events.
      *
-     * Resets and advances the stream state machine while streaming.
+     * Resets and advances the stream state machine while streaming. Data a
+     * tool returns for the client travels in its own data part beside the
+     * tool output the model reads.
      *
      * @param \Crustum\Ai\Responses\StreamableAgentResponse $response Streamable response
      * @return \Generator<int, array<string, mixed>>
@@ -115,6 +113,7 @@ class VercelDataProtocol extends StreamProtocol
                         'toolCallId' => $pendingApproval->id,
                         'approvalId' => $pendingApproval->id,
                         'reason' => $pendingApproval->reason,
+                        ...array_filter(['approvalDescriptor' => array_filter(['inputSchema' => $pendingApproval->inputSchema, 'data' => $pendingApproval->data])]),
                     ]);
                 }
 
@@ -135,6 +134,10 @@ class VercelDataProtocol extends StreamProtocol
             }
 
             yield from $this->yieldPart($part);
+
+            if ($part['type'] === 'tool-output-available' && $event instanceof ToolResult && $event->toolResult->data !== null) {
+                yield from $this->yieldPart(Vercel::toolDataPart($event->toolResult->id, $event->toolResult->data));
+            }
         }
 
         if ($this->started && !$this->errored) {
@@ -151,44 +154,7 @@ class VercelDataProtocol extends StreamProtocol
      */
     protected function maskedErrorParts(): Generator
     {
-        yield from $this->yieldPart([
-            'type' => 'error',
-            'errorText' => $this->maskedErrorMessage(),
-            'errorCode' => $this->maskedErrorType(),
-        ]);
-    }
-
-    /**
-     * Map the interrupting failure to a client-facing error code.
-     *
-     * @return string
-     */
-    protected function maskedErrorType(): string
-    {
-        return match (true) {
-            $this->failure instanceof RateLimitedException => 'rate_limited',
-            $this->failure instanceof InsufficientCreditsException => 'insufficient_credits',
-            $this->failure instanceof ProviderOverloadedException => 'provider_overloaded',
-            $this->failure instanceof ProviderConnectionException => 'connection_error',
-            default => 'stream_error',
-        };
-    }
-
-    /**
-     * Resolve the client-facing error message for the interrupting failure.
-     *
-     * Known provider/transport errors surface their real message; unexpected
-     * failures are masked to avoid leaking internal details.
-     *
-     * @return string
-     */
-    protected function maskedErrorMessage(): string
-    {
-        if ($this->maskedErrorType() === 'stream_error' || !$this->failure instanceof Throwable) {
-            return 'An error occurred.';
-        }
-
-        return $this->failure->getMessage();
+        yield from $this->yieldPart(['type' => 'error', 'errorText' => 'An error occurred.']);
     }
 
     /**

@@ -178,7 +178,27 @@ class OpenRouterProvider extends Provider implements AudioProvider, Classificati
      */
     public function defaultTextModel(): string
     {
-        return $this->config['models']['text']['default'] ?? $this->config['models']['text'] ?? 'anthropic/claude-sonnet-5.5';
+        return $this->configuredDefaultModel('text', 'anthropic/claude-sonnet-5.5');
+    }
+
+    /**
+     * Resolve the configured default model for a section.
+     *
+     * @param string $section Model section name
+     * @param string $fallback Fallback model name
+     * @return string
+     */
+    protected function configuredDefaultModel(string $section, string $fallback): string
+    {
+        $model = $this->config['models'][$section] ?? null;
+
+        if (is_string($model) && $model !== '') {
+            return $model;
+        }
+
+        $default = is_array($model) ? ($model['default'] ?? null) : null;
+
+        return is_string($default) && $default !== '' ? $default : $fallback;
     }
 
     /**
@@ -218,7 +238,7 @@ class OpenRouterProvider extends Provider implements AudioProvider, Classificati
      */
     public function defaultImageModel(): string
     {
-        return $this->config['models']['image']['default'] ?? $this->config['models']['image'] ?? 'google/gemini-3.1-flash-image';
+        return $this->configuredDefaultModel('image', 'google/gemini-3.1-flash-image');
     }
 
     /**
@@ -258,7 +278,7 @@ class OpenRouterProvider extends Provider implements AudioProvider, Classificati
      */
     public function defaultAudioModel(): string
     {
-        return $this->config['models']['audio']['default'] ?? $this->config['models']['audio'] ?? 'google/gemini-3.8-flash-lite-tts';
+        return $this->configuredDefaultModel('audio', 'google/gemini-3.8-flash-lite-tts');
     }
 
     /**
@@ -278,7 +298,7 @@ class OpenRouterProvider extends Provider implements AudioProvider, Classificati
      */
     public function defaultTranscriptionModel(): string
     {
-        return $this->config['models']['transcription']['default'] ?? $this->config['models']['transcription'] ?? 'openai/gpt-transcribe';
+        return $this->configuredDefaultModel('transcription', 'openai/gpt-transcribe');
     }
 
     /**
@@ -288,7 +308,7 @@ class OpenRouterProvider extends Provider implements AudioProvider, Classificati
      */
     public function defaultEmbeddingsModel(): string
     {
-        return $this->config['models']['embeddings']['default'] ?? $this->config['models']['embeddings'] ?? 'google/gemini-embedding-001';
+        return $this->configuredDefaultModel('embeddings', 'google/gemini-embedding-001');
     }
 
     /**
@@ -308,9 +328,7 @@ class OpenRouterProvider extends Provider implements AudioProvider, Classificati
      */
     public function fileGateway(): FileGateway
     {
-        if (!isset($this->fileGateway)) {
-            $this->fileGateway = new OpenRouterFileGateway();
-        }
+        $this->fileGateway ??= new OpenRouterFileGateway();
 
         return $this->fileGateway;
     }
@@ -322,9 +340,7 @@ class OpenRouterProvider extends Provider implements AudioProvider, Classificati
      */
     public function classificationGateway(): ClassificationGateway
     {
-        if (!isset($this->classificationGateway)) {
-            $this->classificationGateway = new OpenRouterClassificationGateway();
-        }
+        $this->classificationGateway ??= new OpenRouterClassificationGateway();
 
         return $this->classificationGateway;
     }

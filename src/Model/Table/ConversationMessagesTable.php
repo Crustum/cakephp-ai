@@ -6,9 +6,11 @@ namespace Crustum\Ai\Model\Table;
 use ArrayObject;
 use Cake\Core\Configure;
 use Cake\Database\Type\EnumType;
+use Cake\Database\TypeFactory;
 use Cake\Event\EventInterface;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
+use Crustum\Ai\Database\Type\UnescapedJsonType;
 use Crustum\Ai\Enums\MessageStatus;
 use Crustum\Ai\Model\Entity\ConversationMessage;
 use Override;
@@ -49,11 +51,15 @@ class ConversationMessagesTable extends Table
             'foreignKey' => 'conversation_id',
         ]);
 
+        if (TypeFactory::getMapped('ai-unescaped-json') !== UnescapedJsonType::class) {
+            TypeFactory::map('ai-unescaped-json', UnescapedJsonType::class);
+        }
+
         $schema = $this->getSchema();
 
         foreach (['attachments', 'steps', 'usage_data', 'meta'] as $field) {
             if ($schema->hasColumn($field)) {
-                $schema->setColumnType($field, 'json');
+                $schema->setColumnType($field, 'ai-unescaped-json');
             }
         }
 

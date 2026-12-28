@@ -13,6 +13,11 @@ use Crustum\Ai\Providers\Provider;
 class AddingFileToStore extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.addingFileToStore';
+
+    /**
      * Constructor.
      *
      * @param string $invocationId Invocation identifier

@@ -15,6 +15,11 @@ use Throwable;
 class AudioFailed extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.audioFailed';
+
+    /**
      * Constructor.
      *
      * @param string $invocationId Invocation identifier

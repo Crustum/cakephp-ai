@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Providers\Trait;
 
-use Cake\Utility\Text;
 use Closure;
 use Crustum\Ai\Ai;
 use Crustum\Ai\Contracts\Agent;
@@ -31,6 +30,7 @@ use Crustum\Ai\Responses\StructuredAgentResponse;
 use Crustum\Ai\Responses\StructuredTextResponse;
 use Crustum\Ai\Tools\AgentTool;
 use Crustum\Ai\Tools\LoadSkill;
+use Crustum\Ai\Utility\Uuid;
 use Crustum\JsonSchema\JsonSchemaTypeFactory;
 use Throwable;
 
@@ -49,7 +49,7 @@ trait GeneratesTextTrait
      */
     public function prompt(AgentPrompt $prompt): AgentResponse
     {
-        $invocationId = $prompt->invocationId ?? Text::uuid();
+        $invocationId = $prompt->invocationId ?? Uuid::v7();
 
         $resolvedApprovalResults = null;
 
@@ -237,6 +237,9 @@ trait GeneratesTextTrait
     /**
      * Dispatch the terminal failure event for a run, unless the caller may still retry it against another provider.
      *
+     * A failoverable exception is only terminal once the caller has run
+     * out of providers to try.
+     *
      * @param string $invocationId Invocation ID
      * @param \Crustum\Ai\Prompts\AgentPrompt $prompt Agent prompt
      * @param \Throwable $exception The failure
@@ -244,7 +247,6 @@ trait GeneratesTextTrait
      */
     protected function recordAgentFailure(string $invocationId, AgentPrompt $prompt, Throwable $exception, bool $retryable = true): void
     {
-        // A failoverable exception is only terminal once the caller has run out of providers to try.
         if ($retryable && $prompt->willRetry($exception)) {
             return;
         }

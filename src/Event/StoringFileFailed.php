@@ -15,6 +15,11 @@ use Throwable;
 class StoringFileFailed extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.storingFileFailed';
+
+    /**
      * Constructor.
      *
      * @param string $invocationId Invocation identifier

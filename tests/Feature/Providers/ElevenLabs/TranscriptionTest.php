@@ -37,11 +37,10 @@ test('transcription sends a remote audio url as source_url instead of downloadin
 
     aiAssertHttpSentCount(1);
     aiAssertHttpSent(fn(AiHttpRequest $request): bool => $request->url() === 'https://api.elevenlabs.io/v1/speech-to-text'
-        && !$request->isMultipart()
-        && ($body = json_decode($request->body(), true))
-        && ($body['source_url'] ?? null) === 'https://example.com/audio.mp3'
-        && ($body['model_id'] ?? null) === 'scribe_v2'
-        && !array_key_exists('file', $body));
+        && $request->isMultipart()
+        && multipartField($request, 'source_url') === 'https://example.com/audio.mp3'
+        && multipartField($request, 'model_id') === 'scribe_v2'
+        && collect($request->attachments)->filter(fn($attachment): bool => ($attachment['field'] ?? null) === 'file')->toList() === []);
 });
 
 test('transcription uploads local audio as a file without a source_url', function (): void {

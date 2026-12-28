@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use Crustum\Ai\Enums\Lab;
+use Crustum\Ai\Files\RemoteAudio;
 use Crustum\Ai\Job\GenerateTranscriptionJob;
 use Crustum\Ai\Prompts\QueuedTranscriptionPrompt;
 use Crustum\Ai\Prompts\TranscriptionPrompt;
@@ -223,4 +224,19 @@ test('queued transcription timeout is recorded', function (): void {
     Transcription::fromPath('/path/to/audio.mp3')->timeout(90)->queue();
 
     Transcription::assertQueued(fn(QueuedTranscriptionPrompt $prompt): bool => $prompt->timeout === 90);
+});
+
+test('remote audio can be queued after its content was fetched', function (): void {
+    Transcription::fake();
+    aiHttpFake(['example.com/*' => aiHttpResponse('audio', 200, ['Content-Type' => 'audio/mpeg'])]);
+
+    $audio = new RemoteAudio('https://example.com/audio.mp3');
+    $audio->mimeType();
+
+    $audio->transcription()->queue();
+
+    Transcription::assertQueued(fn(QueuedTranscriptionPrompt $prompt): bool => $prompt->audio->url === 'https://example.com/audio.mp3');
+
+    $restored = unserialize(serialize($audio));
+    expect($restored->mimeType())->toBe('audio/mpeg');
 });

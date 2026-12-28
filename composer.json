@@ -44,7 +44,6 @@
         "pestphp/pest-plugin-type-coverage": "^4.0 | ^5.0",
         "phpstan/phpstan": "^2.3",
         "rector/rector": "^2.8"
-
     },
     "autoload": {
         "psr-4": {
@@ -83,7 +82,7 @@
         ],
         "cs-check": "phpcs -p --standard=phpcs.xml src/ tests/",
         "cs-fix": "phpcbf --standard=phpcs.xml src/ tests/",
-        "test": "pest --compact",
+        "test": "pest --compact --exclude-group integration",
         "test:unit": "pest --compact --testsuite=Unit",
         "test:integration": "pest --compact --testsuite=Integration",
         "test:coverage": "pest --coverage",
@@ -105,10 +104,6 @@
     "minimum-stability": "dev",
     "prefer-stable": true,
     "repositories": [
-        {
-            "type": "vcs",
-            "url": "git@github.com:skie/cakephp-queue.git"
-        }
     ],
     "config": {
         "allow-plugins": {

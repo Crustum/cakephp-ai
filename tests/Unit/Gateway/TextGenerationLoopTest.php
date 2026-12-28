@@ -13,6 +13,7 @@ use Crustum\Ai\Contracts\HasStructuredOutput;
 use Crustum\Ai\Contracts\Providers\SupportsToolSearch;
 use Crustum\Ai\Contracts\Providers\SupportsWebSearch;
 use Crustum\Ai\Contracts\Providers\TextProvider;
+use Crustum\Ai\Contracts\RunProviderEnricher;
 use Crustum\Ai\Event\InvokingTool;
 use Crustum\Ai\Event\ToolInvoked;
 use Crustum\Ai\Exception\NoSuchToolException;
@@ -1182,6 +1183,83 @@ test('it allows a single tool search wrapper on a supporting provider', function
 
     expect($gateway->generateCalls)->toBe(1)
         ->and($response->text)->toBe('done');
+});
+
+test('it enriches an enriching provider once per generation run and forwards the run context', function (): void {
+    $enriched = textGenerationLoopProvider();
+    $context = new RunContext(
+        'invocation-1',
+        Double::for(Agent::class),
+        textGenerationLoopProvider(),
+        'model',
+        new EventManager(),
+    );
+    $provider = Double::for(TextProvider::class, RunProviderEnricher::class);
+    $provider->allows('name')->returns('fake');
+    $provider->expects('enrichProviderForRun')->with($provider, $context)->returns($enriched);
+    $gateway = new TextGenerationLoopFakeGateway([
+        new StepResponse('', [new ToolCall('call-1', 'TextGenerationLoopCountingTool', [], 'call-1')], FinishReason::ToolCalls, new TextUsage(), new Meta('fake', 'model')),
+        new StepResponse('done', [], FinishReason::Stop, new TextUsage(), new Meta('fake', 'model')),
+    ]);
+
+    $response = (new TextGenerationLoop($gateway))->generate(
+        $provider,
+        'model',
+        null,
+        [],
+        [new TextGenerationLoopCountingTool()],
+        null,
+        new TextGenerationOptions(maxSteps: 2),
+        context: $context,
+    );
+
+    expect($gateway->generateCalls)->toBe(2)
+        ->and($gateway->providers)->toBe([$enriched, $enriched])
+        ->and($response->text)->toBe('done');
+});
+
+test('it enriches an enriching provider once per streamed run', function (): void {
+    $enriched = textGenerationLoopProvider();
+    $provider = Double::for(TextProvider::class, RunProviderEnricher::class);
+    $provider->allows('name')->returns('fake');
+    $provider->expects('enrichProviderForRun')->returns($enriched);
+    $toolCall = new ToolCall('call-1', 'TextGenerationLoopCountingTool', [], 'call-1');
+    $gateway = new TextGenerationLoopFakeGateway(streams: [
+        textGenerationLoopStreamStep(
+            events: [new ToolCallEvent('tool-call-event', $toolCall, time())],
+            returns: new StepResponse('', [$toolCall], FinishReason::ToolCalls, new TextUsage(), new Meta('fake', 'model')),
+        ),
+        textGenerationLoopStreamStep(
+            events: [new TextDelta('text-delta', 'message-1', 'Done', time())],
+            returns: new StepResponse('Done', [], FinishReason::Stop, new TextUsage(), new Meta('fake', 'model')),
+        ),
+    ]);
+
+    $events = iterator_to_array((new TextGenerationLoop($gateway))->stream(
+        'invocation-1',
+        $provider,
+        'model',
+        null,
+        [],
+        [new TextGenerationLoopCountingTool()],
+        null,
+        new TextGenerationOptions(maxSteps: 2),
+    ));
+
+    expect($gateway->streamCalls)->toBe(2)
+        ->and($gateway->providers)->toBe([$enriched, $enriched])
+        ->and(collect($events)->filter(fn($item): bool => $item instanceof StreamEnd))->toHaveCount(1);
+});
+
+test('it passes a plain provider to the gateway unchanged', function (): void {
+    $provider = textGenerationLoopProvider();
+    $gateway = new TextGenerationLoopFakeGateway([
+        new StepResponse('hi', [], FinishReason::Stop, new TextUsage(), new Meta('fake', 'model')),
+    ]);
+
+    (new TextGenerationLoop($gateway))->generate($provider, 'model', null, [], []);
+
+    expect($gateway->providers)->toBe([$provider]);
 });
 
 /** @param  array<int, object>  $events */

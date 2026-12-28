@@ -1,13 +1,20 @@
 <?php
 declare(strict_types=1);
 
+use Cake\Core\Configure;
+use Crustum\Ai\Ai;
+use Crustum\Ai\Attributes\MaxSteps;
 use Crustum\Ai\Contracts\Agent;
+use Crustum\Ai\Contracts\HasTools;
 use Crustum\Ai\Prompts\AgentPrompt;
 use Crustum\Ai\Responses\Data\ToolCall;
+use Crustum\Ai\Storage\DatabaseConversationStore;
 use Crustum\Ai\Test\Fixtures\Agents\DelegatingAgent;
 use Crustum\Ai\Test\Fixtures\Agents\MiddleManagerAgent;
 use Crustum\Ai\Test\Fixtures\Agents\OrchestratorAgent;
+use Crustum\Ai\Test\Fixtures\Agents\RememberingAssistantAgent;
 use Crustum\Ai\Test\Fixtures\Agents\ResearchAgent;
+use Crustum\Ai\Test\Support\Database\ConversationTable;
 use Crustum\Ai\Tools\AgentTool;
 use Crustum\Ai\Trait\PromptableTrait;
 
@@ -142,3 +149,64 @@ test('nested agent delegates through a middle manager to a research agent', func
         ->and($response->toolResults)->toHaveCount(1)
         ->and($response->toolResults->first()->result)->toBe('Research delegated.');
 });
+
+test('each delegation to a remembering sub-agent starts its own conversation', function (string $method): void {
+    Configure::write('Ai.conversations.connection', 'test');
+    Configure::write('Ai.conversations.tables.conversations', 'agent_conversations');
+    Configure::write('Ai.conversations.tables.messages', 'agent_conversation_messages');
+    Ai::manager()->setConversationStore(new DatabaseConversationStore());
+
+    $subAgent = (new RememberingAssistantAgent())->forUser((object)['id' => '11111111-1111-4111-8111-111111111111']);
+
+    $parent = new #[MaxSteps(3)] class ($subAgent) implements Agent, HasTools
+    {
+        use PromptableTrait;
+
+        public function __construct(protected Agent $subAgent)
+        {
+        }
+
+        public function instructions(): string
+        {
+            return '';
+        }
+
+        public function tools(): iterable
+        {
+            return [$this->subAgent];
+        }
+    };
+
+    $parent::fake([
+        new ToolCall('call_1', 'RememberingAssistantAgent', ['task' => 'First task']),
+        new ToolCall('call_2', 'RememberingAssistantAgent', ['task' => 'Second task']),
+        'Done.',
+    ]);
+
+    RememberingAssistantAgent::fake(['First result', 'Second result']);
+
+    if ($method === 'stream') {
+        foreach ($parent->stream('Delegate both tasks') as $event) {
+        }
+    } else {
+        $parent->prompt('Delegate both tasks');
+    }
+
+    $conversations = ConversationTable::query('agent_conversations')
+        ->execute()
+        ->fetchAll('assoc');
+
+    $contents = fn(string $conversationId): array => array_map(
+        fn(array $row): string => (string)$row['content'],
+        ConversationTable::query('agent_conversation_messages')
+            ->where(['conversation_id' => $conversationId])
+            ->orderBy('id')
+            ->execute()
+            ->fetchAll('assoc'),
+    );
+
+    $pairs = array_map(fn(array $row): array => $contents((string)$row['id']), $conversations);
+    sort($pairs);
+
+    expect($pairs)->toBe([['First task', 'First result'], ['Second task', 'Second result']]);
+})->with(['prompt', 'stream']);

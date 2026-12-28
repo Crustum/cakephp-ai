@@ -60,7 +60,7 @@ class GetFileUrl extends FilesystemTool
                 ->description('The file path, relative to the disk root.')
                 ->required(),
             'expires_in_minutes' => $schema->integer()
-                ->description("Number of minutes a temporary signed URL stays valid, or null for the disk's standard (non-expiring) URL.")
+                ->description('Number of minutes a temporary URL stays valid, or null for the standard (non-expiring) URL. When the configured filesystem does not support temporary URLs, an explanatory message is returned instead.')
                 ->nullable()
                 ->required(),
         ];

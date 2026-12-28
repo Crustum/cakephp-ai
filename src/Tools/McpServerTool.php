@@ -13,6 +13,7 @@ use Crustum\JsonSchema\Contracts\JsonSchema;
 use Crustum\Mcp\Request as McpRequest;
 use Crustum\Mcp\Response as McpResponse;
 use Crustum\Mcp\ResponseFactory as McpResponseFactory;
+use Crustum\Mcp\Server\ContainerInvoker;
 use Crustum\Mcp\Server\Content\ResourceLink;
 use Crustum\Mcp\Server\Tool as McpServerToolContract;
 use Crustum\Mcp\Support\ContainerRegistry;
@@ -93,14 +94,30 @@ class McpServerTool implements Approvable, Tool
 
         $container = ContainerRegistry::getInstance();
         $mcpRequest = new McpRequest($request->toArray());
+
+        $previousRequest = null;
+        if ($container->has(McpContainerBindings::REQUEST)) {
+            $previous = $container->get(McpContainerBindings::REQUEST);
+            $previousRequest = $previous instanceof McpRequest ? $previous : null;
+        }
+
+        if ($mcpRequest->getIdentity() === null && $previousRequest?->getIdentity() !== null) {
+            $mcpRequest->setIdentity($previousRequest->getIdentity());
+        }
+
         McpContainerBindings::bindRequest($container, $mcpRequest);
 
         try {
-            $response = $this->tool->handle($mcpRequest);
+            $invoker = new ContainerInvoker($container);
+            $response = $invoker->call([$this->tool, 'handle'], ['request' => $mcpRequest]);
 
             return $this->convertResponse($response);
         } finally {
             McpContainerBindings::releaseRequest($container);
+
+            if ($previousRequest instanceof McpRequest) {
+                McpContainerBindings::bindRequest($container, $previousRequest);
+            }
         }
     }
 
@@ -203,6 +220,7 @@ class McpServerTool implements Approvable, Tool
         $text = '';
         $appUri = null;
         $isError = false;
+        $found = false;
 
         foreach (array_reverse($responses) as $response) {
             if ($response->isNotification()) {
@@ -217,17 +235,18 @@ class McpServerTool implements Approvable, Tool
                 continue;
             }
 
-            if ($text === '') {
+            if (!$found) {
+                $found = true;
                 $text = (string)$content;
                 $isError = $response->isError();
             }
 
-            if ($text !== '' && $appUri !== null) {
+            if ($appUri !== null) {
                 break;
             }
         }
 
-        if ($text === '' && $appUri === null) {
+        if (!$found && $appUri === null) {
             return '';
         }
 

@@ -16,6 +16,8 @@ use InvalidArgumentException;
  */
 trait ResolvesInlineImagesTrait
 {
+    use ReadsUploadStreamsTrait;
+
     /**
      * Resolve an attachment to an image with its content and MIME type.
      *
@@ -29,7 +31,7 @@ trait ResolvesInlineImagesTrait
     {
         $image = $attachment instanceof UploadedFile
             ? new Base64Image(
-                base64_encode($attachment->getStream()->getContents()),
+                base64_encode($this->uploadStreamContents($attachment)),
                 $attachment->getClientMediaType() ?: null,
             )
             : $attachment;

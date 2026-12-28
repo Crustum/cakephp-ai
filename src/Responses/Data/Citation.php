@@ -23,5 +23,8 @@ abstract class Citation
     /**
      * @return array<string, mixed>
      */
-    abstract public function toArray(): array;
+    public function toArray(): array
+    {
+        return ['title' => $this->title];
+    }
 }

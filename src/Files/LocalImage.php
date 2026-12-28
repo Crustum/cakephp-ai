@@ -30,7 +30,7 @@ class LocalImage extends Image implements JsonSerializable, StorableFile
         public string $path,
         ?string $mimeType = null,
     ) {
-        if (empty(trim($path))) {
+        if (trim($path) === '') {
             throw new InvalidArgumentException('Image file path cannot be empty.');
         }
 

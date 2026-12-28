@@ -26,6 +26,29 @@ test('search results are returned', function (): void {
     expect(str_contains($results, json_encode($data, JSON_PRETTY_PRINT)))->toBeTrue();
 });
 
+test('builder-like results are materialized through get', function (): void {
+    $builderLike = new class {
+        /**
+         * @return array<int, array<string, int|string>>
+         */
+        public function get(): array
+        {
+            return [
+                ['id' => 1, 'query' => 'Test query'],
+                ['id' => 2, 'query' => 'Test query'],
+            ];
+        }
+    };
+
+    $search = new SimilaritySearch(using: fn(string $query): object => $builderLike);
+
+    $results = $search->handle(new Request([
+        'query' => 'Test query',
+    ]));
+
+    expect($results)->toContain('Test query');
+});
+
 test('subclasses can override the search using the tool request', function (): void {
     $search = new class extends SimilaritySearch
     {

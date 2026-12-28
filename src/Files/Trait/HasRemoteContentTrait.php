@@ -86,6 +86,20 @@ trait HasRemoteContentTrait
     }
 
     /**
+     * Prepare the instance for serialization, discarding the unserializable fetched response.
+     *
+     * @return array<string, mixed>
+     */
+    public function __serialize(): array
+    {
+        $vars = get_mangled_object_vars($this);
+
+        unset($vars["\0*\0response"]);
+
+        return $vars;
+    }
+
+    /**
      * Get string representation.
      *
      * @return string

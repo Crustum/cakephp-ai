@@ -79,25 +79,83 @@ class Conversation extends Entity
     }
 
     /**
+     * Memoised participant resolution, keyed by the type/id it was resolved for.
+     */
+    private ?object $resolvedParticipant = null;
+
+    private ?string $resolvedParticipantKey = null;
+
+    /**
      * Resolve the conversation participant through its polymorphic relationship.
+     *
+     * The result is memoised per participant type/id pair, so repeated
+     * access does not re-query; changing the participant key re-resolves.
      *
      * @return object|null
      */
     protected function _getParticipant(): ?object
     {
-        if (empty($this->participant_type) || empty($this->participant_id)) {
+        $key = $this->participantCacheKey();
+
+        if ($key === null) {
             return null;
+        }
+
+        if ($this->resolvedParticipantKey === $key) {
+            return $this->resolvedParticipant;
         }
 
         $table = $this->resolveParticipantTable();
 
-        if (!$table instanceof Table) {
+        $resolved = $table instanceof Table
+            ? $table->find()
+                ->where([$table->getPrimaryKey() => $this->participant_id])
+                ->first()
+            : null;
+
+        $this->resolvedParticipant = $resolved;
+        $this->resolvedParticipantKey = $key;
+
+        return $resolved;
+    }
+
+    /**
+     * Store an externally resolved participant (see ConversationsTable::loadParticipants()).
+     *
+     * @param object|null $participant Participant entity or null when unresolvable
+     * @return void
+     */
+    public function setResolvedParticipant(?object $participant): void
+    {
+        $this->resolvedParticipant = $participant;
+        $this->resolvedParticipantKey = $this->participantCacheKey();
+    }
+
+    /**
+     * Resolve the table for the stored participant type.
+     *
+     * @return \Cake\ORM\Table|null
+     */
+    public function participantTable(): ?Table
+    {
+        return $this->resolveParticipantTable();
+    }
+
+    /**
+     * Cache key for the memoised participant resolution.
+     *
+     * @return string|null
+     */
+    protected function participantCacheKey(): ?string
+    {
+        $type = $this->participant_type;
+        $id = $this->participant_id;
+
+        if (!is_string($type) || $type === '' || $id === null || $id === '') {
             return null;
         }
 
-        return $table->find()
-            ->where([$table->getPrimaryKey() => $this->participant_id])
-            ->first();
+        return $type . '#' . $id;
     }
 
     /**

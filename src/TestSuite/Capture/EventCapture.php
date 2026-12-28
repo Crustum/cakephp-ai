@@ -5,12 +5,19 @@ namespace Crustum\Ai\TestSuite\Capture;
 
 use Cake\Event\EventManager;
 use Crustum\Ai\Event\AddingFileToStore;
+use Crustum\Ai\Event\AddingFileToStoreFailed;
 use Crustum\Ai\Event\AgentFailed;
 use Crustum\Ai\Event\AgentFailedOver;
 use Crustum\Ai\Event\AgentPrompted;
 use Crustum\Ai\Event\AgentStreamed;
+use Crustum\Ai\Event\AudioFailed;
 use Crustum\Ai\Event\AudioGenerated;
+use Crustum\Ai\Event\ClassificationFailed;
+use Crustum\Ai\Event\Classified;
+use Crustum\Ai\Event\Classifying;
 use Crustum\Ai\Event\CreatingStore;
+use Crustum\Ai\Event\CreatingStoreFailed;
+use Crustum\Ai\Event\EmbeddingsFailed;
 use Crustum\Ai\Event\EmbeddingsGenerated;
 use Crustum\Ai\Event\FileAddedToStore;
 use Crustum\Ai\Event\FileDeleted;
@@ -20,24 +27,29 @@ use Crustum\Ai\Event\GeneratingAudio;
 use Crustum\Ai\Event\GeneratingEmbeddings;
 use Crustum\Ai\Event\GeneratingImage;
 use Crustum\Ai\Event\GeneratingTranscription;
+use Crustum\Ai\Event\ImageFailed;
 use Crustum\Ai\Event\ImageGenerated;
 use Crustum\Ai\Event\InvokingTool;
 use Crustum\Ai\Event\PromptingAgent;
 use Crustum\Ai\Event\ProviderFailedOver;
 use Crustum\Ai\Event\RemovingFileFromStore;
+use Crustum\Ai\Event\RemovingFileFromStoreFailed;
 use Crustum\Ai\Event\Reranked;
 use Crustum\Ai\Event\Reranking;
+use Crustum\Ai\Event\RerankingFailed;
 use Crustum\Ai\Event\StartingStep;
 use Crustum\Ai\Event\StepCompleted;
 use Crustum\Ai\Event\StepFailed;
 use Crustum\Ai\Event\StoreCreated;
 use Crustum\Ai\Event\StoreDeleted;
 use Crustum\Ai\Event\StoringFile;
+use Crustum\Ai\Event\StoringFileFailed;
 use Crustum\Ai\Event\StreamingAgent;
 use Crustum\Ai\Event\ToolApprovalRequested;
 use Crustum\Ai\Event\ToolApprovalResolved;
 use Crustum\Ai\Event\ToolFailed;
 use Crustum\Ai\Event\ToolInvoked;
+use Crustum\Ai\Event\TranscriptionFailed;
 use Crustum\Ai\Event\TranscriptionGenerated;
 use Crustum\Ai\Responses\AgentResponse;
 use Crustum\Ai\Responses\StreamableAgentResponse;
@@ -74,24 +86,36 @@ class EventCapture
         ProviderFailedOver::class,
         GeneratingEmbeddings::class,
         EmbeddingsGenerated::class,
+        EmbeddingsFailed::class,
         GeneratingImage::class,
         ImageGenerated::class,
+        ImageFailed::class,
         GeneratingAudio::class,
         AudioGenerated::class,
+        AudioFailed::class,
         GeneratingTranscription::class,
         TranscriptionGenerated::class,
+        TranscriptionFailed::class,
+        Classifying::class,
+        Classified::class,
+        ClassificationFailed::class,
         Reranking::class,
         Reranked::class,
+        RerankingFailed::class,
         StoringFile::class,
         FileStored::class,
+        StoringFileFailed::class,
         FileDeleted::class,
         CreatingStore::class,
         StoreCreated::class,
         StoreDeleted::class,
+        CreatingStoreFailed::class,
         AddingFileToStore::class,
         FileAddedToStore::class,
+        AddingFileToStoreFailed::class,
         RemovingFileFromStore::class,
         FileRemovedFromStore::class,
+        RemovingFileFromStoreFailed::class,
     ];
 
     /**

@@ -19,6 +19,7 @@ use Crustum\Ai\Files\RemoteDocument;
 use Crustum\Ai\Files\RemoteImage;
 use Crustum\Ai\Files\StoredDocument;
 use Crustum\Ai\Files\StoredImage;
+use Crustum\Ai\Gateway\Trait\ReadsUploadStreamsTrait;
 use Crustum\Ai\Gateway\Trait\ResolvesDocumentFilenamesTrait;
 use InvalidArgumentException;
 
@@ -27,6 +28,7 @@ use InvalidArgumentException;
  */
 trait MapsAttachmentsTrait
 {
+    use ReadsUploadStreamsTrait;
     use ResolvesDocumentFilenamesTrait;
 
     /**
@@ -119,7 +121,7 @@ trait MapsAttachmentsTrait
                     'type' => 'image_url',
                     'image_url' => [
                         'url' => 'data:' . $attachment->getClientMediaType() . ';base64,' . base64_encode(
-                            $attachment->getStream()->getContents(),
+                            $this->uploadStreamContents($attachment),
                         ),
                     ],
                 ],
@@ -128,7 +130,7 @@ trait MapsAttachmentsTrait
                     'input_audio' => [
                         'format' => $this->audioFormat($attachment->getClientMediaType()),
                         'data' => base64_encode(
-                            $attachment->getStream()->getContents(),
+                            $this->uploadStreamContents($attachment),
                         ),
                     ],
                 ],
@@ -137,7 +139,7 @@ trait MapsAttachmentsTrait
                     'file' => [
                         'filename' => $attachment->getClientFilename(),
                         'file_data' => 'data:' . $attachment->getClientMediaType() . ';base64,' . base64_encode(
-                            $attachment->getStream()->getContents(),
+                            $this->uploadStreamContents($attachment),
                         ),
                     ],
                 ],

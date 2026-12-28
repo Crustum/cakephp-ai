@@ -541,7 +541,6 @@ class AiManager
      */
     public function registerProviderInstance(string $name, object $provider): static
     {
-        $this->clearInstances();
         $this->registry->registerInstance($name, $provider);
 
         return $this;

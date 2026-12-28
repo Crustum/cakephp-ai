@@ -4,8 +4,11 @@ declare(strict_types=1);
 namespace Crustum\Ai\Tools;
 
 use ArrayAccess;
+use Cake\Validation\Validation;
 use Cake\Validation\Validator;
 use Crustum\Ai\Exception\ValidationException;
+use InvalidArgumentException;
+use ReflectionMethod;
 
 /**
  * Tool Request
@@ -90,6 +93,43 @@ class Request implements ArrayAccess
     }
 
     /**
+     * Determine if the instance contains a non-empty value for the given key.
+     *
+     * @param array<int, string>|string $key Argument key(s).
+     * @return bool
+     */
+    public function filled(string|array $key): bool
+    {
+        $keys = is_array($key) ? $key : func_get_args();
+
+        return array_all($keys, fn($k): bool => !$this->isEmptyString((string)$k));
+    }
+
+    /**
+     * Retrieve data from the instance as an array.
+     *
+     * @param array<int, string>|string|null $key Argument key, keys, or null for all arguments.
+     * @return array<string, mixed>
+     */
+    public function array(string|array|null $key = null): array
+    {
+        return is_array($key) ? $this->all($key) : (array)$this->data($key);
+    }
+
+    /**
+     * Determine if the given key is an empty string for "filled".
+     *
+     * @param string $key Argument key.
+     * @return bool
+     */
+    protected function isEmptyString(string $key): bool
+    {
+        $value = $this->data($key);
+
+        return !is_bool($value) && !is_array($value) && trim((string)$value) === '';
+    }
+
+    /**
      * Get all arguments or a subset by keys.
      *
      * @param array-key|array<array-key, string>|null $keys Optional keys to filter.
@@ -133,9 +173,10 @@ class Request implements ArrayAccess
      *
      * @param \Cake\Validation\Validator|array<string, string|array<int, string>> $rules Validator instance or field => rules map
      * @param array<string, mixed> $messages Custom messages (array rules only)
-     * @param array<string, mixed> $attributes Custom attributes (array rules only)
+     * @param array<string, mixed> $attributes Unused, kept for signature compatibility; configure a Cake Validator instance for Cake-native validation
      * @return array<string, mixed> The validated arguments (subset of the rules)
      * @throws \Crustum\Ai\Exception\ValidationException
+     * @throws \InvalidArgumentException When a pipe rule carries parameters or names no Cake Validation method
      */
     public function validate(Validator|array $rules, array $messages = [], array $attributes = []): array
     {
@@ -230,6 +271,32 @@ class Request implements ArrayAccess
 
                 return;
             default:
+                if (str_contains($rule, ':')) {
+                    throw new InvalidArgumentException(sprintf(
+                        'Unsupported validation rule [%s] for field [%s]: rule parameters are not supported; '
+                        . 'pass a configured Cake Validator instance for parameterized rules.',
+                        $rule,
+                        $field,
+                    ));
+                }
+
+                if (!method_exists(Validation::class, $rule)) {
+                    throw new InvalidArgumentException(sprintf(
+                        'Unknown validation rule [%s] for field [%s].',
+                        $rule,
+                        $field,
+                    ));
+                }
+
+                if ((new ReflectionMethod(Validation::class, $rule))->getNumberOfRequiredParameters() > 1) {
+                    throw new InvalidArgumentException(sprintf(
+                        'Unsupported validation rule [%s] for field [%s]: rule parameters are not supported; '
+                        . 'pass a configured Cake Validator instance for parameterized rules.',
+                        $rule,
+                        $field,
+                    ));
+                }
+
                 $validator->add($field, $rule, [
                     'rule' => [$rule],
                     'message' => $message,

@@ -1,2 +1,661 @@
 parameters:
 	ignoreErrors:
+		-
+			message: '#^Method Crustum\\Ai\\Agents\\ConversationTitleAgent\:\:broadcast\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Agents/ConversationTitleAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Agents\\ConversationTitleAgent\:\:broadcastNow\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Agents/ConversationTitleAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Agents\\ConversationTitleAgent\:\:broadcastOnQueue\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Agents/ConversationTitleAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Agents\\ConversationTitleAgent\:\:getProvidersAndModels\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Agents/ConversationTitleAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Agents\\ConversationTitleAgent\:\:getProvidersAndModelsForFailover\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Agents/ConversationTitleAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Agents\\ConversationTitleAgent\:\:prompt\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Agents/ConversationTitleAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Agents\\ConversationTitleAgent\:\:providersForApprovalContinuation\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Agents/ConversationTitleAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Agents\\ConversationTitleAgent\:\:queue\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Agents/ConversationTitleAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Agents\\ConversationTitleAgent\:\:queueablePrompt\(\) has parameter \$attachments with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Agents/ConversationTitleAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Agents\\ConversationTitleAgent\:\:stream\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Agents/ConversationTitleAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Agents\\ConversationTitleAgent\:\:streamPrompt\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Agents/ConversationTitleAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Agents\\SummarizeAgent\:\:broadcast\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Agents/SummarizeAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Agents\\SummarizeAgent\:\:broadcastNow\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Agents/SummarizeAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Agents\\SummarizeAgent\:\:broadcastOnQueue\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Agents/SummarizeAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Agents\\SummarizeAgent\:\:getProvidersAndModels\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Agents/SummarizeAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Agents\\SummarizeAgent\:\:getProvidersAndModelsForFailover\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Agents/SummarizeAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Agents\\SummarizeAgent\:\:prompt\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Agents/SummarizeAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Agents\\SummarizeAgent\:\:providersForApprovalContinuation\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Agents/SummarizeAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Agents\\SummarizeAgent\:\:queue\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Agents/SummarizeAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Agents\\SummarizeAgent\:\:queueablePrompt\(\) has parameter \$attachments with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Agents/SummarizeAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Agents\\SummarizeAgent\:\:stream\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Agents/SummarizeAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Agents\\SummarizeAgent\:\:streamPrompt\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Agents/SummarizeAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\AiManager\:\:assertAgentNotPrompted\(\) has parameter \$prompts with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/AiManager.php
+
+		-
+			message: '#^Method Crustum\\Ai\\AiManager\:\:assertAgentWasPrompted\(\) has parameter \$prompts with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/AiManager.php
+
+		-
+			message: '#^Method Crustum\\Ai\\AiManager\:\:fakeAgent\(\) has parameter \$responses with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/AiManager.php
+
+		-
+			message: '#^Method Crustum\\Ai\\AiManager\:\:fakeAudio\(\) has parameter \$responses with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/AiManager.php
+
+		-
+			message: '#^Method Crustum\\Ai\\AiManager\:\:fakeClassification\(\) has parameter \$responses with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/AiManager.php
+
+		-
+			message: '#^Method Crustum\\Ai\\AiManager\:\:fakeEmbeddings\(\) has parameter \$responses with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/AiManager.php
+
+		-
+			message: '#^Method Crustum\\Ai\\AiManager\:\:fakeFiles\(\) has parameter \$responses with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/AiManager.php
+
+		-
+			message: '#^Method Crustum\\Ai\\AiManager\:\:fakeImages\(\) has parameter \$responses with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/AiManager.php
+
+		-
+			message: '#^Method Crustum\\Ai\\AiManager\:\:fakeReranking\(\) has parameter \$responses with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/AiManager.php
+
+		-
+			message: '#^Method Crustum\\Ai\\AiManager\:\:fakeStores\(\) has parameter \$responses with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/AiManager.php
+
+		-
+			message: '#^Method Crustum\\Ai\\AiManager\:\:fakeTranscriptions\(\) has parameter \$responses with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/AiManager.php
+
+		-
+			message: '#^Property Crustum\\Ai\\AiManager\:\:\$recordedFileAdditions type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/AiManager.php
+
+		-
+			message: '#^Property Crustum\\Ai\\AiManager\:\:\$recordedFileRemovals type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/AiManager.php
+
+		-
+			message: '#^Property Crustum\\Ai\\AiManager\:\:\$recordedFileUploads type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/AiManager.php
+
+		-
+			message: '#^Property Crustum\\Ai\\AiManager\:\:\$recordedStoreCreations type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/AiManager.php
+
+		-
+			message: '#^Method Crustum\\Ai\\AnonymousAgent\:\:broadcast\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/AnonymousAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\AnonymousAgent\:\:broadcastNow\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/AnonymousAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\AnonymousAgent\:\:broadcastOnQueue\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/AnonymousAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\AnonymousAgent\:\:getProvidersAndModels\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/AnonymousAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\AnonymousAgent\:\:getProvidersAndModelsForFailover\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/AnonymousAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\AnonymousAgent\:\:prompt\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/AnonymousAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\AnonymousAgent\:\:providersForApprovalContinuation\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/AnonymousAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\AnonymousAgent\:\:queue\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/AnonymousAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\AnonymousAgent\:\:queueablePrompt\(\) has parameter \$attachments with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/AnonymousAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\AnonymousAgent\:\:stream\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/AnonymousAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\AnonymousAgent\:\:streamPrompt\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/AnonymousAgent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Contracts\\Agent\:\:broadcast\(\) has parameter \$attachments with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Contracts/Agent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Contracts\\Agent\:\:broadcast\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Contracts/Agent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Contracts\\Agent\:\:broadcastNow\(\) has parameter \$attachments with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Contracts/Agent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Contracts\\Agent\:\:broadcastNow\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Contracts/Agent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Contracts\\Agent\:\:broadcastOnQueue\(\) has parameter \$attachments with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Contracts/Agent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Contracts\\Agent\:\:broadcastOnQueue\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Contracts/Agent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Contracts\\Agent\:\:prompt\(\) has parameter \$attachments with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Contracts/Agent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Contracts\\Agent\:\:prompt\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Contracts/Agent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Contracts\\Agent\:\:queue\(\) has parameter \$attachments with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Contracts/Agent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Contracts\\Agent\:\:queue\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Contracts/Agent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Contracts\\Agent\:\:stream\(\) has parameter \$attachments with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Contracts/Agent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Contracts\\Agent\:\:stream\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Contracts/Agent.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Contracts\\HasMiddleware\:\:middleware\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Contracts/HasMiddleware.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Exception\\ValidationException\:\:__construct\(\) has parameter \$errors with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Exception/ValidationException.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Exception\\ValidationException\:\:errors\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Exception/ValidationException.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Gateway\\DeepSeek\\DeepSeekGateway\:\:encodeBody\(\) has parameter \$body with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Gateway/DeepSeek/DeepSeekGateway.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Gateway\\FakeAudioGateway\:\:__construct\(\) has parameter \$responses with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Gateway/FakeAudioGateway.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Gateway\\FakeClassificationGateway\:\:__construct\(\) has parameter \$responses with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Gateway/FakeClassificationGateway.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Gateway\\FakeEmbeddingGateway\:\:__construct\(\) has parameter \$responses with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Gateway/FakeEmbeddingGateway.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Gateway\\FakeFileGateway\:\:__construct\(\) has parameter \$responses with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Gateway/FakeFileGateway.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Gateway\\FakeImageGateway\:\:__construct\(\) has parameter \$responses with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Gateway/FakeImageGateway.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Gateway\\FakeRerankingGateway\:\:__construct\(\) has parameter \$responses with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Gateway/FakeRerankingGateway.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Gateway\\FakeStoreGateway\:\:__construct\(\) has parameter \$responses with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Gateway/FakeStoreGateway.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Gateway\\FakeTextGateway\:\:__construct\(\) has parameter \$responses with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Gateway/FakeTextGateway.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Gateway\\FakeTranscriptionGateway\:\:__construct\(\) has parameter \$responses with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Gateway/FakeTranscriptionGateway.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Gateway\\Gemini\\GeminiClassificationGateway\:\:payload\(\) has parameter \$state with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Gateway/Gemini/GeminiClassificationGateway.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Gateway\\Groq\\GroqGateway\:\:encodeBody\(\) has parameter \$body with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Gateway/Groq/GroqGateway.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Gateway\\Mistral\\MistralGateway\:\:encodeBody\(\) has parameter \$body with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Gateway/Mistral/MistralGateway.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Gateway\\OpenAiCompatible\\OpenAiCompatibleGateway\:\:encodeBody\(\) has parameter \$body with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Gateway/OpenAiCompatible/OpenAiCompatibleGateway.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Gateway\\OpenRouter\\OpenRouterClassificationGateway\:\:payload\(\) has parameter \$state with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Gateway/OpenRouter/OpenRouterClassificationGateway.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Gateway\\OpenRouter\\OpenRouterGateway\:\:encodeBody\(\) has parameter \$body with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Gateway/OpenRouter/OpenRouterGateway.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Gateway\\TypeSafeGateway\:\:payload\(\) has parameter \$state with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Gateway/TypeSafeGateway.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Job\\BroadcastAgentJob\:\:dispatch\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Job/BroadcastAgentJob.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Job\\BroadcastAgentJob\:\:payload\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Job/BroadcastAgentJob.php
+
+		-
+			message: '#^PHPDoc tag @var for variable \$provider has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Job/BroadcastAgentJob.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Job\\GenerateAudioJob\:\:dispatch\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Job/GenerateAudioJob.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Job\\GenerateAudioJob\:\:payload\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Job/GenerateAudioJob.php
+
+		-
+			message: '#^PHPDoc tag @var for variable \$provider has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Job/GenerateAudioJob.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Job\\GenerateEmbeddingsJob\:\:dispatch\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Job/GenerateEmbeddingsJob.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Job\\GenerateEmbeddingsJob\:\:payload\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Job/GenerateEmbeddingsJob.php
+
+		-
+			message: '#^PHPDoc tag @var for variable \$provider has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Job/GenerateEmbeddingsJob.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Job\\GenerateImageJob\:\:dispatch\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Job/GenerateImageJob.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Job\\GenerateImageJob\:\:payload\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Job/GenerateImageJob.php
+
+		-
+			message: '#^PHPDoc tag @var for variable \$provider has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Job/GenerateImageJob.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Job\\GenerateTranscriptionJob\:\:dispatch\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Job/GenerateTranscriptionJob.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Job\\GenerateTranscriptionJob\:\:payload\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Job/GenerateTranscriptionJob.php
+
+		-
+			message: '#^PHPDoc tag @var for variable \$provider has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Job/GenerateTranscriptionJob.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Job\\InvokeAgentJob\:\:dispatch\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Job/InvokeAgentJob.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Job\\InvokeAgentJob\:\:payload\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Job/InvokeAgentJob.php
+
+		-
+			message: '#^PHPDoc tag @var for variable \$provider has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Job/InvokeAgentJob.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Model\\Behavior\\VectorSearchBehavior\:\:dialectFor\(\) has parameter \$query with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Model/Behavior/VectorSearchBehavior.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Model\\Behavior\\VectorSearchBehavior\:\:distanceExpression\(\) has parameter \$query with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Model/Behavior/VectorSearchBehavior.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Model\\Behavior\\VectorSearchBehavior\:\:findSimilarTo\(\) has parameter \$query with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Model/Behavior/VectorSearchBehavior.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Model\\Behavior\\VectorSearchBehavior\:\:findSimilarTo\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Model/Behavior/VectorSearchBehavior.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Prompts\\QueuedAgentPrompt\:\:__construct\(\) has parameter \$provider with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Prompts/QueuedAgentPrompt.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Storage\\DatabaseConversationStore\:\:decodedSteps\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Storage/DatabaseConversationStore.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Storage\\DatabaseConversationStore\:\:stepsFor\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Storage/DatabaseConversationStore.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Storage\\DatabaseConversationStore\:\:withoutReplayBlocks\(\) has parameter \$steps with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Storage/DatabaseConversationStore.php
+
+		-
+			message: '#^Method Crustum\\Ai\\Storage\\DatabaseConversationStore\:\:withoutReplayBlocks\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Storage/DatabaseConversationStore.php
+
+		-
+			message: '#^PHPDoc tag @var for variable \$mapped has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Storage/DatabaseConversationStore.php
+
+		-
+			message: '#^PHPDoc tag @var for variable \$steps has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Storage/DatabaseConversationStore.php
+
+		-
+			message: '#^Property Crustum\\Ai\\Tools\\SimilaritySearch\:\:\$rerankBy type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Tools/SimilaritySearch.php

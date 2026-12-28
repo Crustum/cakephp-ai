@@ -27,18 +27,21 @@ pest()->use(VerifiesDoubles::class)->in('TestCase', 'Feature', 'Integration', 'U
 
 uses(AiFlowTrait::class)->in('Feature');
 
-pest()->use(OpenAiHelpersTrait::class)->in('Feature/Providers/OpenAi');
-pest()->use(OllamaHelpersTrait::class)->in('Feature/Providers/Ollama');
-pest()->use(OpenRouterHelpersTrait::class)->in('Feature/Providers/OpenRouter');
-pest()->use(BedrockHelpersTrait::class)->in('Feature/Providers/Bedrock');
-pest()->use(DeepSeekHelpersTrait::class)->in('Feature/Providers/DeepSeek');
-pest()->use(MistralHelpersTrait::class)->in('Feature/Providers/Mistral');
-pest()->use(AnthropicHelpersTrait::class)->in('Feature/Providers/Anthropic');
-pest()->use(CohereHelpersTrait::class)->in('Feature/Providers/Cohere');
-pest()->use(GeminiHelpersTrait::class)->in('Feature/Providers/Gemini');
-pest()->use(XaiHelpersTrait::class)->in('Feature/Providers/Xai');
-pest()->use(AzureOpenAiHelpersTrait::class)->in('Feature/Providers/AzureOpenAi');
-pest()->use(GroqHelpersTrait::class)->in('Feature/Providers/Groq');
+pest()->use(OpenAiHelpersTrait::class)->group('provider-openai')->in('Feature/Providers/OpenAi');
+pest()->use(OllamaHelpersTrait::class)->group('provider-ollama')->in('Feature/Providers/Ollama');
+pest()->use(OpenRouterHelpersTrait::class)->group('provider-openrouter')->in('Feature/Providers/OpenRouter');
+pest()->use(BedrockHelpersTrait::class)->group('provider-bedrock')->in('Feature/Providers/Bedrock');
+pest()->use(DeepSeekHelpersTrait::class)->group('provider-deepseek')->in('Feature/Providers/DeepSeek');
+pest()->use(MistralHelpersTrait::class)->group('provider-mistral')->in('Feature/Providers/Mistral');
+pest()->use(AnthropicHelpersTrait::class)->group('provider-anthropic')->in('Feature/Providers/Anthropic');
+pest()->use(CohereHelpersTrait::class)->group('provider-cohere')->in('Feature/Providers/Cohere');
+pest()->use(GeminiHelpersTrait::class)->group('provider-gemini')->in('Feature/Providers/Gemini');
+pest()->use(XaiHelpersTrait::class)->group('provider-xai')->in('Feature/Providers/Xai');
+pest()->use(AzureOpenAiHelpersTrait::class)->group('provider-azure')->in('Feature/Providers/AzureOpenAi');
+pest()->use(GroqHelpersTrait::class)->group('provider-groq')->in('Feature/Providers/Groq');
+
+uses()->group('providers')->in('Feature/Providers');
+uses()->group('integration')->in('Integration');
 
 uses(ConsoleIntegrationTestTrait::class)->in('Feature/Command');
 

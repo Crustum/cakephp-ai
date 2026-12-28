@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Providers\Trait;
 
-use Cake\Utility\Text;
 use Crustum\Ai\Ai;
 use Crustum\Ai\Contracts\Files\StorableFile;
 use Crustum\Ai\Event\FileDeleted;
@@ -12,6 +11,7 @@ use Crustum\Ai\Event\StoringFile;
 use Crustum\Ai\Event\StoringFileFailed;
 use Crustum\Ai\Responses\FileResponse;
 use Crustum\Ai\Responses\StoredFileResponse;
+use Crustum\Ai\Utility\Uuid;
 use Throwable;
 
 /**
@@ -38,7 +38,7 @@ trait ManagesFilesTrait
      */
     public function putFile(StorableFile $file): StoredFileResponse
     {
-        $invocationId = Text::uuid();
+        $invocationId = Uuid::v7();
 
         if (Ai::manager()->filesAreFaked()) {
             Ai::manager()->recordFileUpload($file);
@@ -73,7 +73,7 @@ trait ManagesFilesTrait
      */
     public function deleteFile(string $fileId): void
     {
-        $invocationId = Text::uuid();
+        $invocationId = Uuid::v7();
 
         if (Ai::manager()->filesAreFaked()) {
             Ai::manager()->recordFileDeletion($fileId);

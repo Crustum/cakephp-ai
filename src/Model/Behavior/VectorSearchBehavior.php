@@ -76,6 +76,7 @@ class VectorSearchBehavior extends Behavior
      * @param string|null $search Text to embed and search for.
      * @param array<int, float|int>|null $embedding Pre-computed embedding vector.
      * @param bool $orderByDistance Whether to order results by ascending vector distance.
+     * @throws \InvalidArgumentException When neither or both vector sources are provided non-empty
      * @return \Cake\ORM\Query\SelectQuery<\Cake\Datasource\EntityInterface|array>
      */
     public function findSimilarTo(
@@ -86,7 +87,18 @@ class VectorSearchBehavior extends Behavior
         ?array $embedding = null,
         bool $orderByDistance = true,
     ): SelectQuery {
-        $embedding ??= $this->embeddingFor((string)$search);
+        $hasEmbedding = $embedding !== null && $embedding !== [];
+        $hasSearch = $search !== null && $search !== '';
+
+        if ($hasEmbedding && $hasSearch) {
+            throw new InvalidArgumentException('Pass either [embedding] or [search], not both.');
+        }
+
+        if (!$hasEmbedding && !$hasSearch) {
+            throw new InvalidArgumentException('Pass either a non-empty [embedding] or a non-empty [search].');
+        }
+
+        $embedding = $hasEmbedding ? $embedding : $this->embeddingFor((string)$search);
 
         $distance = $this->distanceExpression($query, $column, $embedding);
         $maxDistance = 1 - $minSimilarity;

@@ -20,6 +20,18 @@ test('embeddings reject non-file unsupported inputs', function (): void {
     Embeddings::for([123])->generate();
 })->throws(InvalidArgumentException::class, 'The input at index 0 must be a string or an image, audio, document, or video file.');
 
+test('embeddings accept the string zero as an input', function (): void {
+    Embeddings::fake([
+        [
+            array_fill(0, 3, 0.1),
+        ],
+    ]);
+
+    $response = Embeddings::for(['0'])->generate();
+
+    expect($response)->not->toBeNull();
+});
+
 test('can iterate over response', function (): void {
     Embeddings::fake([
         [

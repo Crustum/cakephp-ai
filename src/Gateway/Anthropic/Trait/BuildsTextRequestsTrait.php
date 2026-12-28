@@ -187,7 +187,12 @@ trait BuildsTextRequestsTrait
     }
 
     /**
-     * Stamp a prompt-cache breakpoint on the final content block of the last non-empty message.
+     * Stamp a prompt-cache breakpoint on the latest cacheable content block.
+     *
+     * Anthropic accepts `cache_control` only on certain block types, so
+     * scan backwards for the newest block of a cacheable type that does
+     * not already carry a breakpoint (e.g. skip a trailing thinking
+     * block replayed on resume). When nothing qualifies, stamp nothing.
      *
      * @param array<int, array<string, mixed>> $messages Mapped conversation messages
      * @param array<string, string> $cacheControl Cache control block
@@ -195,6 +200,8 @@ trait BuildsTextRequestsTrait
      */
     protected function stampConversationCacheBreakpoint(array &$messages, array $cacheControl): void
     {
+        $cacheableTypes = ['text', 'image', 'document', 'tool_use', 'tool_result', 'search_result'];
+
         for ($i = count($messages) - 1; $i >= 0; $i--) {
             $content = $messages[$i]['content'] ?? null;
 
@@ -210,10 +217,18 @@ trait BuildsTextRequestsTrait
                 continue;
             }
 
-            $content[array_key_last($content)]['cache_control'] = $cacheControl;
-            $messages[$i]['content'] = $content;
+            foreach (array_reverse($content, true) as $j => $block) {
+                if (
+                    is_array($block)
+                    && in_array($block['type'] ?? null, $cacheableTypes, true)
+                    && !isset($block['cache_control'])
+                ) {
+                    $content[$j]['cache_control'] = $cacheControl;
+                    $messages[$i]['content'] = $content;
 
-            return;
+                    return;
+                }
+            }
         }
     }
 

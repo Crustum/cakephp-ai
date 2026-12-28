@@ -44,7 +44,7 @@ class StoredMessage implements JsonSerializable
      */
     public static function fromArray(array $record): self
     {
-        $createdAt = $record['created'] ?? null;
+        $createdAt = $record['created'] ?? $record['created_at'] ?? null;
 
         if ($createdAt instanceof DateTimeInterface) {
             $parsed = $createdAt;
@@ -151,7 +151,7 @@ class StoredMessage implements JsonSerializable
         return array_values(array_map(
             fn(array $toolCall): array => array_intersect_key(
                 $toolCall,
-                ['id' => true, 'name' => true, 'arguments' => true, 'result' => true, 'result_id' => true, 'denied' => true, 'failed' => true],
+                ['id' => true, 'name' => true, 'arguments' => true, 'result' => true, 'result_id' => true, 'denied' => true, 'failed' => true, 'data' => true],
             ),
             array_filter(
                 $this->toolCalls(),

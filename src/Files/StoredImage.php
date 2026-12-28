@@ -30,7 +30,7 @@ class StoredImage extends Image implements JsonSerializable, StorableFile
         public string $path,
         public ?string $filesystem = null,
     ) {
-        if (empty(trim($path))) {
+        if (trim($path) === '') {
             throw new InvalidArgumentException('Image file path cannot be empty.');
         }
     }

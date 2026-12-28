@@ -368,7 +368,7 @@ test('web search reports only the sources the answer cites', function (): void {
 
     $response = agent(tools: [new WebSearch()])->prompt('Search it', provider: 'anthropic');
 
-    expect(array_map(fn($citation): array => [$citation->url, $citation->title], $response->meta->citations))
+    expect(array_map(fn($citation): array => [$citation->url, $citation->title], $response->meta->citations->toList()))
         ->toBe([['https://example.com/framework-13', 'Framework 13']]);
 });
 

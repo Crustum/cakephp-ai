@@ -3,7 +3,8 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Exception;
 
-use Exception;
+use Cake\Http\Exception\HttpException;
+use Override;
 use Throwable;
 
 /**
@@ -14,11 +15,19 @@ use Throwable;
  * invoking gateway can return them to the model as the tool result, instead
  * of reporting the invocation as a failed tool call.
  *
- * It intentionally does NOT extend AiException, so validation failures are
- * never routed through provider failover / retry logic.
+ * It carries a 422 status so an uncaught validation failure surfaces as
+ * Unprocessable rather than a generic 500. It intentionally does NOT extend
+ * AiException, so validation failures are never routed through provider
+ * failover / retry logic.
  */
-class ValidationException extends Exception
+class ValidationException extends HttpException
 {
+    /**
+     * @var int
+     */
+    #[Override]
+    protected int $defaultCode = 422;
+
     /**
      * @param array $errors Validation errors keyed by field (nested field => list of messages)
      */
@@ -28,7 +37,7 @@ class ValidationException extends Exception
         int $code = 0,
         ?Throwable $previous = null,
     ) {
-        parent::__construct($message ?: 'The given data was invalid.', $code, $previous);
+        parent::__construct($message ?: 'The given data was invalid.', $code === 0 ? $this->defaultCode : $code, $previous);
     }
 
     /**
@@ -50,7 +59,7 @@ class ValidationException extends Exception
     {
         $flat = [];
 
-        array_walk_recursive($this->errors, function ($message): void {
+        array_walk_recursive($this->errors, function ($message) use (&$flat): void {
             if (is_string($message)) {
                 $flat[] = $message;
             }

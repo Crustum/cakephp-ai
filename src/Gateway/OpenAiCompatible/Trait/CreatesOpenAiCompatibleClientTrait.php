@@ -129,6 +129,7 @@ trait CreatesOpenAiCompatibleClientTrait
 
         if ($this->openAiCompatibleHttpAttachments !== []) {
             $formData = $this->buildMultipartFormData($body);
+            $this->openAiCompatibleHttpAttachments = [];
             $headers = array_merge($this->authHeaders($provider), [
                 'Content-Type' => $formData->contentType(),
             ]);

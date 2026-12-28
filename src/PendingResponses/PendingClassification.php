@@ -135,7 +135,7 @@ class PendingClassification
             } catch (FailoverableException $e) {
                 $lastException = $e;
 
-                EventManager::instance()->dispatch(new ProviderFailedOver($provider->name(), $model, $e, $provider));
+                EventManager::instance()->dispatch(new ProviderFailedOver($provider, $model, $e));
 
                 continue;
             }

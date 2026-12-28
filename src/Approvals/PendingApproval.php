@@ -13,13 +13,27 @@ class PendingApproval
      * @param string $tool Tool name
      * @param array<string, mixed> $arguments Tool call arguments
      * @param string|null $reason Optional approval reason
+     * @param array<string, mixed>|null $inputSchema Input schema the pause waits on
+     * @param array<string, mixed>|null $data Optional payload for the client to render
      */
     public function __construct(
         public readonly string $id,
         public readonly string $tool,
         public readonly array $arguments,
         public readonly ?string $reason = null,
+        public readonly ?array $inputSchema = null,
+        public readonly ?array $data = null,
     ) {
+    }
+
+    /**
+     * Determine whether the pause is waiting on values rather than a decision.
+     *
+     * @return bool
+     */
+    public function requiresInput(): bool
+    {
+        return $this->inputSchema !== null;
     }
 
     /**
@@ -45,7 +59,7 @@ class PendingApproval
     /**
      * Get the instance as an array.
      *
-     * @return array{id: string, tool: string, arguments: array<string, mixed>, reason: string|null}
+     * @return array{id: string, tool: string, arguments: array<string, mixed>, reason: string|null, input_schema?: array<string, mixed>, data?: array<string, mixed>}
      */
     public function toArray(): array
     {
@@ -54,6 +68,10 @@ class PendingApproval
             'tool' => $this->tool,
             'arguments' => $this->arguments,
             'reason' => $this->reason,
+            ...array_filter([
+                'input_schema' => $this->inputSchema,
+                'data' => $this->data,
+            ], fn($value): bool => $value !== null),
         ];
     }
 }

@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Providers\Trait;
 
-use Cake\Utility\Text;
 use Crustum\Ai\Contracts\Conversational;
 use Crustum\Ai\Contracts\HasStructuredOutput;
 use Crustum\Ai\Event\AgentStreamed;
@@ -19,6 +18,7 @@ use Crustum\Ai\Responses\Data\Meta;
 use Crustum\Ai\Responses\StreamableAgentResponse;
 use Crustum\Ai\Responses\StreamedAgentResponse;
 use Crustum\Ai\Streaming\Event\ToolApprovalRequest;
+use Crustum\Ai\Utility\Uuid;
 use InvalidArgumentException;
 use Throwable;
 
@@ -37,7 +37,7 @@ trait StreamsTextTrait
      */
     public function stream(AgentPrompt $prompt): StreamableAgentResponse
     {
-        $invocationId = $prompt->invocationId ?? Text::uuid();
+        $invocationId = $prompt->invocationId ?? Uuid::v7();
 
         $resolvedApprovalResults = null;
 
