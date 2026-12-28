@@ -102,7 +102,7 @@ class ConversationMessage extends Entity
         return array_values(array_map(
             fn(array $toolCall): array => array_intersect_key(
                 $toolCall,
-                ['id' => true, 'name' => true, 'arguments' => true, 'result' => true, 'result_id' => true, 'denied' => true, 'failed' => true],
+                ['id' => true, 'name' => true, 'arguments' => true, 'result' => true, 'result_id' => true, 'denied' => true, 'failed' => true, 'data' => true],
             ),
             array_filter(
                 $this->_getToolCalls(),

@@ -42,13 +42,15 @@ trait MapsMessagesTrait
     /**
      * Map a user message to a Gemini user input step.
      *
+     * Gemini rejects a text block without text, so an attachment-only
+     * message sends none.
+     *
      * @param \Crustum\Ai\Messages\UserMessage|\Crustum\Ai\Messages\Message $message User message
      * @param array<int, array<string, mixed>> $input Interaction input steps
      * @return void
      */
     protected function mapUserMessage(UserMessage|Message $message, array &$input): void
     {
-        // Gemini rejects a text block without text, so an attachment-only message sends none.
         $content = Value::filled($message->content) ? [['type' => 'text', 'text' => $message->content]] : [];
 
         if ($message instanceof UserMessage && !$message->attachments->isEmpty()) {
@@ -64,19 +66,24 @@ trait MapsMessagesTrait
     /**
      * Map an assistant message to the Gemini steps that produced it.
      *
+     * Gemini requires its own steps, thought steps included, replayed
+     * exactly as it returned them; an empty arguments array is cast back
+     * to an object because Gemini rejects the array PHP decodes an
+     * argument-less call's object into. A signature never rides on a
+     * function call, so a rebuilt turn opens with the thought step that
+     * held it.
+     *
      * @param \Crustum\Ai\Messages\AssistantMessage|\Crustum\Ai\Messages\Message $message Assistant message
      * @param array<int, array<string, mixed>> $input Interaction input steps
      * @return void
      */
     protected function mapAssistantMessage(AssistantMessage|Message $message, array &$input): void
     {
-        // Gemini requires its own steps, thought steps included, replayed exactly as it returned them.
         if ($message instanceof AssistantMessage && Value::filled($message->replayBlocks)) {
             /** @var array<int, array<string, mixed>> $replayBlocks */
             $replayBlocks = $message->replayBlocks;
 
             foreach ($replayBlocks as $step) {
-                // Gemini rejects the empty array PHP decodes an argument-less call's object into.
                 $input[] = isset($step['arguments'])
                     ? [...$step, 'arguments' => (object)$step['arguments']]
                     : $step;
@@ -86,7 +93,6 @@ trait MapsMessagesTrait
         }
 
         if ($message instanceof AssistantMessage) {
-            // A signature never rides on a function call, so a rebuilt turn opens with the thought step that held it.
             $signature = $message->toolCalls->first()?->thoughtSignature;
 
             if (Value::filled($signature)) {

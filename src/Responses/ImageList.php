@@ -3,16 +3,22 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Responses;
 
-use ArrayObject;
+use ArrayAccess;
+use Cake\Collection\Collection;
 use Crustum\Ai\Responses\Data\GeneratedImage;
-use RuntimeException;
+use LogicException;
 
 /**
  * Indexed list of generated images with array-style access.
  *
- * @extends \ArrayObject<int, \Crustum\Ai\Responses\Data\GeneratedImage>
+ * A Cake collection of images: `first()`/`last()` return null on an
+ * empty list (like the source collection semantics this port follows),
+ * and numeric offsets read through ArrayAccess.
+ *
+ * @extends \Cake\Collection\Collection<int, \Crustum\Ai\Responses\Data\GeneratedImage>
+ * @implements \ArrayAccess<int, \Crustum\Ai\Responses\Data\GeneratedImage>
  */
-class ImageList extends ArrayObject
+class ImageList extends Collection implements ArrayAccess
 {
     /**
      * @param array<int, \Crustum\Ai\Responses\Data\GeneratedImage> $images Generated images
@@ -23,40 +29,65 @@ class ImageList extends ArrayObject
     }
 
     /**
-     * Determine if the list is empty.
+     * Get the first image in the list, or null when empty.
      *
+     * @return \Crustum\Ai\Responses\Data\GeneratedImage|null
+     */
+    public function first(): ?GeneratedImage
+    {
+        $first = parent::first();
+
+        return $first instanceof GeneratedImage ? $first : null;
+    }
+
+    /**
+     * Get the last image in the list, or null when empty.
+     *
+     * @return \Crustum\Ai\Responses\Data\GeneratedImage|null
+     */
+    public function last(): ?GeneratedImage
+    {
+        $last = parent::last();
+
+        return $last instanceof GeneratedImage ? $last : null;
+    }
+
+    /**
+     * @param mixed $offset Offset
      * @return bool
      */
-    public function isEmpty(): bool
+    public function offsetExists(mixed $offset): bool
     {
-        return $this->count() === 0;
+        return isset(array_values($this->toList())[$offset]);
     }
 
     /**
-     * Get the first image in the list.
-     *
-     * @return \Crustum\Ai\Responses\Data\GeneratedImage
+     * @param mixed $offset Offset
+     * @return \Crustum\Ai\Responses\Data\GeneratedImage|null
      */
-    public function first(): GeneratedImage
+    public function offsetGet(mixed $offset): ?GeneratedImage
     {
-        if ($this->isEmpty()) {
-            throw new RuntimeException('The image response does not contain any images.');
-        }
+        $image = array_values($this->toList())[$offset] ?? null;
 
-        return $this[0];
+        return $image instanceof GeneratedImage ? $image : null;
     }
 
     /**
-     * Get the last image in the list.
-     *
-     * @return \Crustum\Ai\Responses\Data\GeneratedImage
+     * @param mixed $offset Offset
+     * @param mixed $value Value
+     * @return void
      */
-    public function last(): GeneratedImage
+    public function offsetSet(mixed $offset, mixed $value): void
     {
-        if ($this->isEmpty()) {
-            throw new RuntimeException('The image response does not contain any images.');
-        }
+        throw new LogicException('ImageList is immutable; build a new ImageResponse instead.');
+    }
 
-        return $this[$this->count() - 1];
+    /**
+     * @param mixed $offset Offset
+     * @return void
+     */
+    public function offsetUnset(mixed $offset): void
+    {
+        throw new LogicException('ImageList is immutable; build a new ImageResponse instead.');
     }
 }

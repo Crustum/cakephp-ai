@@ -16,9 +16,11 @@ use RuntimeException;
  * buffered in memory. The generator yields string chunks that are served
  * sequentially.
  *
- * Cake's ResponseEmitter reads seekable streams in fixed-size chunks, so
- * isSeekable() reports true while rewind() is a safe no-op: a generator
- * cannot be restarted, but the emitter only rewinds once before reading.
+ * Cake's ResponseEmitter reads seekable streams in fixed-size chunks and
+ * rewinds once before reading, so isSeekable() reports true and rewind()
+ * (or seek(0)) is a no-op until reading has begun. A generator cannot be
+ * restarted, so rewinding after bytes were consumed throws instead of
+ * silently discarding the already-read prefix.
  */
 final class GeneratorStream implements StreamInterface
 {
@@ -106,6 +108,10 @@ final class GeneratorStream implements StreamInterface
      */
     public function seek($offset, $whence = SEEK_SET): void
     {
+        if ($whence === SEEK_SET && $offset === 0 && $this->position === 0) {
+            return;
+        }
+
         throw new RuntimeException('Generator streams are not seekable.');
     }
 
@@ -114,6 +120,9 @@ final class GeneratorStream implements StreamInterface
      */
     public function rewind(): void
     {
+        if ($this->position > 0) {
+            throw new RuntimeException('Generator streams cannot be rewound after reading has begun.');
+        }
     }
 
     /**

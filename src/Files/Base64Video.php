@@ -28,7 +28,7 @@ class Base64Video extends Video implements JsonSerializable, StorableFile
      */
     public function __construct(public string $base64, ?string $mimeType = null)
     {
-        if (empty($base64)) {
+        if (trim($base64) === '') {
             throw new InvalidArgumentException('Base64 video content cannot be empty.');
         }
 

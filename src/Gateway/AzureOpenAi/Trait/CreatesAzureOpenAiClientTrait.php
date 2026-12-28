@@ -110,6 +110,7 @@ trait CreatesAzureOpenAiClientTrait
 
         if ($this->azureOpenAiHttpAttachments !== []) {
             $formData = $this->buildMultipartFormData($body);
+            $this->azureOpenAiHttpAttachments = [];
             $headers = array_merge($this->authHeaders($provider), [
                 'Content-Type' => $formData->contentType(),
             ]);

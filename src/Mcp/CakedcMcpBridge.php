@@ -18,6 +18,9 @@ use Mcp\Schema\Tool as CakedcSdkTool;
  *
  * Adapts SDK tools served by a named `Mcp.clients` entry. The bridge owns the
  * client binding; tools only carry the executor closure.
+ *
+ * Tool names are kept raw, as the server defined them. One client per
+ * agent run is assumed, so cross-client name collisions are out of scope.
  */
 final class CakedcMcpBridge implements McpBridge
 {

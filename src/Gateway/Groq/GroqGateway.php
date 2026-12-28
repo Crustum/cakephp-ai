@@ -61,6 +61,19 @@ class GroqGateway implements StepTextGateway, TranscriptionGateway
     }
 
     /**
+     * Groq does not accept replayed reasoning fields, so streamed
+     * reasoning is never put into replay blocks.
+     *
+     * @param string $reasoningField Reasoning delta field name
+     * @param string $reasoning Accumulated reasoning text
+     * @return array<int, array<string, mixed>>
+     */
+    protected function streamReasoningReplayBlocks(string $reasoningField, string $reasoning): array
+    {
+        return [];
+    }
+
+    /**
      * Map a provider tool to a Groq built-in tool definition.
      *
      * @param \Crustum\Ai\Providers\Tools\ProviderTool $tool Provider tool

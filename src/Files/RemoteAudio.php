@@ -30,7 +30,7 @@ class RemoteAudio extends Audio implements JsonSerializable, StorableFile, Trans
      */
     public function __construct(public string $url, ?string $mimeType = null)
     {
-        if (empty(trim($url))) {
+        if (trim($url) === '') {
             throw new InvalidArgumentException('Remote audio URL cannot be empty.');
         }
 

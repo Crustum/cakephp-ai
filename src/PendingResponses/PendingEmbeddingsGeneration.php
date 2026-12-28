@@ -90,7 +90,7 @@ class PendingEmbeddingsGeneration
 
         foreach ($inputs as $index => $input) {
             if (is_string($input)) {
-                if (empty(trim($input))) {
+                if (trim($input) === '') {
                     throw new InvalidArgumentException(sprintf('The input at index %d must be a non-blank string.', $index));
                 }
 
@@ -190,7 +190,7 @@ class PendingEmbeddingsGeneration
             } catch (FailoverableException $e) {
                 $lastException = $e;
 
-                EventManager::instance()->dispatch(new ProviderFailedOver($provider->name(), $model, $e, $provider));
+                EventManager::instance()->dispatch(new ProviderFailedOver($provider, $model, $e));
 
                 continue;
             }

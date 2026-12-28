@@ -15,6 +15,11 @@ use Throwable;
 class ToolFailed extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.toolFailed';
+
+    /**
      * Constructor.
      *
      * @param string $invocationId Run invocation identifier

@@ -1,3 +1,6 @@
+includes:
+    - phpstan-baseline.neon
+
 parameters:
     level: 6
     paths:
@@ -5,18 +8,12 @@ parameters:
     bootstrapFiles:
         - tests/bootstrap.php
     tmpDir: build/phpstan
-    excludePaths:
-        - src/Gateway/Trait/ComposesSchemaInstructionsTrait.php
-        - src/Providers/Trait/HasRerankingGatewayTrait.php
-        - src/Providers/Trait/ReranksTrait.php
-        - src/Trait/RemembersConversationsTrait.php
-        - src/Trait/InteractsWithApprovalsTrait.php
     ignoreErrors:
-        -
-            identifier: missingType.iterableValue
         -
             identifier: new.static
             path: src/Trait/PromptableTrait.php
-            reportUnmatched: false
+        -
+            identifier: trait.unused
+            path: src/Trait/RemembersConversationsTrait.php
 
 services:

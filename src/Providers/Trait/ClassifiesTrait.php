@@ -3,13 +3,13 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Providers\Trait;
 
-use Cake\Utility\Text;
 use Crustum\Ai\Ai;
 use Crustum\Ai\Event\ClassificationFailed;
 use Crustum\Ai\Event\Classified;
 use Crustum\Ai\Event\Classifying;
 use Crustum\Ai\Prompts\ClassificationPrompt;
 use Crustum\Ai\Responses\ClassificationResponse;
+use Crustum\Ai\Utility\Uuid;
 use LogicException;
 use Throwable;
 
@@ -41,7 +41,7 @@ trait ClassifiesTrait
             throw new LogicException("Provider [{$this->name()}] does not support classification attachments.");
         }
 
-        $invocationId = Text::uuid();
+        $invocationId = Uuid::v7();
 
         $model ??= $this->defaultClassificationModel();
 

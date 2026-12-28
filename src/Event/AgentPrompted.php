@@ -15,6 +15,11 @@ use Crustum\Ai\Responses\StreamedAgentResponse;
 class AgentPrompted extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.agentPrompted';
+
+    /**
      * Constructor.
      *
      * @param string $invocationId Invocation identifier

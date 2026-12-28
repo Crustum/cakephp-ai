@@ -5,6 +5,7 @@ namespace Crustum\Ai\Job;
 
 use Cake\Queue\QueueManager;
 use Crustum\Ai\Queue\AiQueue;
+use InvalidArgumentException;
 
 /**
  * Self-dispatch helpers for Cake Queue jobs.
@@ -64,7 +65,8 @@ trait DispatchableTrait
      * Values may contain `SerializableClosure` instances (e.g. header/option
      * resolvers, queued completion callbacks), which only PHP serialization
      * can carry across the process boundary. Queue content is therefore
-     * trusted the same way Laravel trusts it when shipping closures.
+     * trusted: it is only ever produced by application code in the same
+     * deployment.
      *
      * @param mixed $value Value to pack
      * @return string
@@ -86,5 +88,26 @@ trait DispatchableTrait
         }
 
         return unserialize(base64_decode($value, true) ?: '');
+    }
+
+    /**
+     * Unpack a required payload entry, failing clearly when it is missing or corrupt.
+     *
+     * @template T of object
+     * @param array<string, mixed> $data Job payload
+     * @param string $key Payload key
+     * @param class-string<T> $class Expected payload class
+     * @return T
+     * @throws \InvalidArgumentException If the entry is missing or not an instance of the expected class
+     */
+    protected static function unpackPayload(array $data, string $key, string $class): object
+    {
+        $value = static::unpack($data[$key] ?? null);
+
+        if (!$value instanceof $class) {
+            throw new InvalidArgumentException(sprintf('Job payload [%s] is missing or invalid.', $key));
+        }
+
+        return $value;
     }
 }

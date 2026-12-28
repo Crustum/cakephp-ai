@@ -15,6 +15,11 @@ use Crustum\Ai\Responses\RerankingResponse;
 class Reranked extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.reranked';
+
+    /**
      * Constructor.
      *
      * @param string $invocationId Invocation identifier

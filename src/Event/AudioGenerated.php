@@ -15,6 +15,11 @@ use Crustum\Ai\Responses\AudioResponse;
 class AudioGenerated extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.audioGenerated';
+
+    /**
      * Constructor.
      *
      * @param string $invocationId Invocation identifier

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Crustum\Ai\Utility;
 
 use Countable;
+use Stringable;
 
 /**
  * Value utility methods.
@@ -41,6 +42,10 @@ class Value
 
         if ($value instanceof Countable) {
             return count($value) === 0;
+        }
+
+        if ($value instanceof Stringable) {
+            return trim((string)$value) === '';
         }
 
         return false;

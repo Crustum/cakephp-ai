@@ -119,6 +119,55 @@ describe('creating messages from UI messages', function (): void {
             ->and($attachments[0]->name())->toBe('c.png');
     });
 
+    test('malformed parts are skipped', function (): void {
+        $userMessage = Vercel::fromUiMessage([
+            'id' => 'm1',
+            'role' => 'user',
+            'parts' => ['junk', null, 42, ['type' => ['bad']], ['text' => 'no type'], ['type' => 'text', 'text' => 'Hello']],
+        ]);
+
+        expect($userMessage)->toBeInstanceOf(UserMessage::class)
+            ->and($userMessage->content)->toBe('Hello');
+
+        $assistantMessage = Vercel::fromUiMessage([
+            'id' => 'm2',
+            'role' => 'assistant',
+            'parts' => ['junk', ['type' => 'tool-weather', 'toolCallId' => 'c1', 'input' => []], ['type' => 'text', 'text' => 'Done']],
+        ]);
+
+        expect($assistantMessage)->toBeInstanceOf(AssistantMessage::class)
+            ->and($assistantMessage->content)->toBe('Done')
+            ->and($assistantMessage->toolCalls)->toHaveCount(1);
+    });
+
+    test('malformed assistant tool parts are skipped when converting a message list', function (): void {
+        $messages = Vercel::fromUiMessages([
+            ['id' => 'm1', 'role' => 'user', 'parts' => [['type' => 'text', 'text' => 'Weather?']]],
+            ['id' => 'm2', 'role' => 'assistant', 'parts' => [
+                ['type' => ['bad'], 'state' => 'output-available', 'toolCallId' => 'c1'],
+                ['type' => 'tool-getWeather', 'state' => 'output-available', 'output' => 'Sunny'],
+                ['type' => 'text', 'text' => 'Done'],
+            ]],
+            ['id' => 'm3', 'role' => 'assistant', 'parts' => 'not-an-array'],
+        ]);
+
+        expect($messages)->toHaveCount(3)
+            ->and($messages[1])->toBeInstanceOf(AssistantMessage::class)
+            ->and($messages[1]->content)->toBe('Done')
+            ->and($messages[1]->toolCalls)->toHaveCount(0);
+    });
+
+    test('malformed approval response parts are skipped', function (): void {
+        $responses = Vercel::approvalResponsesFrom([
+            'parts' => [
+                ['type' => ['bad'], 'state' => 'approval-responded', 'toolCallId' => 'c0', 'approval' => ['approved' => true]],
+                ['type' => 'tool-getWeather', 'state' => 'approval-responded', 'toolCallId' => 'c1', 'approval' => ['approved' => true]],
+            ],
+        ]);
+
+        expect($responses)->toBe(['c1' => true]);
+    });
+
     test('reasoning and step parts are ignored while tool parts become tool calls', function (): void {
         $message = Vercel::fromUiMessage([
             'id' => 'm1',
@@ -380,6 +429,15 @@ describe('hydrating useChat from stored messages', function (): void {
             ->and($ui[0]['id'])->toBeString()->not->toBe('');
     });
 
+    test('a message containing only zero keeps its text part', function (): void {
+        $ui = Vercel::toUiMessages([
+            new UserMessage('0'),
+        ]);
+
+        expect($ui)->toHaveCount(1)
+            ->and($ui[0]['parts'])->toBe([['type' => 'text', 'text' => '0']]);
+    });
+
     test('conversation message models keep their stored id', function (): void {
         $ui = Vercel::toUiMessages([
             new ConversationMessage(['id' => 'msg-1', 'role' => 'user', 'content' => 'Hello']),
@@ -476,7 +534,48 @@ describe('hydrating useChat from stored messages', function (): void {
         ]);
 
         expect($ui[0]['parts'][0]['state'])->toBe('approval-requested')
-            ->and($ui[0]['parts'][0]['approval'])->toBe(['id' => 'call-1', 'reason' => 'Deletes a file.']);
+            ->and($ui[0]['parts'][0]['approval'])->toBe(['id' => 'call-1', 'requestReason' => 'Deletes a file.']);
+    });
+
+    test('a turn paused on input hydrates the schema and data the client renders from', function (): void {
+        $ui = Vercel::toUiMessages([
+            new ConversationMessage([
+                'id' => 'msg-2',
+                'role' => 'assistant',
+                'content' => null,
+                'steps' => [['tool_calls' => [[
+                    'id' => 'call-1',
+                    'name' => 'PickPlan',
+                    'arguments' => [],
+                    'approval_reason' => null,
+                    'approval_input_schema' => ['type' => 'object', 'properties' => ['plan' => ['type' => 'string']]],
+                    'approval_data' => ['plans' => ['Basic', 'Pro']],
+                ]]]],
+            ]),
+        ]);
+
+        expect($ui[0]['parts'][0]['approval'])->toBe([
+            'id' => 'call-1',
+            'descriptor' => [
+                'inputSchema' => ['type' => 'object', 'properties' => ['plan' => ['type' => 'string']]],
+                'data' => ['plans' => ['Basic', 'Pro']],
+            ],
+        ]);
+    });
+
+    test('a stored tool result hydrates the data it returned for the client', function (): void {
+        $ui = Vercel::toUiMessages([
+            new ConversationMessage([
+                'id' => 'msg-2',
+                'role' => 'assistant',
+                'content' => null,
+                'steps' => [['tool_calls' => [['id' => 'call-1', 'name' => 'ReceiptTool', 'arguments' => [], 'result' => 'Total: $41.00', 'data' => ['total' => '$41.00']]]]],
+            ]),
+        ]);
+
+        expect($ui[0]['parts'][0]['output'])->toBe('Total: $41.00')
+            ->and($ui[0]['parts'][1])->toBe(['type' => 'data-tool-output', 'id' => 'call-1', 'data' => ['total' => '$41.00']])
+            ->and(Vercel::fromUiMessages($ui)[1]->toolResults->first()->result)->toBe('Total: $41.00');
     });
 
     test('a denied tool call hydrates as output-denied', function (): void {

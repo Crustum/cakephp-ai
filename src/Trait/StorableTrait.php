@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Trait;
 
-use Cake\Core\Configure;
+use Crustum\Ai\Filesystem\FilesystemRegistry;
 use League\Flysystem\FilesystemException;
 use League\Flysystem\FilesystemOperator;
 
@@ -24,7 +24,7 @@ trait StorableTrait
      * Store content to filesystem.
      *
      * @param string $path Directory path
-     * @param string|null $disk Disk name (unused in CakePHP, kept for compatibility)
+     * @param string|null $disk Disk name resolved through the filesystem registry
      * @param array<string, mixed> $options Additional options
      * @return string|false File path on success, false on failure
      */
@@ -71,10 +71,12 @@ trait StorableTrait
     /**
      * Store content with specific name.
      *
-     * When $disk names a filesystem operator instance configured at
-     * `Ai.filesystem.named.<disk>`, the write goes through that operator
-     * (honoring the visibility option); otherwise the bytes are written to
-     * the local path and visibility is applied best-effort via chmod.
+     * When $disk is a name, it resolves through {@see FilesystemRegistry}
+     * (operator instance, registered operator, or configured root) and the
+     * write goes through that Flysystem operator, honoring the visibility
+     * option; an unconfigured name throws instead of writing locally. Only
+     * a null $disk falls back to the local path, with visibility applied
+     * best-effort via chmod.
      *
      * @param string $path Directory path or filename
      * @param string|null $name Optional filename
@@ -132,14 +134,11 @@ trait StorableTrait
     }
 
     /**
-     * Resolve a named disk to a configured filesystem operator instance, if any.
-     *
-     * Only operator instances configured at `Ai.filesystem.named.<disk>` are
-     * used here; array-root disks stay on the FilesystemRegistry path used by
-     * file tools, keeping this trait free of the Files layer.
+     * Resolve a named disk to a filesystem operator through the registry.
      *
      * @param string|null $disk Disk name
-     * @return \League\Flysystem\FilesystemOperator|null
+     * @return \League\Flysystem\FilesystemOperator|null Null only for a null disk (local path fallback)
+     * @throws \InvalidArgumentException If the name is not configured
      */
     protected function diskOperator(?string $disk): ?FilesystemOperator
     {
@@ -147,9 +146,7 @@ trait StorableTrait
             return null;
         }
 
-        $configured = Configure::read('Ai.filesystem.named.' . $disk);
-
-        return $configured instanceof FilesystemOperator ? $configured : null;
+        return FilesystemRegistry::get($disk);
     }
 
     /**

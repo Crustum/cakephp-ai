@@ -53,18 +53,14 @@ class GeneratedImage implements JsonSerializable, Stringable
      */
     protected function randomStorageName(): string
     {
-        static $name = null;
-        if ($name === null) {
-            $extension = match ($this->mime()) {
-                'image/jpeg' => '.jpg',
-                'image/png' => '.png',
-                'image/webp' => '.webp',
-                default => '.png',
-            };
-            $name = Security::randomString(40) . $extension;
-        }
+        $this->randomStorageName ??= Security::randomString(40) . match ($this->mime()) {
+            'image/jpeg' => '.jpg',
+            'image/png' => '.png',
+            'image/webp' => '.webp',
+            default => '.png',
+        };
 
-        return $name;
+        return $this->randomStorageName;
     }
 
     /**

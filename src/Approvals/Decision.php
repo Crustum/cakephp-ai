@@ -12,7 +12,7 @@ use InvalidArgumentException;
 class Decision
 {
     /**
-     * @param string $action Decision action (approve, reject, edit)
+     * @param string $action Decision action (approve, reject, edit, submit)
      * @param string|null $result Optional rejection result text
      * @param array<string, mixed>|null $arguments Edited tool arguments
      */
@@ -42,13 +42,23 @@ class Decision
     }
 
     /**
-     * Approve the pending tool call with edited arguments.
+     * Approve the pending tool call with its arguments replaced wholesale.
      *
      * @param array<string, mixed> $arguments Edited tool arguments
      */
     public static function edit(array $arguments): self
     {
         return new self('edit', arguments: $arguments);
+    }
+
+    /**
+     * Approve the pending tool call with the given arguments merged into its own.
+     *
+     * @param array<string, mixed> $arguments Submitted tool arguments
+     */
+    public static function submit(array $arguments): self
+    {
+        return new self('submit', arguments: $arguments);
     }
 
     /**
@@ -95,8 +105,8 @@ class Decision
                 default => throw new InvalidArgumentException('Tool approval decisions must be Decision instances or booleans.'),
             };
 
-            if ($id === '*' && $decision->isEdited()) {
-                throw new InvalidArgumentException('The wildcard decision may not use the edit action.');
+            if ($id === '*' && ($decision->isEdited() || $decision->isSubmitted())) {
+                throw new InvalidArgumentException('The wildcard decision may only approve or reject.');
             }
 
             $normalized[$id] = $decision;
@@ -133,5 +143,15 @@ class Decision
     public function isEdited(): bool
     {
         return $this->action === 'edit';
+    }
+
+    /**
+     * Determine whether the tool call was answered with a client submission.
+     *
+     * @return bool
+     */
+    public function isSubmitted(): bool
+    {
+        return $this->action === 'submit';
     }
 }

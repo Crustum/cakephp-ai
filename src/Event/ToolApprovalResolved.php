@@ -14,6 +14,11 @@ use Crustum\Ai\Contracts\Agent;
 class ToolApprovalResolved extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.toolApprovalResolved';
+
+    /**
      * @param string $invocationId Invocation identifier
      * @param \Crustum\Ai\Contracts\Agent $agent Agent instance
      * @param \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Responses\Data\ToolResult> $toolResults Resolved tool results

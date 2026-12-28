@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Crustum\Ai\Command;
 
 use Cake\Console\Arguments;
+use Cake\Console\ConsoleIo;
 use Cake\Console\ConsoleOptionParser;
 use Override;
 
@@ -22,6 +23,28 @@ class BakeAgentCommand extends BakeAiCommand
      * @var string
      */
     public string $pathFragment = 'Ai/Agents/';
+
+    /**
+     * Whether the structured-output question was answered affirmatively.
+     */
+    private bool $structuredConfirmed = false;
+
+    /**
+     * @inheritDoc
+     */
+    #[Override]
+    public function execute(Arguments $args, ConsoleIo $io): ?int
+    {
+        if (!$args->getOption('structured')) {
+            $this->structuredConfirmed = strtolower($io->askChoice(
+                'Will your agent generate structured output?',
+                ['y', 'n'],
+                'n',
+            )) === 'y';
+        }
+
+        return parent::execute($args, $io);
+    }
 
     /**
      * @inheritDoc
@@ -45,7 +68,7 @@ class BakeAgentCommand extends BakeAiCommand
      */
     protected function templateName(Arguments $args): string
     {
-        if ($args->getOption('structured')) {
+        if ($args->getOption('structured') || $this->structuredConfirmed) {
             return 'Agent/structured_agent';
         }
 

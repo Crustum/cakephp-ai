@@ -10,6 +10,7 @@ use Crustum\Ai\Messages\UserMessage;
 use Crustum\Ai\Responses\AgentResponse;
 use Crustum\Ai\Responses\QueuedAgentResponse;
 use Crustum\Ai\Responses\StreamableAgentResponse;
+use Crustum\Broadcasting\Channel\Channel;
 use Stringable;
 
 /**
@@ -99,7 +100,7 @@ interface Agent
      * optionally processing in the background.
      *
      * @param \Crustum\Ai\Contracts\AgentInput|\Crustum\Ai\Messages\UserMessage|\Crustum\Ai\Approvals\Decisions|string $prompt The user's prompt or tool approval decisions.
-     * @param mixed $channels The channel(s) to broadcast to.
+     * @param \Crustum\Broadcasting\Channel\Channel|array<\Crustum\Broadcasting\Channel\Channel> $channels The channel(s) to broadcast to.
      * @param array $attachments Optional attachments (images, files, etc.).
      * @param bool $now Whether to broadcast immediately (true) or queue it (false).
      * @param \Crustum\Ai\Enums\Lab|array|string|null $provider The AI provider to use.
@@ -108,7 +109,7 @@ interface Agent
      */
     public function broadcast(
         AgentInput|UserMessage|Decisions|string $prompt,
-        mixed $channels,
+        Channel|array $channels,
         array $attachments = [],
         bool $now = false,
         Lab|array|string|null $provider = null,
@@ -122,7 +123,7 @@ interface Agent
      * without queuing.
      *
      * @param \Crustum\Ai\Contracts\AgentInput|\Crustum\Ai\Messages\UserMessage|\Crustum\Ai\Approvals\Decisions|string $prompt The user's prompt or tool approval decisions.
-     * @param mixed $channels The channel(s) to broadcast to.
+     * @param \Crustum\Broadcasting\Channel\Channel|array<\Crustum\Broadcasting\Channel\Channel> $channels The channel(s) to broadcast to.
      * @param array $attachments Optional attachments (images, files, etc.).
      * @param \Crustum\Ai\Enums\Lab|array|string|null $provider The AI provider to use.
      * @param string|null $model The specific model to use.
@@ -130,7 +131,7 @@ interface Agent
      */
     public function broadcastNow(
         AgentInput|UserMessage|Decisions|string $prompt,
-        mixed $channels,
+        Channel|array $channels,
         array $attachments = [],
         Lab|array|string|null $provider = null,
         ?string $model = null,
@@ -143,7 +144,7 @@ interface Agent
      * to the specified channels when processed.
      *
      * @param \Crustum\Ai\Contracts\AgentInput|\Crustum\Ai\Messages\UserMessage|\Crustum\Ai\Approvals\Decisions|string $prompt The user's prompt or tool approval decisions.
-     * @param mixed $channels The channel(s) to broadcast to.
+     * @param \Crustum\Broadcasting\Channel\Channel|array<\Crustum\Broadcasting\Channel\Channel> $channels The channel(s) to broadcast to.
      * @param array $attachments Optional attachments (images, files, etc.).
      * @param \Crustum\Ai\Enums\Lab|array|string|null $provider The AI provider to use.
      * @param string|null $model The specific model to use.
@@ -151,7 +152,7 @@ interface Agent
      */
     public function broadcastOnQueue(
         AgentInput|UserMessage|Decisions|string $prompt,
-        mixed $channels,
+        Channel|array $channels,
         array $attachments = [],
         Lab|array|string|null $provider = null,
         ?string $model = null,

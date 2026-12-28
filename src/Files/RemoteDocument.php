@@ -28,7 +28,7 @@ class RemoteDocument extends Document implements JsonSerializable, StorableFile
      */
     public function __construct(public string $url, ?string $mimeType = null)
     {
-        if (empty(trim($url))) {
+        if (trim($url) === '') {
             throw new InvalidArgumentException('Remote document URL cannot be empty.');
         }
 

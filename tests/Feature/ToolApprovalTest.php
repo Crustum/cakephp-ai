@@ -2,6 +2,8 @@
 declare(strict_types=1);
 
 use Cake\Core\Configure;
+use Cake\Http\Exception\HttpException;
+use Cake\Http\Response as CakeHttpResponse;
 use Crustum\Ai\Ai;
 use Crustum\Ai\Approvals\ApprovalMismatchException;
 use Crustum\Ai\Approvals\Decision;
@@ -74,7 +76,7 @@ test('decision maps may approve or reject every remaining tool call', function (
 
 test('invalid decision maps are rejected', function (): void {
     expect(fn(): array => Decision::normalize(['*' => Decision::edit(['path' => '/tmp/file'])]))
-        ->toThrow(InvalidArgumentException::class, 'The wildcard decision may not use the edit action.')
+        ->toThrow(InvalidArgumentException::class, 'The wildcard decision may only approve or reject.')
         ->and(fn(): array => Decision::normalize(['call-1' => 'approve']))
         ->toThrow(InvalidArgumentException::class, 'Tool approval decisions must be Decision instances or booleans.')
         ->and(fn(): array => Decision::normalize(['call-1' => ['call-1' => false]]))
@@ -235,8 +237,12 @@ test('an approval mismatch renders as a 409 carrying the pending approvals', fun
 
     $response = $exception->render();
 
-    expect($response->getStatusCode())->toBe(409)
-        ->and(json_decode($response->getBody()->getContents(), true))->toBe([
+    expect($exception)->toBeInstanceOf(HttpException::class)
+        ->and($exception->getCode())->toBe(409)
+        ->and($response)->toBeInstanceOf(CakeHttpResponse::class)
+        ->and($response->getHeaderLine('Content-Type'))->toContain('application/json')
+        ->and($response->getStatusCode())->toBe(409)
+        ->and(json_decode((string)$response->getBody(), true))->toBe([
             'message' => 'Approval decisions do not match the pending tool calls.',
             'approvals' => [[
                 'id' => 'call-1',

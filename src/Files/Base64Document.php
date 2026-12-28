@@ -28,7 +28,7 @@ class Base64Document extends Document implements JsonSerializable, StorableFile
      */
     public function __construct(public string $base64, ?string $mimeType = null)
     {
-        if (empty($base64)) {
+        if (trim($base64) === '') {
             throw new InvalidArgumentException('Base64 document content cannot be empty.');
         }
 

@@ -1,14 +1,19 @@
 <?php
 declare(strict_types=1);
 
+use Crustum\Ai\Approvals\Decision;
 use Crustum\Ai\Exception\NoSuchToolException;
+use Crustum\Ai\Exception\StoppedException;
 use Crustum\Ai\Gateway\TextGenerationLoop;
 use Crustum\Ai\Gateway\TextGenerationOptions;
 use Crustum\Ai\Messages\UserMessage;
 use Crustum\Ai\Responses\StructuredTextResponse;
 use Crustum\Ai\Responses\TextResponse;
 use Crustum\Ai\Streaming\Event\StreamEnd;
+use Crustum\Ai\Streaming\Event\TextDelta;
 use Crustum\Ai\Streaming\Event\ToolResult as ToolResultEvent;
+use Crustum\Ai\Test\Fixtures\Agents\AssistantAgent;
+use Crustum\Ai\Test\Fixtures\Pipeline\DependentStepMiddleware;
 use Crustum\Ai\Test\Fixtures\Tools\ApprovableNumberGenerator;
 use Crustum\Ai\Test\Fixtures\Tools\FixedNumberGenerator;
 use Crustum\JsonSchema\JsonSchemaTypeFactory;
@@ -206,6 +211,73 @@ describe('tool call loop', function (): void {
             ->and($response->pendingApprovals->first()->id)->toBe('t1');
     });
 
+    test('structured response resumed from approval includes the approved tool result', function (): void {
+        $client = $this->fakeBedrockConverseSequence([
+            [
+                'output' => ['message' => ['content' => [
+                    ['toolUse' => ['toolUseId' => 't1', 'name' => 'ApprovableNumberGenerator', 'input' => []]],
+                ]]],
+                'usage' => ['inputTokens' => 7, 'outputTokens' => 3],
+                'stopReason' => 'tool_use',
+            ],
+            [
+                'output' => ['message' => ['content' => [
+                    ['toolUse' => ['toolUseId' => 's1', 'name' => 'structured_output', 'input' => ['number' => 72019]]],
+                ]]],
+                'usage' => ['inputTokens' => 8, 'outputTokens' => 4],
+                'stopReason' => 'tool_use',
+            ],
+        ]);
+
+        $loop = new TextGenerationLoop($this->gatewayWithClient($client));
+
+        $paused = $loop->generate(
+            $this->bedrockProvider(),
+            'anthropic.claude-opus-4-7-v1:0',
+            null,
+            messages: [new UserMessage('Generate a number')],
+            tools: [new ApprovableNumberGenerator()],
+            schema: ['number' => (new JsonSchemaTypeFactory())->integer()],
+            options: new TextGenerationOptions(maxSteps: 2),
+        );
+
+        $resumed = $loop->generate(
+            $this->bedrockProvider(),
+            'anthropic.claude-opus-4-7-v1:0',
+            null,
+            messages: $paused->messages->toList(),
+            tools: [new ApprovableNumberGenerator()],
+            schema: ['number' => (new JsonSchemaTypeFactory())->integer()],
+            options: new TextGenerationOptions(maxSteps: 2),
+            approval: ['t1' => Decision::approve()],
+        );
+
+        expect($resumed)->toBeInstanceOf(StructuredTextResponse::class)
+            ->and($resumed->structured)->toMatchArray(['number' => 72019])
+            ->and($resumed->toolResults)->toHaveCount(1)
+            ->and($resumed->toolResults->first()->result)->toBe('72019');
+    });
+
+    test('step middleware class strings are resolved with their dependencies', function (): void {
+        $client = $this->fakeBedrockConverseSequence([
+            bedrockTextResponse('Done'),
+        ]);
+
+        DependentStepMiddleware::$invocations = 0;
+        $agent = (new AssistantAgent())->withMiddleware([DependentStepMiddleware::class]);
+
+        $response = (new TextGenerationLoop($this->gatewayWithClient($client)))->generate(
+            $this->bedrockProvider(),
+            'anthropic.claude-opus-4-7-v1:0',
+            null,
+            messages: [new UserMessage('Hi')],
+            options: new TextGenerationOptions(maxSteps: 1, agent: $agent),
+        );
+
+        expect((string)$response)->toBe('Done')
+            ->and(DependentStepMiddleware::$invocations)->toBeGreaterThan(0);
+    });
+
     test('streaming tool loop emits a single stream end with accumulated usage', function (): void {
         $client = $this->fakeBedrockStreamSequence([
             [
@@ -246,5 +318,48 @@ describe('tool call loop', function (): void {
             ->and($streamEnds[0]->usage->outputTokens)->toBe(4)
             ->and($toolResults)->toHaveCount(1)
             ->and($events[count($events) - 1])->toBeInstanceOf(StreamEnd::class);
+    });
+
+    test('streaming stops mid-stream when the stop check trips', function (): void {
+        $client = $this->fakeBedrockStreamSequence([
+            [
+                $this->contentBlockStart(0),
+                $this->contentBlockDelta(0, ['text' => 'One ']),
+                $this->contentBlockDelta(0, ['text' => 'Two ']),
+                $this->contentBlockDelta(0, ['text' => 'Three']),
+                $this->contentBlockStop(0),
+                $this->messageStop('end_turn'),
+                ['metadata' => ['usage' => ['inputTokens' => 5, 'outputTokens' => 2]]],
+            ],
+        ]);
+
+        $gateway = $this->gatewayWithClient($client);
+        $polls = 0;
+        $events = [];
+
+        $stopCheck = function () use (&$polls): bool {
+            $polls++;
+
+            return $polls > 3;
+        };
+
+        expect(function () use ($gateway, $stopCheck, &$events): void {
+            foreach (
+                (new TextGenerationLoop($gateway))->stream(
+                    'inv-1',
+                    $this->bedrockProvider(),
+                    'anthropic.claude-opus-4-7-v1:0',
+                    null,
+                    stopCheck: $stopCheck,
+                ) as $event
+            ) {
+                $events[] = $event;
+            }
+        })->toThrow(StoppedException::class, 'The stream was stopped.');
+
+        $textDeltas = array_values(array_filter($events, fn($event): bool => $event instanceof TextDelta));
+
+        expect(count($textDeltas))->toBeLessThan(3)
+            ->and(array_filter($events, fn($event): bool => $event instanceof StreamEnd))->toBe([]);
     });
 });

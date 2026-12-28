@@ -15,6 +15,11 @@ use Throwable;
 class EmbeddingsFailed extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.embeddingsFailed';
+
+    /**
      * Constructor.
      *
      * @param string $invocationId Invocation identifier

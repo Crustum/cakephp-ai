@@ -14,6 +14,11 @@ use Crustum\Ai\Contracts\Agent;
 class ToolApprovalRequested extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.toolApprovalRequested';
+
+    /**
      * @param string $invocationId Invocation identifier
      * @param \Crustum\Ai\Contracts\Agent $agent Agent instance
      * @param \Cake\Collection\CollectionInterface<int, \Crustum\Ai\Approvals\PendingApproval> $pendingApprovals Pending approvals

@@ -3,13 +3,13 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Providers\Trait;
 
-use Cake\Utility\Text;
 use Crustum\Ai\Ai;
 use Crustum\Ai\Event\Reranked;
 use Crustum\Ai\Event\Reranking;
 use Crustum\Ai\Event\RerankingFailed;
 use Crustum\Ai\Prompts\RerankingPrompt;
 use Crustum\Ai\Responses\RerankingResponse;
+use Crustum\Ai\Utility\Uuid;
 use Throwable;
 
 /**
@@ -30,7 +30,7 @@ trait ReranksTrait
      */
     public function rerank(array $documents, string $query, ?int $limit = null, ?string $model = null, int $timeout = 30, array $providerOptions = []): RerankingResponse
     {
-        $invocationId = Text::uuid();
+        $invocationId = Uuid::v7();
 
         $model ??= $this->defaultRerankingModel();
 

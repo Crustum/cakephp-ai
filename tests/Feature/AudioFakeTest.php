@@ -22,6 +22,14 @@ test('audio rejects empty text', function (): void {
     Audio::of('')->generate();
 })->throws(InvalidArgumentException::class, 'Text content is required to generate audio.');
 
+test('audio accepts the string zero as text', function (): void {
+    Audio::fake([base64_encode('zero-audio')]);
+
+    $response = Audio::of('0')->generate();
+
+    expect($response->audio)->toBe(base64_encode('zero-audio'));
+});
+
 test('audio rejects whitespace-only text', function (): void {
     Audio::fake();
 

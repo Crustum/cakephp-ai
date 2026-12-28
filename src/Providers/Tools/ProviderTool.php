@@ -6,6 +6,7 @@ namespace Crustum\Ai\Providers\Tools;
 use Closure;
 use Crustum\Ai\Contracts\HasProviderOptions;
 use Crustum\Ai\Enums\Lab;
+use Laravel\SerializableClosure\SerializableClosure;
 
 /**
  * Base class for provider-specific tools.
@@ -18,9 +19,9 @@ abstract class ProviderTool implements HasProviderOptions
     /**
      * Provider-specific options.
      *
-     * @var \Closure|array<string, mixed>
+     * @var \Laravel\SerializableClosure\SerializableClosure|array<string, mixed>
      */
-    protected array|Closure $providerOptions = [];
+    protected array|SerializableClosure $providerOptions = [];
 
     /**
      * Attach provider-specific options to the tool payload.
@@ -31,7 +32,9 @@ abstract class ProviderTool implements HasProviderOptions
      */
     public function withProviderOptions(array|Closure $options): static
     {
-        $this->providerOptions = $options;
+        $this->providerOptions = $options instanceof Closure
+            ? new SerializableClosure($options)
+            : $options;
 
         return $this;
     }
@@ -44,10 +47,8 @@ abstract class ProviderTool implements HasProviderOptions
      */
     public function providerOptions(Lab|string $provider): array
     {
-        if ($this->providerOptions instanceof Closure) {
-            return ($this->providerOptions)($provider) ?: [];
-        }
-
-        return $this->providerOptions;
+        return $this->providerOptions instanceof SerializableClosure
+            ? ($this->providerOptions)($provider) ?: []
+            : $this->providerOptions;
     }
 }

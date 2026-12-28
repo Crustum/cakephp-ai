@@ -4,13 +4,14 @@ declare(strict_types=1);
 namespace Crustum\Ai\Providers\Trait;
 
 use Crustum\Ai\Contracts\Gateway\ClassificationGateway;
+use LogicException;
 
 /**
  * Provides classification gateway access for AI providers.
  */
 trait HasClassificationGatewayTrait
 {
-    protected ClassificationGateway $classificationGateway;
+    protected ?ClassificationGateway $classificationGateway = null;
 
     /**
      * Get the provider's classification gateway.
@@ -19,7 +20,8 @@ trait HasClassificationGatewayTrait
      */
     public function classificationGateway(): ClassificationGateway
     {
-        return $this->classificationGateway;
+        return $this->classificationGateway
+            ?? throw new LogicException(sprintf('No classification gateway configured on [%s].', static::class));
     }
 
     /**

@@ -14,6 +14,11 @@ use Throwable;
 class AgentFailed extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.agentFailed';
+
+    /**
      * Constructor.
      *
      * @param string $invocationId Run invocation identifier

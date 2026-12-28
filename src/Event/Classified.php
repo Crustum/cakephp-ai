@@ -15,6 +15,11 @@ use Crustum\Ai\Responses\ClassificationResponse;
 class Classified extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.classified';
+
+    /**
      * Constructor.
      *
      * @param string $invocationId Invocation identifier

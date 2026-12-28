@@ -30,7 +30,7 @@ class LocalAudio extends Audio implements JsonSerializable, StorableFile, Transc
      */
     public function __construct(public string $path, ?string $mimeType = null)
     {
-        if (empty(trim($path))) {
+        if (trim($path) === '') {
             throw new InvalidArgumentException('Audio file path cannot be empty.');
         }
 

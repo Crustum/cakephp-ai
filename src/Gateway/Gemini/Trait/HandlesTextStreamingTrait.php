@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Gateway\Gemini\Trait;
 
-use Cake\Utility\Text;
 use Crustum\Ai\Contracts\Providers\Provider;
 use Crustum\Ai\Gateway\StepResponse;
 use Crustum\Ai\Gateway\Trait\StreamsToolInputTrait;
@@ -20,6 +19,7 @@ use Crustum\Ai\Streaming\Event\TextDelta;
 use Crustum\Ai\Streaming\Event\TextEnd;
 use Crustum\Ai\Streaming\Event\TextStart;
 use Crustum\Ai\Streaming\Event\ToolCall as ToolCallEvent;
+use Crustum\Ai\Utility\Uuid;
 use Crustum\Ai\Utility\Value;
 use Generator;
 
@@ -32,6 +32,11 @@ trait HandlesTextStreamingTrait
 
     /**
      * Process a Gemini streaming response and yield stream events.
+     *
+     * Thought signatures, provider tool arguments and their results all
+     * arrive as delta keys; a thought summary nests its text one level
+     * deeper than a plain text delta; and function call arguments are
+     * split across deltas as partial JSON strings.
      *
      * @param string $invocationId Invocation identifier
      * @param \Crustum\Ai\Contracts\Providers\Provider $provider Provider instance
@@ -103,13 +108,11 @@ trait HandlesTextStreamingTrait
             if (is_array($delta)) {
                 $deltaType = $delta['type'] ?? '';
 
-                // Thought signatures, provider tool arguments and their results all arrive as delta keys.
                 foreach (array_diff_key($delta, array_flip(['type', 'text', 'content'])) as $key => $value) {
                     $steps[$index][$key] = $value;
                 }
 
                 if ($deltaType === 'thought' || $deltaType === 'thought_summary') {
-                    // A thought summary nests its text one level deeper than a plain text delta.
                     $reasoningDelta = (string)($delta['content']['text'] ?? $delta['text'] ?? '');
 
                     $this->appendStepText($steps, $index, 'thought', $reasoningDelta, 'summary');
@@ -171,7 +174,6 @@ trait HandlesTextStreamingTrait
                         ))->withInvocationId($invocationId);
                     }
                 } elseif ($deltaType === 'arguments_delta') {
-                    // Gemini splits function call arguments across deltas as partial JSON strings.
                     $partialArguments[$index] = ($partialArguments[$index] ?? '') . ($delta['arguments'] ?? '');
 
                     $steps[$index]['type'] ??= 'function_call';
@@ -277,6 +279,6 @@ trait HandlesTextStreamingTrait
      */
     protected function generateEventId(): string
     {
-        return strtolower(Text::uuid());
+        return strtolower(Uuid::v7());
     }
 }

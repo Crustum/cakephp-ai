@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Crustum\Ai\Files;
 
+use Psr\Http\Message\UploadedFileInterface;
+
 /**
  * Image
  *
@@ -67,5 +69,23 @@ abstract class Image extends File
     public static function fromStorage(string $path, ?string $filesystem = null): StoredImage
     {
         return new StoredImage($path, $filesystem);
+    }
+
+    /**
+     * Create a new Base64 image using the given file upload.
+     *
+     * @param \Psr\Http\Message\UploadedFileInterface $file Uploaded file
+     * @param string|null $mimeType MIME type
+     * @return \Crustum\Ai\Files\Base64Image
+     */
+    public static function fromUpload(UploadedFileInterface $file, ?string $mimeType = null): Base64Image
+    {
+        $stream = $file->getStream();
+        $stream->rewind();
+
+        return (new Base64Image(
+            base64_encode($stream->getContents()),
+            $mimeType ?? $file->getClientMediaType(),
+        ))->as($file->getClientFilename());
     }
 }

@@ -15,6 +15,11 @@ use Crustum\Ai\Gateway\StepResponse;
 class StepCompleted extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.stepCompleted';
+
+    /**
      * Constructor.
      *
      * @param string $invocationId Run invocation identifier

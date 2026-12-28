@@ -14,6 +14,11 @@ use Crustum\Ai\Providers\Provider;
 class GeneratingImage extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.generatingImage';
+
+    /**
      * Constructor.
      *
      * @param string $invocationId Invocation identifier

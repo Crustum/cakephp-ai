@@ -160,9 +160,7 @@ class AnthropicProvider extends Provider implements FileProvider, SupportsCodeEx
      */
     public function fileGateway(): FileGateway
     {
-        if (!isset($this->fileGateway)) {
-            $this->fileGateway = new AnthropicFileGateway($this->events);
-        }
+        $this->fileGateway ??= new AnthropicFileGateway($this->events);
 
         return $this->fileGateway;
     }

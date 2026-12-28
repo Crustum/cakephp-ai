@@ -8,4 +8,8 @@ namespace Crustum\Ai\Event;
  */
 class AgentStreamed extends AgentPrompted
 {
+    /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.agentStreamed';
 }

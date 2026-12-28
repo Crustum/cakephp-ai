@@ -3,10 +3,13 @@ declare(strict_types=1);
 
 use Cake\Collection\Collection;
 use Cake\Core\Configure;
+use Cake\Database\Driver\Postgres;
+use Cake\Database\Log\LoggedQuery;
 use Cake\Datasource\ConnectionManager;
 use Cake\Http\ServerRequest;
 use Cake\I18n\DateTime;
 use Cake\Routing\Router;
+use Crustum\Ai\Ai;
 use Crustum\Ai\Approvals\ApprovalMismatchException;
 use Crustum\Ai\Approvals\Decision;
 use Crustum\Ai\Approvals\Decisions;
@@ -44,6 +47,7 @@ use Crustum\Ai\Streaming\Event\ReasoningStart;
 use Crustum\Ai\Streaming\Event\StreamEnd;
 use Crustum\Ai\Streaming\Event\TextDelta;
 use Crustum\Ai\Streaming\Event\ToolApprovalRequest;
+use Crustum\Ai\Test\Fixtures\Agents\RememberingAskingAgent;
 use Crustum\Ai\Test\Fixtures\Agents\RememberingAssistantAgent;
 use Crustum\Ai\Test\Fixtures\Agents\RememberingToolUsingAgent;
 use Crustum\Ai\Test\Fixtures\Agents\ToolUsingAgent;
@@ -51,6 +55,8 @@ use Crustum\Ai\Test\Support\Database\ConversationFixtures;
 use Crustum\Ai\Test\Support\Database\ConversationSchema;
 use Crustum\Ai\Test\Support\Database\ConversationTable;
 use JMac\Testing\Double;
+use Psr\Log\AbstractLogger;
+use Psr\Log\NullLogger;
 use TestApp\Model\Entity\User;
 
 beforeEach(function (): void {
@@ -93,12 +99,17 @@ test('it verifies which participant a conversation was stored for', function ():
         ->and($store->conversationBelongsTo($conversationId, 'team', ConversationFixtures::PARTICIPANT))->toBeFalse();
 });
 
-test('it matches a stored participant key against the same key', function (): void {
+test('it compares a participant key stored as a string against an integer', function (): void {
     $store = new DatabaseConversationStore();
+    $storedAsString = $store->storeConversation('user', '7', 'Mine');
+    $storedAsInt = $store->storeConversation('user', 7, 'Mine');
 
-    expect($store->conversationBelongsTo($store->storeConversation('user', ConversationFixtures::OTHER_PARTICIPANT, 'Mine'), 'user', ConversationFixtures::OTHER_PARTICIPANT))->toBeTrue()
-        ->and($store->conversationBelongsTo($store->storeConversation('user', ConversationFixtures::OTHER_PARTICIPANT, 'Mine'), 'user', ConversationFixtures::OTHER_PARTICIPANT))->toBeTrue();
-});
+    expect($store->conversationBelongsTo($storedAsString, 'user', 7))->toBeTrue()
+        ->and($store->conversationBelongsTo($storedAsInt, 'user', '7'))->toBeTrue();
+})->skip(
+    ConnectionManager::get('test')->getDriver() instanceof Postgres,
+    'participant_id is a native uuid column on Postgres (R6-01), so a numeric-string key cannot be stored there.',
+);
 
 test('it refuses a half-matching participant', function (): void {
     $store = new DatabaseConversationStore();
@@ -142,6 +153,101 @@ test('it reports the tool calls a paused turn is waiting on', function (): void 
         ->and($pending[0]->arguments)->toBe(['path' => 'a.txt'])
         ->and($pending[0]->reason)->toBe('Deletes a file.')
         ->and($pending[1]->reason)->toBeNull();
+});
+
+test('it keeps the payload of the calls still pending after another is resolved', function (): void {
+    $store = new DatabaseConversationStore();
+    $conversationId = $store->storeConversation('user', ConversationFixtures::PARTICIPANT, 'Paused');
+
+    insertPausedConversationTurn($conversationId, ConversationFixtures::MESSAGE_ONE, [
+        ['id' => 'call-1', 'name' => 'PickPlan', 'arguments' => []],
+        ['id' => 'call-2', 'name' => 'PickAddress', 'arguments' => []],
+    ], ['call-1' => null, 'call-2' => null], [], ['call-1' => ['options' => ['Basic']], 'call-2' => ['options' => ['Home']]]);
+
+    $store->storeApprovalResults($conversationId, [
+        new ToolResult('call-1', 'PickPlan', [], 'chose: Basic'),
+    ]);
+
+    $pending = $store->pendingApprovalsFor($conversationId);
+
+    expect(array_map(fn(PendingApproval $approval): string => $approval->id, $pending))->toBe(['call-2'])
+        ->and($pending[0]->data)->toBe(['options' => ['Home']]);
+});
+
+test('it persists the payload of a turn paused on input from a remembered agent prompt', function (): void {
+    Configure::write('Ai.conversations.generate_title', false);
+    Ai::manager()->setConversationStore(new DatabaseConversationStore());
+
+    aiHttpFake([
+        'api.anthropic.com/*' => aiHttpResponse([
+            'id' => 'msg_1',
+            'type' => 'message',
+            'role' => 'assistant',
+            'model' => 'claude-sonnet-4-6',
+            'content' => [['type' => 'tool_use', 'id' => 'toolu_1', 'name' => 'ChoiceTool', 'input' => ['question' => 'Which plan?', 'options' => ['Basic', 'Pro']]]],
+            'stop_reason' => 'tool_use',
+            'usage' => ['input_tokens' => 10, 'output_tokens' => 5],
+        ]),
+    ]);
+
+    $paused = (new RememberingAskingAgent())->forUser((object)['id' => '00000000-0000-0000-0000-000000000001'])->prompt('Ask me something.', provider: 'anthropic');
+
+    $pending = (new DatabaseConversationStore())->pendingApprovalsFor($paused->conversationId);
+
+    expect($pending)->toHaveCount(1)
+        ->and($pending[0]->inputSchema['required'])->toBe(['answer'])
+        ->and($pending[0]->inputSchema['properties']['answer']['enum'])->toBe(['Basic', 'Pro']);
+});
+
+test('it keeps the data a resumed tool returned for the client', function (): void {
+    Configure::write('Ai.conversations.generate_title', false);
+    Ai::manager()->setConversationStore(new DatabaseConversationStore());
+
+    aiHttpFake([
+        'api.anthropic.com/*' => aiHttpSequence([
+            aiHttpResponse([
+                'id' => 'msg_1',
+                'type' => 'message',
+                'role' => 'assistant',
+                'model' => 'claude-sonnet-4-6',
+                'content' => [['type' => 'tool_use', 'id' => 'toolu_1', 'name' => 'ChoiceTool', 'input' => ['question' => 'Which plan?', 'options' => ['Basic', 'Pro']]]],
+                'stop_reason' => 'tool_use',
+                'usage' => ['input_tokens' => 10, 'output_tokens' => 5],
+            ]),
+            aiHttpResponse([
+                'id' => 'msg_2',
+                'type' => 'message',
+                'role' => 'assistant',
+                'model' => 'claude-sonnet-4-6',
+                'content' => [['type' => 'text', 'text' => 'Good choice.']],
+                'stop_reason' => 'end_turn',
+                'usage' => ['input_tokens' => 10, 'output_tokens' => 5],
+            ]),
+        ]),
+    ]);
+
+    $paused = (new RememberingAskingAgent())->forUser((object)['id' => '00000000-0000-0000-0000-000000000001'])->prompt('Ask me something.', provider: 'anthropic');
+
+    (new RememberingAskingAgent())
+        ->continue($paused->conversationId, (object)['id' => '00000000-0000-0000-0000-000000000001'])
+        ->prompt(Decisions::from(['toolu_1' => Decision::submit(['answer' => 'Pro'])]), provider: 'anthropic');
+
+    $messages = $this->getTableLocator()->get('Crustum/Ai.ConversationMessages')
+        ->find()
+        ->where(['conversation_id' => $paused->conversationId])
+        ->all();
+
+    $toolResults = [];
+
+    foreach ($messages as $message) {
+        foreach ($message->tool_results ?? [] as $toolResult) {
+            $toolResults[] = $toolResult;
+        }
+    }
+
+    $result = array_values(array_filter($toolResults, fn(array $toolResult): bool => ($toolResult['id'] ?? null) === 'toolu_1'))[0] ?? null;
+
+    expect($result['data'] ?? null)->toBe(['chosen' => 'Pro']);
 });
 
 test('it drops a call that already has a result', function (): void {
@@ -268,6 +374,18 @@ test('it accepts a cursor passed directly, without a request', function (): void
     $secondPage = $store->paginateConversationMessages($conversationId, 2, cursor: $firstPage->nextCursor());
 
     expect(array_map(fn(StoredMessage $message): string => $message->id, $secondPage->items()))->toBe([ConversationFixtures::MESSAGE_THREE, ConversationFixtures::MESSAGE_TWO]);
+});
+
+test('it rejects a malformed cursor instead of restarting pagination, and treats an empty cursor as the first page', function (): void {
+    $store = new DatabaseConversationStore();
+    $conversationId = $store->storeConversation('user', ConversationFixtures::PARTICIPANT, 'Transcript');
+
+    insertStoredConversationMessages($conversationId, [ConversationFixtures::MESSAGE_ONE, ConversationFixtures::MESSAGE_TWO]);
+
+    expect(fn(): ConversationMessagePage => $store->paginateConversationMessages($conversationId, 2, cursor: 'forged-cursor'))
+        ->toThrow(InvalidArgumentException::class, 'Invalid conversation cursor.')
+        ->and(array_map(fn(StoredMessage $message): string => $message->id, $store->paginateConversationMessages($conversationId, 2, cursor: '')->items()))
+        ->toBe([ConversationFixtures::MESSAGE_TWO, ConversationFixtures::MESSAGE_ONE]);
 });
 
 test('it finds the latest conversation by participant type and id', function (): void {
@@ -599,6 +717,46 @@ test('it stores a tool result id on the call that made it', function (): void {
     expect($result->arguments)->toBe(['path' => 'a.txt', 'contents' => 'alpha'])
         ->and($result->result)->toBe('Wrote 5 bytes.')
         ->and($result->resultId)->toBe('result-1');
+});
+
+test('it stores the arguments the tool actually ran with when they differ from the call', function (): void {
+    $store = new DatabaseConversationStore();
+    $conversationId = $store->storeConversation(null, ConversationFixtures::PARTICIPANT, 'Tool conversation');
+
+    $prompt = new AgentPrompt(
+        new ToolUsingAgent(),
+        'Delete the file',
+        [],
+        Double::for(TextProvider::class),
+        'test-model',
+    );
+
+    $response = (new AgentResponse('invocation-id', 'Deleted y.', new TextUsage(), new Meta('openai', 'gpt-5')))
+        ->withSteps(collection([
+            new Step(
+                'Deleted y.',
+                [new ToolCall('call-1', 'DeleteFile', ['path' => 'x'])],
+                [new ToolResult('call-1', 'DeleteFile', ['path' => 'y'], 'Deleted y')],
+                FinishReason::Stop,
+                new TextUsage(),
+                new Meta('openai', 'gpt-5'),
+                '',
+                [],
+            ),
+        ]));
+
+    $store->storeAssistantMessage($conversationId, null, ConversationFixtures::PARTICIPANT, $prompt, $response);
+
+    /** @var \Crustum\Ai\Model\Table\ConversationMessagesTable $messagesTable */
+    $messagesTable = $this->getTableLocator()->get('Crustum/Ai.ConversationMessages');
+    $record = $messagesTable->find()->where(['role' => 'assistant'])->firstOrFail();
+
+    expect($record->steps[0]['tool_calls'][0])->toMatchArray([
+        'id' => 'call-1',
+        'name' => 'DeleteFile',
+        'arguments' => ['path' => 'y'],
+        'result' => 'Deleted y',
+    ]);
 });
 
 test('it treats tool results stored before the failed flag as successful', function (): void {
@@ -1176,6 +1334,113 @@ test('completing a turn stores no replay blocks and drops those of the paused ro
 
     expect($blocks)->toBe([[], []])
         ->and($messagesTable->get(ConversationFixtures::MESSAGE_ONE)->status)->toBe(MessageStatus::Completed);
+});
+
+test('resuming a settled turn fetches only the newest assistant row', function (): void {
+    $store = new DatabaseConversationStore();
+    $conversationId = $store->storeConversation('user', ConversationFixtures::PARTICIPANT, 'Tool conversation');
+
+    insertAssistantTurn($conversationId, ConversationFixtures::MESSAGE_ONE, '', [
+        assistantStep(
+            [['id' => 'call-1', 'name' => 'delete_file', 'arguments' => ['path' => 'b'], 'result' => 'deleted']],
+            [],
+            [['type' => 'thinking', 'signature' => 'sig-1'], ['type' => 'tool_use', 'id' => 'call-1']],
+        ),
+    ], [], ['provider' => 'anthropic']);
+
+    $prompt = new AgentPrompt(
+        new ToolUsingAgent(),
+        '',
+        [],
+        Double::for(TextProvider::class),
+        'test-model',
+        approvalDecisions: Decisions::from(['call-9' => true]),
+    );
+
+    $response = (new AgentResponse('invocation-id', 'Deleted b.', new TextUsage(), new Meta('anthropic')))
+        ->withSteps(collection([
+            new Step('Deleted b.', [], [], FinishReason::Stop, new TextUsage(), new Meta(), '', [['type' => 'thinking', 'signature' => 'sig-2'], ['type' => 'text', 'text' => 'Deleted b.']]),
+        ]));
+
+    $driver = ConnectionManager::get('test')->getDriver();
+    $logger = new class extends AbstractLogger {
+        /**
+         * @var array<int, string>
+         */
+        public array $queries = [];
+
+        public function log($level, $message, array $context = []): void
+        {
+            $query = $context['query'] ?? null;
+            $this->queries[] = $query instanceof LoggedQuery ? (string)$query : (string)$message;
+        }
+    };
+    $driver->setLogger($logger);
+
+    try {
+        $store->storeAssistantMessage($conversationId, 'user', ConversationFixtures::PARTICIPANT, $prompt, $response);
+    } finally {
+        $driver->setLogger(new NullLogger());
+        $driver->disableQueryLogging();
+    }
+
+    $hasLimitedFetch = false;
+    foreach ($logger->queries as $query) {
+        if (str_contains($query, 'agent_conversation_messages') && str_contains($query, 'LIMIT 1')) {
+            $hasLimitedFetch = true;
+
+            break;
+        }
+    }
+
+    expect($hasLimitedFetch)->toBeTrue();
+});
+
+test('resuming with unmatched decisions folds into the newest paused row only', function (): void {
+    $store = new DatabaseConversationStore();
+    $conversationId = $store->storeConversation('user', ConversationFixtures::PARTICIPANT, 'Tool conversation');
+
+    insertAssistantTurn($conversationId, ConversationFixtures::MESSAGE_ONE, '', [
+        assistantStep(
+            [['id' => 'call-1', 'name' => 'delete_file', 'arguments' => ['path' => 'a']]],
+            [],
+            [['type' => 'thinking', 'signature' => 'sig-1'], ['type' => 'tool_use', 'id' => 'call-1']],
+        ),
+    ], ['call-1' => 'Deletes a file'], ['provider' => 'anthropic']);
+
+    insertAssistantTurn($conversationId, ConversationFixtures::MESSAGE_TWO, '', [
+        assistantStep(
+            [['id' => 'call-2', 'name' => 'delete_file', 'arguments' => ['path' => 'b']]],
+            [],
+            [['type' => 'thinking', 'signature' => 'sig-2'], ['type' => 'tool_use', 'id' => 'call-2']],
+        ),
+    ], ['call-2' => 'Deletes a file'], ['provider' => 'anthropic']);
+
+    $prompt = new AgentPrompt(
+        new ToolUsingAgent(),
+        '',
+        [],
+        Double::for(TextProvider::class),
+        'test-model',
+        approvalDecisions: Decisions::from(['call-9' => true]),
+    );
+
+    $response = (new AgentResponse('invocation-id', 'Deleted b.', new TextUsage(), new Meta('anthropic')))
+        ->withSteps(collection([
+            new Step('Deleted b.', [], [], FinishReason::Stop, new TextUsage(), new Meta(), '', [['type' => 'thinking', 'signature' => 'sig-3'], ['type' => 'text', 'text' => 'Deleted b.']]),
+        ]));
+
+    $store->storeAssistantMessage($conversationId, 'user', ConversationFixtures::PARTICIPANT, $prompt, $response);
+
+    /** @var \Crustum\Ai\Model\Table\ConversationMessagesTable $messagesTable */
+    $messagesTable = $this->getTableLocator()->get('Crustum/Ai.ConversationMessages');
+    $older = $messagesTable->get(ConversationFixtures::MESSAGE_ONE);
+    $newer = $messagesTable->get(ConversationFixtures::MESSAGE_TWO);
+
+    expect($newer->status)->toBe(MessageStatus::Completed)
+        ->and(count((array)$newer->steps))->toBe(2)
+        ->and($older->status)->toBe(MessageStatus::Paused)
+        ->and(count((array)$older->steps))->toBe(1);
 });
 
 test('a turn that pauses again keeps the replay blocks of the rows it resumed', function (): void {
@@ -2172,6 +2437,7 @@ function insertStoredConversationMessages(string $conversationId, array $ids): v
  * @param list<array<string, mixed>> $toolCalls
  * @param array<string, string|null> $pending
  * @param list<array<string, mixed>> $toolResults
+ * @param array<string, mixed> $data Approval payloads keyed by tool call ID
  */
 function insertPausedConversationTurn(
     string $conversationId,
@@ -2179,6 +2445,12 @@ function insertPausedConversationTurn(
     array $toolCalls,
     array $pending,
     array $toolResults = [],
+    array $data = [],
 ): void {
+    $toolCalls = array_map(fn(array $toolCall): array => [
+        ...$toolCall,
+        ...array_filter(['approval_data' => $data[$toolCall['id']] ?? null]),
+    ], $toolCalls);
+
     insertAssistantTurn($conversationId, $id, 'Waiting on you.', [assistantStep($toolCalls, $toolResults)], $pending);
 }

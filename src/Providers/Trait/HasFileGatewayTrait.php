@@ -4,13 +4,14 @@ declare(strict_types=1);
 namespace Crustum\Ai\Providers\Trait;
 
 use Crustum\Ai\Contracts\Gateway\FileGateway;
+use LogicException;
 
 /**
  * Provides file gateway access for AI providers.
  */
 trait HasFileGatewayTrait
 {
-    protected FileGateway $fileGateway;
+    protected ?FileGateway $fileGateway = null;
 
     /**
      * Get the provider's file gateway.
@@ -19,7 +20,8 @@ trait HasFileGatewayTrait
      */
     public function fileGateway(): FileGateway
     {
-        return $this->fileGateway;
+        return $this->fileGateway
+            ?? throw new LogicException(sprintf('No file gateway configured on [%s].', static::class));
     }
 
     /**

@@ -15,6 +15,11 @@ use Throwable;
 class ImageFailed extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.imageFailed';
+
+    /**
      * Constructor.
      *
      * @param string $invocationId Invocation identifier

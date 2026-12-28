@@ -14,6 +14,11 @@ use Crustum\Ai\Providers\Provider;
 class StoringFile extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.storingFile';
+
+    /**
      * Constructor.
      *
      * @param string $invocationId Invocation identifier

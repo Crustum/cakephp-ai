@@ -13,6 +13,11 @@ use Crustum\Ai\Providers\Provider;
 class StoreDeleted extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.storeDeleted';
+
+    /**
      * Constructor.
      *
      * @param string $invocationId Invocation identifier

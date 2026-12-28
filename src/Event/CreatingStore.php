@@ -15,6 +15,11 @@ use DateInterval;
 class CreatingStore extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.creatingStore';
+
+    /**
      * Constructor.
      *
      * @param string $invocationId Invocation identifier

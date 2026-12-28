@@ -15,6 +15,11 @@ use Crustum\Ai\Responses\StoredFileResponse;
 class FileStored extends AiEvent
 {
     /**
+     * Event name.
+     */
+    protected const NAME = 'Ai.fileStored';
+
+    /**
      * Constructor.
      *
      * @param string $invocationId Invocation identifier

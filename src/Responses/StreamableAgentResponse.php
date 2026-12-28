@@ -267,11 +267,14 @@ class StreamableAgentResponse implements IteratorAggregate
     /**
      * Get an iterator for the object.
      *
+     * Events are replayed from the recorded events on re-iteration. On
+     * failure the catch callbacks are taken and cleared before invoking
+     * them, so a re-iterated stream does not report the same failure twice.
+     *
      * @return \Traversable<int, \Crustum\Ai\Streaming\Event\StreamEvent>
      */
     public function getIterator(): Traversable
     {
-        // Use existing events if we've already streamed them once...
         if (count($this->events) > 0) {
             foreach ($this->events as $event) {
                 $this->hasYielded = true;
@@ -285,7 +288,6 @@ class StreamableAgentResponse implements IteratorAggregate
         /** @var array<int, \Crustum\Ai\Streaming\Event\StreamEvent> $events */
         $events = [];
 
-        // Resolve the stream of the prompt and yield the events...
         try {
             foreach (call_user_func($this->generator) as $event) {
                 $events[] = $event;
@@ -295,7 +297,6 @@ class StreamableAgentResponse implements IteratorAggregate
                 yield $event;
             }
         } catch (Throwable $throwable) {
-            // Taken before invoking so a re-iterated stream does not report the same failure twice.
             $callbacks = $this->catchCallbacks;
 
             $this->catchCallbacks = [];

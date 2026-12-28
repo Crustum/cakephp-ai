@@ -9,6 +9,7 @@ use Crustum\Ai\Files\File;
 use Crustum\Ai\Files\LocalImage;
 use Crustum\Ai\Files\RemoteImage;
 use Crustum\Ai\Files\StoredImage;
+use Crustum\Ai\Gateway\Trait\ReadsUploadStreamsTrait;
 use InvalidArgumentException;
 use Laminas\Diactoros\UploadedFile;
 
@@ -17,6 +18,8 @@ use Laminas\Diactoros\UploadedFile;
  */
 trait MapsAttachmentsTrait
 {
+    use ReadsUploadStreamsTrait;
+
     /**
      * Map the given attachments to Ollama base64 image strings.
      *
@@ -37,7 +40,7 @@ trait MapsAttachmentsTrait
                 $attachment instanceof LocalImage => base64_encode((string)file_get_contents($attachment->path)),
                 $attachment instanceof StoredImage => base64_encode($attachment->content()),
                 $attachment instanceof UploadedFile && $this->isImage($attachment) => base64_encode(
-                    $attachment->getStream()->getContents(),
+                    $this->uploadStreamContents($attachment),
                 ),
                 $attachment instanceof RemoteImage => throw new InvalidArgumentException(
                     'Ollama does not support remote image URLs. Use a local or base64 image instead.',

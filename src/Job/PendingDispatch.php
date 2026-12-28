@@ -7,6 +7,7 @@ use Cake\Log\Log;
 use Cake\Queue\QueueManager;
 use Closure;
 use Crustum\Ai\Contracts\PendingDispatchInterface;
+use Crustum\Ai\Queue\AiJobProcessor;
 use Crustum\Ai\Queue\AiQueue;
 use Crustum\Queue\Processor\QueuedCallback;
 use Crustum\Queue\Sync\SyncJobRunner;
@@ -139,8 +140,13 @@ class PendingDispatch implements PendingDispatchInterface
      * Dispatch the job when the handle is destroyed.
      *
      * Destructors must not throw, so dispatch failures are logged and
-     * swallowed. Note this intentionally does not fire "catch" callbacks:
-     * those observe job failures, not dispatch failures.
+     * swallowed. When dispatch itself fails (broker unavailable, invalid
+     * sync configuration, ...) the registered "catch" callbacks are
+     * invoked with the dispatch exception so callers are not left
+     * believing the job is queued. A job failure that already ran
+     * through the processor in sync mode is excluded: the processor
+     * invoked the callbacks itself and the sync runner merely rethrew
+     * the recorded job exception.
      */
     public function __destruct()
     {
@@ -157,6 +163,8 @@ class PendingDispatch implements PendingDispatchInterface
         try {
             $options = array_merge(static::queueConfig(), $this->config);
 
+            self::strictDtoClass($options['dtoClass'] ?? null);
+
             if (self::syncEnabled($this->jobClass, $payload, $options)) {
                 $runner = SyncJobRunner::class;
                 $runner::run($this->jobClass, $payload, $options);
@@ -164,11 +172,47 @@ class PendingDispatch implements PendingDispatchInterface
                 QueueManager::push($this->jobClass, $payload, $options);
             }
         } catch (Throwable $throwable) {
-            Log::warning(sprintf(
+            if (AiJobProcessor::jobFailureHandled($throwable)) {
+                Log::warning(sprintf(
+                    'Pending dispatch of [%s] failed: %s',
+                    $this->jobClass,
+                    $throwable->getMessage(),
+                ));
+
+                return;
+            }
+
+            Log::error(sprintf(
                 'Pending dispatch of [%s] failed: %s',
                 $this->jobClass,
                 $throwable->getMessage(),
             ));
+
+            $this->invokeCatchCallbacks($throwable);
+        }
+    }
+
+    /**
+     * Invoke the packed "catch" callbacks with a dispatch failure.
+     *
+     * Guarded per callback: a failing callback is logged and must never
+     * escape the destructor.
+     *
+     * @param \Throwable $throwable Dispatch failure
+     * @return void
+     */
+    protected function invokeCatchCallbacks(Throwable $throwable): void
+    {
+        foreach (QueuedCallback::unpackList($this->catchCallbacks) as $callback) {
+            try {
+                $callback($throwable);
+            } catch (Throwable $callbackThrowable) {
+                Log::error(sprintf(
+                    'Pending dispatch "catch" callback for [%s] failed: %s',
+                    $this->jobClass,
+                    $callbackThrowable->getMessage(),
+                ));
+            }
         }
     }
 
@@ -227,5 +271,32 @@ class PendingDispatch implements PendingDispatchInterface
         $resolution = $resolver::resolve($jobClass, $data, $config);
 
         return (bool)$resolution['sync'];
+    }
+
+    /**
+     * Validate the `dtoClass` dispatch option as an existing class-string or null.
+     *
+     * Queue 2.x runners validate this themselves; queue 1.x copies the
+     * option into the message body unchecked, so a mistyped dtoClass would
+     * dispatch successfully instead of failing the dispatch (and never
+     * invoking catch callbacks). Validating here keeps dispatch-failure
+     * semantics identical across supported queue versions.
+     *
+     * @param mixed $value Value to validate
+     * @return void
+     * @throws \InvalidArgumentException On a non-string or non-existent dtoClass
+     */
+    protected static function strictDtoClass(mixed $value): void
+    {
+        if ($value === null) {
+            return;
+        }
+
+        if (!is_string($value) || !class_exists($value)) {
+            throw new InvalidArgumentException(sprintf(
+                'Dispatch `dtoClass` `%s` does not exist.',
+                is_string($value) ? $value : get_debug_type($value),
+            ));
+        }
     }
 }

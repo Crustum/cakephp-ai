@@ -54,6 +54,22 @@ test('audio request passes custom voice id through unchanged', function (): void
     });
 });
 
+test('audio request merges provider options under explicit fields', function (): void {
+    aiHttpFake(['*' => fakeMistralAudioResponse()]);
+
+    Audio::of('Hello world')
+        ->withProviderOptions(['speed' => 0.9, 'model' => 'hijacked', 'response_format' => 'wav'])
+        ->generate(provider: 'mistral', model: 'voxtral-mini-tts-3-0');
+
+    aiAssertHttpSent(function (AiHttpRequest $request): bool {
+        $body = json_decode($request->body(), true);
+
+        return ($body['speed'] ?? null) === 0.9
+            && $body['model'] === 'voxtral-mini-tts-3-0'
+            && $body['response_format'] === 'mp3';
+    });
+});
+
 function fakeMistralAudioResponse(): AiHttpResponseDefinition
 {
     return aiHttpResponse([
